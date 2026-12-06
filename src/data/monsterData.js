@@ -1,0 +1,57 @@
+// Chỉ số quái ở tầng 1. Chỉ số thực tế được tính qua createMonsterStats() theo tầng.
+//
+// attackRange: khoảng cách từ mép quái tới mép người chơi mà quái bắt đầu đánh.
+// windup: thời gian "gồng" trước khi đòn đánh trúng (người chơi có thể né trong lúc này).
+// stunTime: thời gian khựng khi bị trúng đòn. knockbackResist: nhân với lực đẩy nhận vào.
+
+export const MONSTERS = {
+  goblin: {
+    id: 'goblin', name: 'Goblin', color: '#4c8f4a',
+    hp: 36, atk: 12, def: 1, expReward: 10, goldReward: 5,
+    speed: 90, attackRange: 16, attackCooldown: 1.4, windup: 0.45, aggroRange: 320,
+    radius: 12, stunTime: 0.14, knockbackResist: 1,
+  },
+  wolf: {
+    id: 'wolf', name: 'Sói', color: '#8a8fa3',
+    hp: 28, atk: 10, def: 0, expReward: 12, goldReward: 6,
+    speed: 170, attackRange: 14, attackCooldown: 0.9, windup: 0.3, aggroRange: 380,
+    radius: 12, stunTime: 0.12, knockbackResist: 1,
+  },
+  skeleton: {
+    id: 'skeleton', name: 'Bộ xương', color: '#cfc9b5',
+    hp: 55, atk: 15, def: 3, expReward: 18, goldReward: 9,
+    speed: 80, attackRange: 22, attackCooldown: 1.6, windup: 0.5, aggroRange: 300,
+    radius: 13, stunTime: 0.14, knockbackResist: 1,
+  },
+  orc: {
+    id: 'orc', name: 'Orc', color: '#5f7a3a',
+    hp: 110, atk: 24, def: 5, expReward: 35, goldReward: 18,
+    speed: 65, attackRange: 24, attackCooldown: 2.0, windup: 0.7, aggroRange: 300,
+    radius: 20, stunTime: 0.06, knockbackResist: 0.5,
+  },
+  shadow_knight: {
+    id: 'shadow_knight', name: 'Hiệp sĩ bóng', color: '#4a2f8f',
+    hp: 125, atk: 24, def: 7, expReward: 55, goldReward: 30,
+    speed: 105, attackRange: 24, attackCooldown: 1.3, windup: 0.5, aggroRange: 400,
+    radius: 17, stunTime: 0.05, knockbackResist: 0.6,
+  },
+};
+
+// Công thức khởi đầu theo thiết kế; cần chỉnh lại sau khi chơi thử.
+export const HP_GROWTH_PER_FLOOR = 1.12;
+export const ATK_GROWTH_PER_FLOOR = 1.08;
+export const REWARD_GROWTH_PER_FLOOR = 1.1;
+
+/** Chỉ số của quái `typeId` ở tầng `floor` (tầng bắt đầu từ 1). */
+export function createMonsterStats(typeId, floor = 1) {
+  const base = MONSTERS[typeId];
+  if (!base) throw new Error(`Loại quái không tồn tại: ${typeId}`);
+  const steps = Math.max(0, floor - 1);
+  return {
+    ...base,
+    maxHp: Math.round(base.hp * HP_GROWTH_PER_FLOOR ** steps),
+    atk: Math.round(base.atk * ATK_GROWTH_PER_FLOOR ** steps),
+    expReward: Math.round(base.expReward * REWARD_GROWTH_PER_FLOOR ** steps),
+    goldReward: Math.round(base.goldReward * REWARD_GROWTH_PER_FLOOR ** steps),
+  };
+}

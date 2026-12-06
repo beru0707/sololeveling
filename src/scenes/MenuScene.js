@@ -16,7 +16,7 @@ export class MenuScene {
       <button class="menu-btn" data-action="continue" disabled>Tiếp tục</button>
       <button class="menu-btn" data-action="settings" disabled>Cài đặt</button>
       <button class="menu-btn" data-action="credits" disabled>Giới thiệu</button>
-      <p class="menu-note">Phase 1: WASD/mũi tên để di chuyển, Space để né.</p>
+      <p class="menu-note">Phase 2 (phòng thử chiến đấu): WASD di chuyển, Space né, J đánh thường, K/L/U/I dùng kỹ năng.</p>
     `;
     panel.addEventListener('click', (event) => {
       const action = event.target.dataset?.action;

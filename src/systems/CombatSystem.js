@@ -1,0 +1,83 @@
+// Mọi tính toán sát thương và xử lý kết quả trúng đòn nằm ở đây (không nằm trong UI hay Player).
+//
+// Công thức: base = max(1, ATK - DEF × 0.5); nhân hệ số kỹ năng; chí mạng ×2.
+
+import { distance } from '../utils/MathUtils.js';
+
+export const CRIT_MULTIPLIER = 2;
+export const DEFENSE_FACTOR = 0.5;
+export const AIM_ASSIST_RANGE = 170; // Tự nhắm vào địch gần nhất trong tầm này
+export const HEAVY_HIT_MULTIPLIER = 1.5; // Từ mức này trở lên là đòn nặng, ngắt được đòn gồng của quái
+
+export class CombatSystem {
+  /**
+   * @param {{rng?: ()=>number, onEvent?: (event:object)=>void}} [options]
+   *   onEvent nhận { type: 'hit' | 'kill', attacker, target, damage, crit }
+   */
+  constructor({ rng = Math.random, onEvent = () => {} } = {}) {
+    this.rng = rng;
+    this.onEvent = onEvent;
+  }
+
+  static calculateDamage(atk, def, multiplier = 1, isCrit = false) {
+    const base = Math.max(1, atk - def * DEFENSE_FACTOR);
+    let damage = base * multiplier;
+    if (isCrit) damage *= CRIT_MULTIPLIER;
+    return Math.max(1, Math.round(damage));
+  }
+
+  /** @param {number} critChance Tỉ lệ chí mạng 0..1 */
+  rollCrit(critChance) {
+    return this.rng() < critChance;
+  }
+
+  /**
+   * Hướng đánh: quay về phía địch sống gần nhất trong tầm hỗ trợ nhắm,
+   * nếu không có thì giữ hướng đang nhìn.
+   */
+  getAimDirection(caster, enemies) {
+    let nearest = null;
+    let nearestDist = AIM_ASSIST_RANGE;
+    for (const enemy of enemies) {
+      if (enemy.isDead) continue;
+      const d = distance(caster.x, caster.y, enemy.x, enemy.y);
+      if (d < nearestDist) {
+        nearest = enemy;
+        nearestDist = d;
+      }
+    }
+    if (!nearest) return { ...caster.facing };
+    return { x: (nearest.x - caster.x) / nearestDist, y: (nearest.y - caster.y) / nearestDist };
+  }
+
+  /**
+   * Gây sát thương từ `attacker` lên `target`.
+   * Trả về { hit: false } nếu mục tiêu đang bất tử hoặc đã chết.
+   * @param {{multiplier?:number, knockback?:number, fromX?:number, fromY?:number}} [options]
+   */
+  dealDamage(attacker, target, options = {}) {
+    const {
+      multiplier = 1,
+      knockback = 0,
+      fromX = attacker.x,
+      fromY = attacker.y,
+    } = options;
+
+    if (target.isDead || target.isInvincible) return { hit: false };
+
+    const crit = this.rollCrit(attacker.crit ?? 0);
+    const damage = CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit);
+
+    target.hp = Math.max(0, target.hp - damage);
+    target.hitFlash = 0.12;
+    target.invincibleTime = target.hitInvincibility;
+    if (knockback > 0) target.applyKnockback(target.x - fromX, target.y - fromY, knockback);
+
+    const killed = target.hp === 0;
+    if (killed) target.die();
+    else target.onHit({ heavy: multiplier >= HEAVY_HIT_MULTIPLIER });
+
+    this.onEvent({ type: killed ? 'kill' : 'hit', attacker, target, damage, crit });
+    return { hit: true, damage, crit, killed };
+  }
+}

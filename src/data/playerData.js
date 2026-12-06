@@ -9,6 +9,7 @@ export const PLAYER_BASE = {
   def: 3,
   crit: 0.05, // Tỉ lệ chí mạng 0..1
   spd: 220, // pixel / giây
+  mpRegen: 3, // MP hồi mỗi giây
   gold: 0,
   skillPoints: 0,
   statPoints: 0,

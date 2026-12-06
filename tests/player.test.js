@@ -62,6 +62,7 @@ test('BattleScene: chạy update/render không lỗi với canvas giả', () => 
     height: 540,
     input: {
       wasPressed: (c) => pressed.has(c),
+      isDown: (c) => pressed.has(c),
       getMoveAxis: () => ({ x: 1, y: 0 }),
     },
     scenes: { change() { throw new Error('không được đổi scene'); } },

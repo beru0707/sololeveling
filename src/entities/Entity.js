@@ -1,5 +1,12 @@
 // Lớp cơ sở cho mọi thực thể trong chiến đấu (người chơi, quái, boss, quân bóng).
-// Chỉ giữ vị trí, vùng va chạm hình tròn và HP. Logic chiến đấu nằm ở các system.
+// Giữ vị trí, vùng va chạm hình tròn, HP và các bộ đếm chiến đấu dùng chung
+// (bất tử sau khi trúng đòn, nháy trắng, knockback). Công thức sát thương nằm ở CombatSystem.
+//
+// Lớp con tự khai báo atk / def / crit (xem Player và Monster).
+
+import { clamp } from '../utils/MathUtils.js';
+
+const KNOCKBACK_FRICTION = 9; // Càng lớn lực đẩy càng tắt nhanh
 
 export class Entity {
   constructor({ x = 0, y = 0, radius = 16, maxHp = 1 } = {}) {
@@ -9,13 +16,60 @@ export class Entity {
     this.maxHp = maxHp;
     this.hp = maxHp;
     this.facing = { x: 1, y: 0 };
+
+    this.hitInvincibility = 0; // Thời gian bất tử sau mỗi lần trúng đòn (giây)
+    this.invincibleTime = 0;
+    this.hitFlash = 0;
+    this.knockbackResist = 1;
+    this.knockbackVel = { x: 0, y: 0 };
   }
 
   get isDead() {
     return this.hp <= 0;
   }
 
-  update(_deltaTime) {}
+  get isInvincible() {
+    return this.invincibleTime > 0;
+  }
+
+  /** Đẩy lùi theo hướng (dx, dy) với lực `force` (pixel/giây). */
+  applyKnockback(dx, dy, force) {
+    const length = Math.hypot(dx, dy) || 1;
+    const strength = force * this.knockbackResist;
+    this.knockbackVel.x = (dx / length) * strength;
+    this.knockbackVel.y = (dy / length) * strength;
+  }
+
+  /** Cập nhật các bộ đếm chiến đấu và di chuyển do knockback; giữ thực thể trong phòng. */
+  tickCombatTimers(deltaTime, bounds) {
+    this.invincibleTime = Math.max(0, this.invincibleTime - deltaTime);
+    this.hitFlash = Math.max(0, this.hitFlash - deltaTime);
+
+    const kv = this.knockbackVel;
+    if (kv.x !== 0 || kv.y !== 0) {
+      this.x += kv.x * deltaTime;
+      this.y += kv.y * deltaTime;
+      const decay = Math.exp(-KNOCKBACK_FRICTION * deltaTime);
+      kv.x *= decay;
+      kv.y *= decay;
+      if (Math.hypot(kv.x, kv.y) < 5) {
+        kv.x = 0;
+        kv.y = 0;
+      }
+    }
+    if (bounds) this.clampTo(bounds);
+  }
+
+  clampTo(bounds) {
+    this.x = clamp(this.x, this.radius, bounds.width - this.radius);
+    this.y = clamp(this.y, this.radius, bounds.height - this.radius);
+  }
+
+  /** Được CombatSystem gọi khi trúng đòn mà chưa chết. `heavy` là đòn nặng (kỹ năng). */
+  onHit(_info) {}
+
+  /** Được CombatSystem gọi khi HP về 0. */
+  die() {}
 
   render(_ctx) {}
 }
