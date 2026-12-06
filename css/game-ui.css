@@ -1,0 +1,64 @@
+/* Lớp UI HTML đè lên canvas. pointer-events tắt để không chặn thao tác ở vùng chiến đấu. */
+#ui-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui-layer > * { pointer-events: auto; }
+
+.menu-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(7, 6, 13, 0.82);
+}
+
+.menu-title {
+  font-size: clamp(1.6rem, 5vw, 3rem);
+  letter-spacing: 0.12em;
+  color: var(--accent-glow);
+  text-shadow: 0 0 18px var(--accent), 0 0 40px rgba(122, 92, 255, 0.6);
+  text-align: center;
+}
+
+.menu-subtitle {
+  color: var(--text-dim);
+  margin-bottom: 18px;
+  letter-spacing: 0.2em;
+  font-size: 0.9rem;
+}
+
+.menu-btn {
+  min-width: 220px;
+  padding: 10px 24px;
+  background: var(--bg-1);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: box-shadow 0.15s, background 0.15s;
+}
+
+.menu-btn:hover:not(:disabled) {
+  background: var(--bg-2);
+  box-shadow: 0 0 16px var(--accent);
+}
+
+.menu-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu-note {
+  max-width: 420px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

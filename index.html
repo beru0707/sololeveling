@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shadow Tower: Rise of the Monarch</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/game-ui.css">
+</head>
+<body>
+  <div id="game-root">
+    <!-- Canvas dùng để render gameplay -->
+    <canvas id="game-canvas" width="960" height="540"></canvas>
+    <!-- Lớp UI HTML (menu, bảng trạng thái, túi đồ...) nằm đè lên canvas -->
+    <div id="ui-layer"></div>
+  </div>
+  <noscript>Game cần JavaScript để chạy.</noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

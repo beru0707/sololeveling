@@ -1,0 +1,42 @@
+/* Nền và khung chung - phong cách dark fantasy (đen, xanh tím) */
+:root {
+  --bg-0: #07060d;
+  --bg-1: #0f0c1c;
+  --bg-2: #1a1533;
+  --accent: #7a5cff;
+  --accent-glow: #a58bff;
+  --text: #d9d4f2;
+  --text-dim: #8f88b5;
+  --danger: #e0475b;
+  --hp: #d6334a;
+  --mp: #3b82f6;
+  --exp: #8b5cf6;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: radial-gradient(ellipse at center, var(--bg-2) 0%, var(--bg-0) 75%);
+  color: var(--text);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+
+#game-root {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  top: 50%;
+  transform: translateY(-50%);
+  box-shadow: 0 0 60px rgba(122, 92, 255, 0.25);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-0);
+  image-rendering: auto;
+}
