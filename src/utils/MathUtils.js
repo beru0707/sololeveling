@@ -18,3 +18,10 @@ export function normalize(x, y) {
 export function distance(ax, ay, bx, by) {
   return Math.hypot(bx - ax, by - ay);
 }
+
+/** Ép giá trị đọc từ save về số nguyên trong [min, max]; không phải số hợp lệ thì dùng `fallback`. */
+export function toInteger(value, min, max, fallback = min) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return clamp(Math.floor(number), min, max);
+}

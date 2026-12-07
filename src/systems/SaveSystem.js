@@ -1,0 +1,144 @@
+// Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
+//
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment }.
+// Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
+// (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
+//
+// "state" là { tower, progression, inventory, equipment } lấy từ Game.getState().
+
+import { TowerSystem } from './TowerSystem.js';
+import { ProgressionSystem } from './ProgressionSystem.js';
+import { InventorySystem } from './InventorySystem.js';
+import { EquipmentSystem } from './EquipmentSystem.js';
+
+export const SAVE_KEY = 'shadow-tower-save';
+export const SAVE_VERSION = 1;
+
+const MIGRATIONS = {}; // Chưa có: phiên bản 1 là phiên bản đầu tiên
+
+/** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */
+function defaultStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export class SaveSystem {
+  /** @param {Storage|null} [storage] Cho phép thay thế khi test */
+  constructor(storage = defaultStorage(), key = SAVE_KEY) {
+    this.storage = storage;
+    this.key = key;
+  }
+
+  get isAvailable() {
+    return this.storage !== null;
+  }
+
+  /** Chuyển state thành object JSON thuần. */
+  serialize(state) {
+    return {
+      version: SAVE_VERSION,
+      savedAt: new Date().toISOString(),
+      tower: state.tower.toData(),
+      progression: state.progression.toData(),
+      inventory: state.inventory.toData(),
+      equipment: state.equipment.toData(),
+    };
+  }
+
+  /** @returns {boolean} true nếu đã ghi thành công; không bao giờ ném lỗi */
+  save(state) {
+    if (!this.storage) return false;
+    try {
+      this.storage.setItem(this.key, JSON.stringify(this.serialize(state)));
+      return true;
+    } catch (error) {
+      console.warn('Không lưu được game:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Đọc và kiểm tra save.
+   * @returns {{ok:true, state:object} | {ok:false, reason:'unavailable'|'empty'|'corrupt'|'version'}}
+   * Save hỏng được chép sang `<key>.corrupt` để không mất dữ liệu người chơi.
+   */
+  load() {
+    if (!this.storage) return { ok: false, reason: 'unavailable' };
+
+    let raw;
+    try {
+      raw = this.storage.getItem(this.key);
+    } catch {
+      return { ok: false, reason: 'unavailable' };
+    }
+    if (raw === null || raw === undefined) return { ok: false, reason: 'empty' };
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return this.rejectCorrupt(raw);
+    }
+    if (!data || typeof data !== 'object' || !Number.isInteger(data.version) || data.version < 1) {
+      return this.rejectCorrupt(raw);
+    }
+    // Save từ bản game mới hơn: không đoán định dạng, cũng không ghi đè
+    if (data.version > SAVE_VERSION) return { ok: false, reason: 'version' };
+
+    try {
+      return { ok: true, state: this.deserialize(this.migrate(data)) };
+    } catch (error) {
+      console.warn('Save không hợp lệ:', error);
+      return this.rejectCorrupt(raw);
+    }
+  }
+
+  migrate(data) {
+    let current = data;
+    while (current.version < SAVE_VERSION) {
+      const step = MIGRATIONS[current.version];
+      if (!step) throw new Error(`Thiếu hàm chuyển đổi save từ phiên bản ${current.version}`);
+      current = { ...step(current), version: current.version + 1 };
+    }
+    return current;
+  }
+
+  /** Dựng các hệ thống mới từ dữ liệu; ném lỗi nếu thiếu phần bắt buộc. */
+  deserialize(data) {
+    const inventory = InventorySystem.fromData(data.inventory);
+    return {
+      tower: TowerSystem.fromData(data.tower),
+      progression: ProgressionSystem.fromData(data.progression),
+      inventory,
+      equipment: EquipmentSystem.fromData(data.equipment, inventory),
+    };
+  }
+
+  rejectCorrupt(raw) {
+    try {
+      this.storage.setItem(`${this.key}.corrupt`, raw);
+    } catch {
+      // Không sao: chỉ là bản sao dự phòng
+    }
+    return { ok: false, reason: 'corrupt' };
+  }
+
+  /** Có save đọc được hay không (dùng cho nút Tiếp tục). */
+  hasSave() {
+    return this.load().ok;
+  }
+
+  /** Xóa save hiện tại (Reset). Giữ lại bản sao save hỏng nếu có. */
+  clear() {
+    if (!this.storage) return false;
+    try {
+      this.storage.removeItem(this.key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

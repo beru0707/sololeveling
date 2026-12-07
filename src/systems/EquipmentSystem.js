@@ -48,4 +48,20 @@ export class EquipmentSystem {
     }
     return bonus;
   }
+
+  toData() {
+    return { equipped: { ...this.equipped } };
+  }
+
+  /** Chỉ mặc lại món có trong túi đồ và đúng ô; còn lại để trống. */
+  static fromData(data, inventory, catalog = EQUIPMENT) {
+    if (!data || typeof data !== 'object') throw new Error('Dữ liệu trang bị không hợp lệ');
+    const equipment = new EquipmentSystem(inventory, catalog);
+    const saved = data.equipped && typeof data.equipped === 'object' ? data.equipped : {};
+    for (const slot of SLOTS) {
+      const id = saved[slot];
+      if (typeof id === 'string' && catalog[id]?.slot === slot) equipment.equip(id);
+    }
+    return equipment;
+  }
 }

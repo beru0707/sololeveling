@@ -17,7 +17,7 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 2. Tách data khỏi logic, UI khỏi gameplay. Mỗi hệ thống một việc (Player không tự tính sát thương, lên cấp, lưu game).
 3. Không viết điều kiện riêng cho từng tầng/kỹ năng trong code; thêm vào bảng dữ liệu trong `src/data/`.
 4. Sau mỗi phase: chạy `npm test`, sửa lỗi, xác nhận tính năng cũ còn chạy, rồi báo cáo.
-5. Không làm Shadow Army trước khi Phase 5 (Save) xong.
+5. Phase 5 (Save) đã xong nên Shadow Army (Phase 6) được phép làm; mọi hệ thống mới có dữ liệu cần lưu phải thêm `toData()/fromData()` và nối vào `SaveSystem` (xem mục Phase 5).
 6. Chỉ tạo file khi hệ thống tương ứng được triển khai.
 
 ## Kiến trúc hiện tại
@@ -29,7 +29,7 @@ src/
   scenes/    MenuScene, TowerScene, BattleScene, ResultScene, InventoryScene (màn Nhân vật)
   entities/  Entity, Player, Monster, Boss
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
-             TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem
+             TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
              progressionData, equipmentData, assetManifest
   ui/        HUD, HealthBar, SkillBar (canvas)
@@ -38,7 +38,7 @@ tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
 ```
 
-Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem). Scene nhận `game`, không dùng biến global.
+Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()` / `game.newGame()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
 
 Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> Tháp.
 
@@ -52,7 +52,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 | 2 | Combat (đánh, AI quái, sát thương, kỹ năng) | Xong |
 | 3 | Tháp 10 tầng, boss tầng 5 và 10, phần thưởng | Xong |
 | 4 | Progression: EXP, cấp, chỉ số, túi đồ, trang bị | **Xong (cần chơi thử trên trình duyệt)** |
-| 5 | Save system (Save/Load/Continue/Reset, version) | Chưa làm |
+| 5 | Save system (Save/Load/Continue/Reset, version) | **Xong (cần thử trên trình duyệt thật)** |
 | 6 | Shadow Army | Chưa làm |
 | 7 | Polish (animation, âm thanh, VFX, hiệu năng) | Chưa làm |
 
@@ -69,21 +69,37 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - Test mới: `tests/progression.test.js`, thêm các test trong `tests/flow.test.js`. Tổng 86 test pass.
 - Thay đổi hành vi so với Phase 3: Đột kích bóng (U) và Bùng nổ bóng (I) giờ bị khóa lúc đầu; `game.profile` đã bỏ, dùng `game.progression`.
 
+## Phase 5: Save System (đã làm)
+
+- `SaveSystem` (`src/systems/SaveSystem.js`): localStorage khóa `shadow-tower-save`, `SAVE_VERSION = 1`. `save(state)`, `load()`, `hasSave()`, `clear()`. Không bao giờ ném lỗi ra ngoài.
+  - `load()` trả `{ok:true, state}` hoặc `{ok:false, reason}` với reason là `empty | corrupt | version | unavailable`.
+  - Save hỏng (JSON lỗi, sai cấu trúc) được chép sang `shadow-tower-save.corrupt`. Save từ phiên bản mới hơn bị từ chối nhưng không bị ghi đè.
+  - Đổi định dạng sau này: tăng `SAVE_VERSION`, thêm `MIGRATIONS[n]` (n -> n+1).
+- `toData()` / `static fromData()` có trong ProgressionSystem, TowerSystem, InventorySystem, EquipmentSystem. `fromData` làm sạch giá trị sai (số âm, id lạ, trang bị chưa sở hữu, tầng ngoài phạm vi, EXP >= ngưỡng lên cấp) thay vì làm hỏng game; chỉ ném lỗi khi cả phần dữ liệu không phải object.
+- `Game`: `getState()`, `applyState()`, `newGame()`, `save()`.
+- Tự lưu: cuối mỗi trận (`BattleScene.finish`) và sau mỗi thao tác ở màn Nhân vật (cộng điểm, mở kỹ năng, mặc/tháo). Thoát trận bằng Esc không lưu (không có thưởng).
+- Menu: Tiếp tục (khóa khi chưa có save), Bắt đầu mới, Xóa tiến trình. Bắt đầu mới và Xóa tiến trình cần bấm hai lần khi đang có save. Có thông báo lỗi khi save hỏng.
+- Test mới: `tests/save.test.js` (17 test: roundtrip, JSON thuần, hỏng, sai version, làm sạch giá trị, storage lỗi/không có, menu). Tổng 103 test pass.
+- Đã chạy thử `Game` thật với canvas/localStorage giả: lưu -> bắt đầu mới -> tải lại cho đúng cấp và trang bị.
+- Chưa có: nút lưu thủ công (hiện chỉ tự lưu), xuất/nhập file save, nhiều ô lưu.
+
 ## Lưu ý cân bằng (chưa kiểm chứng bằng chơi thật)
 
 - Ước tính đánh sạch tầng 1..10 một lần: lên khoảng cấp 12, dư nhiều điểm kỹ năng (cần tổng cộng 3).
 - Quái tăng HP x1.12 và ATK x1.08 mỗi tầng; chưa biết người chơi có theo kịp không. Cần chơi thử các tầng 5, 8, 10 rồi chỉnh `progressionData.js`, `equipmentData.js`, `monsterData.js`.
 - Trang bị tầng chỉ nhận ở lần thắng đầu; chưa có chỗ bán/vàng chưa có công dụng.
 
-## Việc tiếp theo (Phase 5: Save System)
+## Việc tiếp theo (Phase 6: Shadow Army)
 
-1. `src/systems/SaveSystem.js`: localStorage, có `version`, kiểm tra dữ liệu lỗi, chỉ lưu dữ liệu thuần (không Canvas/DOM/function).
-2. Cần lưu: level, exp, gold, statPoints, skillPoints, `allocated`, `unlockedSkills`, `tower.currentFloor/highestUnlocked/highestCleared/claimedEquipment`, `inventory.items`, `equipment.equipped`.
-3. Thêm `toData()` / `fromData()` cho ProgressionSystem, TowerSystem, InventorySystem, EquipmentSystem (hiện chưa có).
-4. MenuScene: nối nút Tiếp tục (đang `disabled`), thêm Reset; tự lưu sau mỗi trận và sau khi đổi chỉ số/trang bị.
-5. Test: lưu rồi tải lại ra đúng trạng thái; dữ liệu hỏng/sai version không làm sập game.
+1. Cơ chế Arise: sau khi quái chết có cơ hội hiện lựa chọn, tốn MP, thành công thì quái thành quân bóng (không áp dụng cho quái triệu hồi của boss; cân nhắc boss có tỉ lệ riêng).
+2. `src/entities/ShadowSoldier.js` + `src/systems/ShadowSystem.js` + `src/data/shadowData.js`: Level, Rank, HP, ATK, DEF, Skill, AI; vai trò Tank / Damage Dealer / Assassin / Mage; đội hình tối đa 3.
+3. Quân bóng chiến đấu trong BattleScene cạnh người chơi (AI đơn giản: bám theo, tấn công quái gần nhất), có thanh HP nhỏ, lên cấp sau trận.
+4. Thêm `ShadowSystem.toData()/fromData()` và nối vào `SaveSystem.serialize/deserialize`, tăng `SAVE_VERSION` lên 2 kèm `MIGRATIONS[1]` (save cũ thì Shadow Army rỗng). Cập nhật `Game.getState/applyState/createFreshState`.
+5. UI quản lý đội hình (màn Nhân vật hoặc màn mới), test cho Arise (tỉ lệ, MP), đội hình tối đa, lên cấp, save/load.
+6. Vẫn giữ nguyên sprite nhân vật chính; quân bóng cần hình riêng (vẽ bằng code hoặc ảnh người dùng cung cấp, hỏi trước nếu cần ảnh).
 
 ## Nhật ký phiên
 
 - **2026-12-07 (Phase 4)**: Đọc repo (Phase 1-3 xong, 68 test pass). Thêm ProgressionSystem, InventorySystem, EquipmentSystem, dữ liệu tiến trình và trang bị, màn Nhân vật, EXP/cấp trong HUD, khóa kỹ năng, hiển thị lên cấp/trang bị ở màn kết quả. 86 test pass. Sprite nhân vật không đổi. Chưa chạy được trên trình duyệt thật trong phiên này (môi trường không có trình duyệt), nên phần giao diện mới chỉ được kiểm bằng test với DOM/canvas giả.
 - **2026-12-07 (sửa độ nét sprite)**: Người dùng báo nhân vật mờ so với ảnh gốc. Nguyên nhân: sprite cũ chỉ 233x320 (bản thu nhỏ của ảnh gốc), canvas cố định 960x540 bị CSS phóng to, quầng tím shadowBlur 16 làm nhòe viền. Đã tạo lại `player.png` 466x640 từ ảnh gốc (cùng hình, cùng vùng cắt), canvas theo độ phân giải thật, quầng sáng sprite giảm còn blur 6. Kích thước vẽ trong game (78px) chưa đổi; nếu vẫn thấy nhỏ/mờ, thử tăng `PLAYER_SPRITE.height`.
+- **2026-12-07 (Phase 5)**: Thêm SaveSystem (version, kiểm tra lỗi, sao lưu save hỏng), toData/fromData cho 4 hệ thống, Game.getState/applyState/newGame/save, tự lưu sau trận và sau thao tác ở màn Nhân vật, menu Tiếp tục / Bắt đầu mới / Xóa tiến trình (xác nhận hai lần). 103 test pass, smoke test Game thật với localStorage giả pass. Chưa thử trên trình duyệt thật. Việc kế tiếp: Phase 6 Shadow Army (xem mục trên).

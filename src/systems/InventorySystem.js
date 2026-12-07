@@ -33,4 +33,18 @@ export class InventorySystem {
       .map((id) => this.catalog[id])
       .filter((item) => !slot || item.slot === slot);
   }
+
+  toData() {
+    return { items: [...this.items] };
+  }
+
+  /** Bỏ qua id lạ và id trùng. */
+  static fromData(data, catalog = EQUIPMENT) {
+    if (!data || typeof data !== 'object') throw new Error('Dữ liệu túi đồ không hợp lệ');
+    const inventory = new InventorySystem(catalog);
+    if (Array.isArray(data.items)) {
+      for (const id of data.items) if (typeof id === 'string') inventory.add(id);
+    }
+    return inventory;
+  }
 }

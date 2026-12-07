@@ -9,10 +9,22 @@ import { TowerSystem } from '../systems/TowerSystem.js';
 import { ProgressionSystem } from '../systems/ProgressionSystem.js';
 import { InventorySystem } from '../systems/InventorySystem.js';
 import { EquipmentSystem } from '../systems/EquipmentSystem.js';
+import { SaveSystem } from '../systems/SaveSystem.js';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
 const MAX_RENDER_SCALE = 3; // Trần độ phân giải canvas (so với 960x540) để giữ hiệu năng
+
+/** Trạng thái một lượt chơi mới. */
+function createFreshState() {
+  const inventory = new InventorySystem();
+  return {
+    tower: new TowerSystem(),
+    progression: new ProgressionSystem(), // Cấp độ, EXP, vàng, điểm chỉ số, kỹ năng đã mở
+    inventory,
+    equipment: new EquipmentSystem(inventory),
+  };
+}
 
 export class Game {
   /**
@@ -37,10 +49,32 @@ export class Game {
     if (typeof window !== 'undefined') window.addEventListener('resize', () => this.resize());
 
     // Trạng thái dùng chung giữa các scene
-    this.tower = new TowerSystem();
-    this.progression = new ProgressionSystem(); // Cấp độ, EXP, vàng, điểm chỉ số, kỹ năng đã mở
-    this.inventory = new InventorySystem();
-    this.equipment = new EquipmentSystem(this.inventory);
+    this.saves = new SaveSystem();
+    this.applyState(createFreshState());
+  }
+
+  /** Các hệ thống cần lưu. */
+  getState() {
+    const { tower, progression, inventory, equipment } = this;
+    return { tower, progression, inventory, equipment };
+  }
+
+  /** Thay toàn bộ trạng thái (khi tải save hoặc bắt đầu mới). Scene tạo sau đó sẽ đọc trạng thái mới. */
+  applyState({ tower, progression, inventory, equipment }) {
+    this.tower = tower;
+    this.progression = progression;
+    this.inventory = inventory;
+    this.equipment = equipment;
+  }
+
+  /** Bắt đầu lượt chơi mới (không tự xóa save cũ; SaveSystem.clear() lo việc đó). */
+  newGame() {
+    this.applyState(createFreshState());
+  }
+
+  /** Lưu tiến trình hiện tại. Trả về false nếu không lưu được (không ném lỗi). */
+  save() {
+    return this.saves.save(this.getState());
   }
 
   start() {

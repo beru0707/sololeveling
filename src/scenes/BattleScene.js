@@ -267,6 +267,7 @@ export class BattleScene {
     const { progression, inventory } = this.game;
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     summary.equipment.forEach((itemId) => inventory.add(itemId));
+    this.game.save();
     this.game.scenes.change('result', { summary });
   }
 

@@ -38,6 +38,7 @@ export class InventoryScene {
       scenes.change('tower');
       return;
     }
+    this.game.save(); // Mọi thay đổi chỉ số / kỹ năng / trang bị đều được lưu ngay
     this.refresh();
   }
 

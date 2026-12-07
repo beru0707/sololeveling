@@ -2,7 +2,9 @@
 // Hoàn toàn dựa trên dữ liệu trong towerData.js; không phụ thuộc Canvas hay DOM.
 
 import { TOWER_FLOORS } from '../data/towerData.js';
+import { EQUIPMENT } from '../data/equipmentData.js';
 import { pickWeighted } from '../utils/RandomUtils.js';
+import { toInteger } from '../utils/MathUtils.js';
 
 export const DEFEAT_REWARD_RATIO = 0.5; // Thua vẫn giữ một nửa EXP/vàng đã kiếm từ quái
 
@@ -132,5 +134,31 @@ export class TowerSystem {
     summary.nextFloor = next;
     summary.towerComplete = floor === this.totalFloors;
     return summary;
+  }
+
+  toData() {
+    return {
+      currentFloor: this.currentFloor,
+      highestUnlocked: this.highestUnlocked,
+      highestCleared: this.highestCleared,
+      claimedEquipment: [...this.claimedEquipment],
+    };
+  }
+
+  /** Giữ tiến trình tháp nhất quán: tầng đã qua luôn mở khóa tầng kế, tầng đang chọn luôn đã mở. */
+  static fromData(data, floors = TOWER_FLOORS) {
+    if (!data || typeof data !== 'object') throw new Error('Dữ liệu tháp không hợp lệ');
+    const tower = new TowerSystem(floors);
+    const total = floors.length;
+    tower.highestCleared = toInteger(data.highestCleared, 0, total, 0);
+    const minUnlocked = Math.min(total, tower.highestCleared + 1);
+    tower.highestUnlocked = toInteger(data.highestUnlocked, minUnlocked, total, minUnlocked);
+    tower.currentFloor = toInteger(data.currentFloor, 1, tower.highestUnlocked, tower.highestUnlocked);
+    if (Array.isArray(data.claimedEquipment)) {
+      for (const id of data.claimedEquipment) {
+        if (typeof id === 'string' && EQUIPMENT[id]) tower.claimedEquipment.add(id);
+      }
+    }
+    return tower;
   }
 }

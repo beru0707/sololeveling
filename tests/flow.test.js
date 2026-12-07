@@ -30,6 +30,7 @@ function makeGame() {
   const axis = { x: 0, y: 0 };
   const changes = [];
   const inventory = new InventorySystem();
+  const saves = { count: 0 };
   const game = {
     width: 960,
     height: 540,
@@ -37,6 +38,7 @@ function makeGame() {
     progression: new ProgressionSystem(),
     inventory,
     equipment: new EquipmentSystem(inventory),
+    save: () => { saves.count += 1; return true; },
     input: {
       isDown: (c) => keys.has(c),
       wasPressed: (c) => pressed.has(c),
@@ -44,7 +46,7 @@ function makeGame() {
     },
     scenes: { change: (name, params) => changes.push({ name, params }) },
   };
-  return { game, keys, pressed, axis, changes };
+  return { game, keys, pressed, axis, changes, saves };
 }
 
 /** Bot đơn giản: lại gần địch gần nhất và giữ J. Dùng để chạy trọn một trận. */
@@ -322,6 +324,7 @@ test('BattleScene: thắng tầng có trang bị -> vào túi đồ; thắng l�
   scene.update(DT);
   assert.deepEqual(env.game.inventory.items, ['leather_armor']);
   assert.deepEqual(env.changes[0].params.summary.equipment, ['leather_armor']);
+  assert.equal(env.saves.count, 1, 'tự lưu một lần sau trận');
 });
 
 test('InventoryScene: cộng điểm, mở kỹ năng, mặc/tháo trang bị qua giao diện', () => {
@@ -345,6 +348,7 @@ test('InventoryScene: cộng điểm, mở kỹ năng, mặc/tháo trang bị qu
   assert.match(scene.panel.innerHTML, /Mũ Vệ Binh/);
   scene.handleAction({ action: 'unequip', slot: 'helmet' });
   assert.ok(!equipment.isEquipped('warden_helm'));
+  assert.equal(env.saves.count, 4, 'mỗi thao tác đổi dữ liệu đều tự lưu');
 
   scene.render(fakeCtx());
   scene.handleAction({ action: 'back' });

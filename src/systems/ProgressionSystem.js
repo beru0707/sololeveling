@@ -6,6 +6,11 @@ import {
   PROGRESSION, STAT_POINT_VALUES, STARTING_SKILLS, SKILL_UNLOCK_COST,
 } from '../data/progressionData.js';
 import { EMPTY_BONUS } from '../data/equipmentData.js';
+import { SKILLS } from '../data/skillData.js';
+import { toInteger } from '../utils/MathUtils.js';
+
+const MAX_SAVED_LEVEL = 9999;
+const MAX_SAVED_AMOUNT = 1_000_000_000; // Trần hợp lý cho vàng / điểm khi đọc từ save
 
 export class ProgressionSystem {
   constructor() {
@@ -108,5 +113,40 @@ export class ProgressionSystem {
       crit: Math.min(PROGRESSION.maxCrit, crit),
       spd: PLAYER_BASE.spd + point('spd'),
     };
+  }
+
+  /** Dữ liệu thuần để lưu game (không function, không Set). */
+  toData() {
+    return {
+      level: this.level,
+      exp: this.exp,
+      gold: this.gold,
+      statPoints: this.statPoints,
+      skillPoints: this.skillPoints,
+      allocated: { ...this.allocated },
+      unlockedSkills: [...this.unlockedSkills],
+    };
+  }
+
+  /** Dựng lại từ dữ liệu đã lưu; giá trị sai được làm sạch thay vì làm hỏng game. */
+  static fromData(data) {
+    if (!data || typeof data !== 'object') throw new Error('Dữ liệu tiến trình không hợp lệ');
+    const p = new ProgressionSystem();
+    p.level = toInteger(data.level, 1, MAX_SAVED_LEVEL, 1);
+    p.exp = Math.min(toInteger(data.exp, 0, MAX_SAVED_AMOUNT, 0), p.expToNext - 1);
+    p.gold = toInteger(data.gold, 0, MAX_SAVED_AMOUNT, 0);
+    p.statPoints = toInteger(data.statPoints, 0, MAX_SAVED_AMOUNT, 0);
+    p.skillPoints = toInteger(data.skillPoints, 0, MAX_SAVED_AMOUNT, 0);
+    const allocated = data.allocated && typeof data.allocated === 'object' ? data.allocated : {};
+    for (const key of Object.keys(p.allocated)) {
+      p.allocated[key] = toInteger(allocated[key], 0, MAX_SAVED_AMOUNT, 0);
+    }
+    // Kỹ năng khởi đầu luôn có; chỉ nhận thêm id kỹ năng thật sự tồn tại
+    if (Array.isArray(data.unlockedSkills)) {
+      for (const id of data.unlockedSkills) {
+        if (typeof id === 'string' && SKILLS[id]) p.unlockedSkills.add(id);
+      }
+    }
+    return p;
   }
 }
