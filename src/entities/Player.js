@@ -3,6 +3,7 @@
 
 import { Entity } from './Entity.js';
 import { PLAYER_BASE, DODGE } from '../data/playerData.js';
+import { PLAYER_SPRITE } from '../data/assetManifest.js';
 import { normalize } from '../utils/MathUtils.js';
 
 const PLAYER_HIT_INVINCIBILITY = 0.7; // Bất tử ngắn sau khi bị đánh để không bị "combo chết"
@@ -19,6 +20,12 @@ export class Player extends Entity {
     this.dodgeCooldownLeft = 0;
     this.dodgeDirection = { x: 1, y: 0 };
     this.forcedMove = null; // { x, y, speed, time } do kỹ năng Lướt / Đột kích bóng
+    this.sprite = null; // { image, flash } nếu có ảnh; không có thì vẽ hình tròn dự phòng
+  }
+
+  /** Gắn ảnh nhân vật (từ AssetManager). Truyền null để dùng hình vẽ dự phòng. */
+  setSprite(image, flash = null) {
+    this.sprite = image ? { image, flash } : null;
   }
 
   get atk() { return this.stats.atk; }
@@ -121,6 +128,33 @@ export class Player extends Entity {
 
     ctx.shadowColor = '#7a5cff';
     ctx.shadowBlur = 16;
+    if (this.sprite) this.renderSprite(ctx);
+    else this.renderFallbackBody(ctx);
+    ctx.restore();
+  }
+
+  /** Vẽ ảnh nhân vật: chân đặt tại đáy vùng va chạm, lật theo hướng nhìn, nháy trắng khi trúng đòn. */
+  renderSprite(ctx) {
+    const { image, flash } = this.sprite;
+    const height = PLAYER_SPRITE.height;
+    const width = (image.width / image.height) * height;
+    const facingLeft = this.facing.x < 0;
+
+    ctx.translate(this.x, this.y + this.radius);
+    if (facingLeft) ctx.scale(-1, 1);
+    // Lật thì điểm neo chân cũng lật theo, nên luôn dịch theo anchorX của ảnh chưa lật
+    const left = -width * PLAYER_SPRITE.anchorX;
+    const top = -height;
+    ctx.drawImage(image, left, top, width, height);
+    if (this.hitFlash > 0 && flash) {
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha *= 0.8;
+      ctx.drawImage(flash, left, top, width, height);
+    }
+  }
+
+  /** Hình dự phòng khi chưa có ảnh: hình tròn tím kèm chấm chỉ hướng nhìn. */
+  renderFallbackBody(ctx) {
     ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#1b1538';
     ctx.strokeStyle = '#a58bff';
     ctx.lineWidth = 2;
@@ -139,6 +173,5 @@ export class Player extends Entity {
       3, 0, Math.PI * 2,
     );
     ctx.fill();
-    ctx.restore();
   }
 }

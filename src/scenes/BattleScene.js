@@ -60,6 +60,7 @@ export class BattleScene {
     this.encounter = tower.createEncounter(this.floor);
 
     this.player = new Player(this.bounds.width / 2, this.bounds.height - 90);
+    this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
     this.monsters = [];
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };

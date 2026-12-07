@@ -1,4 +1,5 @@
 import { Game } from './core/Game.js';
+import { ASSET_MANIFEST } from './data/assetManifest.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { TowerScene } from './scenes/TowerScene.js';
 import { BattleScene } from './scenes/BattleScene.js';
@@ -13,5 +14,8 @@ game.scenes.register('tower', (g) => new TowerScene(g));
 game.scenes.register('battle', (g) => new BattleScene(g));
 game.scenes.register('result', (g) => new ResultScene(g));
 
-game.scenes.change('menu');
-game.start();
+// Tải ảnh trước; ảnh lỗi không chặn game (đã có hình dự phòng)
+game.assets.loadImages(ASSET_MANIFEST).then(() => {
+  game.scenes.change('menu');
+  game.start();
+});

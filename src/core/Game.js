@@ -4,6 +4,7 @@
 import { GameLoop } from './GameLoop.js';
 import { InputManager } from './InputManager.js';
 import { SceneManager } from './SceneManager.js';
+import { AssetManager } from './AssetManager.js';
 import { TowerSystem } from '../systems/TowerSystem.js';
 
 export const GAME_WIDTH = 960;
@@ -22,6 +23,7 @@ export class Game {
     this.height = GAME_HEIGHT;
 
     this.input = new InputManager(window);
+    this.assets = new AssetManager();
     this.scenes = new SceneManager(this);
     this.loop = new GameLoop(this);
 
