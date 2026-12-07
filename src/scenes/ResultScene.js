@@ -1,6 +1,8 @@
 // Màn kết quả sau trận: chiến thắng hoặc thất bại, EXP, vàng, trang bị và các nút tiếp tục.
 // Nhận `summary` từ TowerSystem.resolveBattle(); không tự tính toán gì.
 
+import { EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+
 export class ResultScene {
   constructor(game) {
     this.game = game;
@@ -33,11 +35,19 @@ export class ResultScene {
     if (s.victory) {
       rows.push(`<li>EXP: <b class="exp">${s.exp}</b> (quái ${s.killExp} + hoàn thành tầng ${s.floorExp})</li>`);
       rows.push(`<li>Vàng: <b class="gold">${s.gold}</b> (quái ${s.killGold} + hoàn thành tầng ${s.floorGold})</li>`);
-      if (s.equipment.length > 0) rows.push(`<li>Trang bị mới: <b>${s.equipment.length}</b> món</li>`);
+      s.equipment.forEach((id) => {
+        const item = EQUIPMENT[id];
+        if (item) rows.push(`<li>Trang bị mới: <b style="color:${RARITIES[item.rarity].color}">${item.name}</b> (${RARITIES[item.rarity].name})</li>`);
+      });
     } else {
       rows.push(`<li>EXP giữ lại: <b class="exp">${s.exp}</b> (một nửa số đã kiếm)</li>`);
       rows.push(`<li>Vàng giữ lại: <b class="gold">${s.gold}</b></li>`);
     }
+
+    const up = s.levelUp;
+    const levelNote = up && up.levelsGained > 0
+      ? `<p class="level-up">LÊN CẤP! ${up.from} → ${up.to}  (+${up.statPointsGained} điểm chỉ số, +${up.skillPointsGained} điểm kỹ năng)</p>`
+      : '';
 
     let note = '';
     if (s.victory && s.towerComplete) note = '<p class="result-note">Bạn đã chinh phục toàn bộ tháp của phiên bản này!</p>';
@@ -53,6 +63,7 @@ export class ResultScene {
       <h2 class="result-title ${titleClass}">${title}</h2>
       <p class="result-floor">Tầng ${s.floor}: ${s.floorName}</p>
       <ul class="result-list">${rows.join('')}</ul>
+      ${levelNote}
       ${note}
       <div class="result-buttons">${buttons}</div>
     `;

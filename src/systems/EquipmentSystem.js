@@ -1,0 +1,51 @@
+// Trang bị: mặc / tháo, tính chỉ số cộng thêm, kiểm tra món đang mặc.
+// Món phải có trong InventorySystem mới mặc được; mặc món mới vào ô đã có đồ sẽ thay món cũ.
+
+import { EQUIPMENT, SLOTS, EMPTY_BONUS } from '../data/equipmentData.js';
+
+export class EquipmentSystem {
+  constructor(inventory, catalog = EQUIPMENT) {
+    this.inventory = inventory;
+    this.catalog = catalog;
+    this.equipped = {}; // slot -> itemId | null
+    for (const slot of SLOTS) this.equipped[slot] = null;
+  }
+
+  getEquipped(slot) {
+    const id = this.equipped[slot];
+    return id ? this.catalog[id] : null;
+  }
+
+  isEquipped(itemId) {
+    return Object.values(this.equipped).includes(itemId);
+  }
+
+  /** @returns {boolean} false nếu chưa sở hữu hoặc id không hợp lệ */
+  equip(itemId) {
+    const item = this.catalog[itemId];
+    if (!item || !this.inventory.has(itemId)) return false;
+    this.equipped[item.slot] = itemId;
+    return true;
+  }
+
+  /** Tháo đồ ở ô `slot`. Trả về false nếu ô đang trống. */
+  unequip(slot) {
+    if (!this.equipped[slot]) return false;
+    this.equipped[slot] = null;
+    return true;
+  }
+
+  /** Tổng chỉ số cộng thêm của mọi món đang mặc. */
+  getBonus() {
+    const bonus = { ...EMPTY_BONUS };
+    for (const slot of SLOTS) {
+      const item = this.getEquipped(slot);
+      if (!item) continue;
+      bonus.atk += item.atk;
+      bonus.def += item.def;
+      bonus.hp += item.hp;
+      bonus.crit += item.crit;
+    }
+    return bonus;
+  }
+}

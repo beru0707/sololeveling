@@ -11,11 +11,17 @@ export const HUD_STRIP_HEIGHT = 64;
  *   `boss` là Boss đang sống hoặc null.
  */
 export function renderHUD(ctx, info) {
-  const { player, skills, rewards, floor, monstersLeft, boss, width, height } = info;
+  const {
+    player, skills, rewards, floor, monstersLeft, boss, width, height,
+    progress = null, isSkillUnlocked = () => true,
+  } = info;
 
   // Thanh HP / MP góc trên bên trái
   drawBar(ctx, 16, 14, 220, 16, player.hp / player.maxHp, '#d6334a', `HP ${Math.ceil(player.hp)}/${player.maxHp}`);
   drawBar(ctx, 16, 34, 220, 12, player.mp / player.stats.maxMp, '#3b82f6', `MP ${Math.floor(player.mp)}/${player.stats.maxMp}`);
+  if (progress) {
+    drawBar(ctx, 16, 50, 220, 12, progress.exp / progress.expToNext, '#8b5cf6', `Lv ${progress.level}   EXP ${progress.exp}/${progress.expToNext}`);
+  }
 
   // Thông tin tầng và phần thưởng góc trên bên phải
   ctx.save();
@@ -51,7 +57,7 @@ export function renderHUD(ctx, info) {
   ctx.fillText('K L U I: kỹ năng   Esc: bỏ tầng', 16, stripTop + 58);
   ctx.restore();
 
-  renderSkillBar(ctx, player, skills, width / 2, stripTop + (HUD_STRIP_HEIGHT - 52) / 2);
+  renderSkillBar(ctx, player, skills, width / 2, stripTop + (HUD_STRIP_HEIGHT - 52) / 2, isSkillUnlocked);
 }
 
 /** Thanh máu boss ở giữa phía trên, có vạch đánh dấu ngưỡng chuyển phase. */

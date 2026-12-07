@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { BattleScene } from '../src/scenes/BattleScene.js';
 import { TowerScene } from '../src/scenes/TowerScene.js';
 import { ResultScene } from '../src/scenes/ResultScene.js';
+import { InventoryScene } from '../src/scenes/InventoryScene.js';
 import { TowerSystem } from '../src/systems/TowerSystem.js';
+import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
+import { InventorySystem } from '../src/systems/InventorySystem.js';
+import { EquipmentSystem } from '../src/systems/EquipmentSystem.js';
 
 const DT = 1 / 60;
 
@@ -25,11 +29,14 @@ function makeGame() {
   const pressed = new Set();
   const axis = { x: 0, y: 0 };
   const changes = [];
+  const inventory = new InventorySystem();
   const game = {
     width: 960,
     height: 540,
     tower: new TowerSystem(),
-    profile: { exp: 0, gold: 0 },
+    progression: new ProgressionSystem(),
+    inventory,
+    equipment: new EquipmentSystem(inventory),
     input: {
       isDown: (c) => keys.has(c),
       wasPressed: (c) => pressed.has(c),
@@ -85,8 +92,11 @@ test('BattleScene: tầng 1 chạy hết luồng -> sang ResultScene với kết
   assert.ok(summary.victory);
   assert.equal(summary.kills, env.game.tower.getFloor(1).monsterCount);
   assert.ok(env.game.tower.isUnlocked(2));
-  assert.equal(env.game.profile.exp, summary.exp);
-  assert.equal(env.game.profile.gold, summary.gold);
+  // Tầng 1 cho 70 EXP: đủ lên cấp 2 (cần 40), phần dư giữ lại
+  assert.equal(env.game.progression.gold, summary.gold);
+  assert.equal(summary.levelUp.levelsGained, env.game.progression.level - 1);
+  assert.ok(env.game.progression.level >= 2);
+  assert.equal(env.game.progression.statPoints, 3 * summary.levelUp.levelsGained);
 });
 
 test('BattleScene: quái xuất hiện dần và không vượt maxAlive', () => {
@@ -119,7 +129,8 @@ test('BattleScene: thua -> ResultScene thất bại, giữ nửa thưởng, khô
   assert.equal(summary.victory, false);
   assert.equal(summary.exp, 20);
   assert.equal(summary.gold, 5);
-  assert.equal(env.game.profile.exp, 20);
+  assert.equal(env.game.progression.exp, 20);
+  assert.equal(env.game.progression.level, 1);
   assert.ok(!env.game.tower.isUnlocked(2));
 });
 
@@ -130,7 +141,7 @@ test('BattleScene: Esc bỏ tầng, về tháp, không nhận thưởng', () => 
   env.pressed.add('Escape');
   scene.update(DT);
   assert.deepEqual(env.changes, [{ name: 'tower', params: undefined }]);
-  assert.equal(env.game.profile.exp, 0);
+  assert.equal(env.game.progression.exp, 0);
 });
 
 test('BattleScene: tầng boss có boss đứng sẵn; boss gục thì quân của nó tan và trận kết thúc', () => {
@@ -265,4 +276,90 @@ test('ResultScene: hiển thị đúng thắng/thua và các nút điều hướ
   assert.match(resultLose.panel.innerHTML, /Thử lại/);
   resultLose.render(fakeCtx());
   resultLose.exit();
+});
+
+test('BattleScene: người chơi dùng chỉ số từ cấp, điểm đã cộng và trang bị', () => {
+  const env = makeGame();
+  const { progression, inventory, equipment } = env.game;
+  progression.addExp(40); // lên cấp 2
+  progression.allocateStat('atk');
+  inventory.add('ironfang_blade');
+  equipment.equip('ironfang_blade');
+
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  // ATK: 10 gốc + 1 (cấp 2) + 2 (1 điểm) + 8 (vũ khí) = 21
+  assert.equal(scene.player.atk, 21);
+  assert.equal(scene.player.maxHp, 108);
+});
+
+test('BattleScene: kỹ năng chưa mở khóa không dùng được, mở rồi thì dùng được', () => {
+  const env = makeGame();
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.player.mp = 50;
+
+  env.pressed.add('KeyI'); // Bùng nổ bóng: cần 2 điểm kỹ năng
+  scene.update(DT);
+  assert.equal(scene.player.mp > 49, true, 'chưa mở khóa nên không tốn MP');
+
+  env.game.progression.skillPoints = 2;
+  env.game.progression.unlockSkill('shadow_explosion');
+  scene.player.mp = 50;
+  env.pressed.add('KeyI');
+  scene.update(DT);
+  assert.ok(scene.player.mp < 25);
+});
+
+test('BattleScene: thắng tầng có trang bị -> vào túi đồ; thắng lại không nhận trùng', () => {
+  const env = makeGame();
+  env.game.tower.highestUnlocked = 3;
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 3 });
+  scene.state = 'victory';
+  scene.stateTimer = 0;
+  scene.update(DT);
+  assert.deepEqual(env.game.inventory.items, ['leather_armor']);
+  assert.deepEqual(env.changes[0].params.summary.equipment, ['leather_armor']);
+});
+
+test('InventoryScene: cộng điểm, mở kỹ năng, mặc/tháo trang bị qua giao diện', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const { progression, inventory, equipment } = env.game;
+  progression.addExp(40);
+  inventory.add('warden_helm');
+
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /Cấp 2/);
+
+  scene.handleAction({ action: 'stat', stat: 'def' });
+  assert.equal(progression.allocated.def, 1);
+  scene.handleAction({ action: 'unlock', skill: 'shadow_strike' });
+  assert.ok(progression.isSkillUnlocked('shadow_strike'));
+  scene.handleAction({ action: 'equip', item: 'warden_helm' });
+  assert.ok(equipment.isEquipped('warden_helm'));
+  assert.match(scene.panel.innerHTML, /Mũ Vệ Binh/);
+  scene.handleAction({ action: 'unequip', slot: 'helmet' });
+  assert.ok(!equipment.isEquipped('warden_helm'));
+
+  scene.render(fakeCtx());
+  scene.handleAction({ action: 'back' });
+  assert.deepEqual(env.changes.at(-1), { name: 'tower', params: undefined });
+  scene.exit();
+});
+
+test('ResultScene: hiển thị lên cấp và tên trang bị mới', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const summary = env.game.tower.resolveBattle({ floor: 3, victory: true, killExp: 200, killGold: 10, kills: 6 });
+  summary.levelUp = env.game.progression.applyRewards({ exp: summary.exp, gold: summary.gold });
+  const scene = new ResultScene(env.game);
+  scene.enter({ summary });
+  assert.match(scene.panel.innerHTML, /LÊN CẤP/);
+  assert.match(scene.panel.innerHTML, /Giáp da thợ săn/);
 });

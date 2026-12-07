@@ -59,7 +59,12 @@ export class BattleScene {
     this.floorData = tower.getFloor(this.floor);
     this.encounter = tower.createEncounter(this.floor);
 
-    this.player = new Player(this.bounds.width / 2, this.bounds.height - 90);
+    const { progression, equipment } = this.game;
+    this.player = new Player(
+      this.bounds.width / 2,
+      this.bounds.height - 90,
+      progression.getCombatStats(equipment.getBonus()),
+    );
     this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
     this.monsters = [];
     this.boss = null;
@@ -201,6 +206,7 @@ export class BattleScene {
     // Giữ J để đánh liên tục (cooldown vẫn giới hạn tốc độ); kỹ năng cần nhấn từng lần
     if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.skills.use(this.player, BASIC_ATTACK_ID, context);
     for (const skillId of SKILL_BAR) {
+      if (!this.game.progression.isSkillUnlocked(skillId)) continue; // Chưa mở khóa bằng điểm kỹ năng
       if (input.wasPressed(SKILLS[skillId].key)) this.skills.use(this.player, skillId, context);
     }
   }
@@ -257,9 +263,10 @@ export class BattleScene {
       killGold: this.rewards.gold,
       kills: this.rewards.kills,
     });
-    // Tạm thời cộng vào hồ sơ chung; Phase 4 chuyển sang ProgressionSystem (lên cấp, điểm chỉ số)
-    this.game.profile.exp += summary.exp;
-    this.game.profile.gold += summary.gold;
+    // ProgressionSystem lo lên cấp; trang bị mới vào túi đồ
+    const { progression, inventory } = this.game;
+    summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
+    summary.equipment.forEach((itemId) => inventory.add(itemId));
     this.game.scenes.change('result', { summary });
   }
 
@@ -276,7 +283,10 @@ export class BattleScene {
     this.effects.render(ctx);
 
     const alive = this.monsters.filter((monster) => !monster.isDead);
+    const { progression } = this.game;
     renderHUD(ctx, {
+      progress: { level: progression.level, exp: progression.exp, expToNext: progression.expToNext },
+      isSkillUnlocked: (skillId) => progression.isSkillUnlocked(skillId),
       player: this.player,
       skills: this.skills,
       rewards: this.rewards,

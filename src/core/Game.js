@@ -6,6 +6,9 @@ import { InputManager } from './InputManager.js';
 import { SceneManager } from './SceneManager.js';
 import { AssetManager } from './AssetManager.js';
 import { TowerSystem } from '../systems/TowerSystem.js';
+import { ProgressionSystem } from '../systems/ProgressionSystem.js';
+import { InventorySystem } from '../systems/InventorySystem.js';
+import { EquipmentSystem } from '../systems/EquipmentSystem.js';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
@@ -29,8 +32,9 @@ export class Game {
 
     // Trạng thái dùng chung giữa các scene
     this.tower = new TowerSystem();
-    // Tạm thời: EXP/vàng tích lũy. Phase 4 chuyển sang ProgressionSystem (cấp độ, chỉ số)
-    this.profile = { exp: 0, gold: 0 };
+    this.progression = new ProgressionSystem(); // Cấp độ, EXP, vàng, điểm chỉ số, kỹ năng đã mở
+    this.inventory = new InventorySystem();
+    this.equipment = new EquipmentSystem(this.inventory);
   }
 
   start() {

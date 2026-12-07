@@ -25,7 +25,10 @@ export class TowerScene {
       </div>
       <div class="tower-footer">
         <span data-role="profile"></span>
-        <button class="menu-btn small" data-action="menu">Về menu</button>
+        <span>
+          <button class="menu-btn small" data-action="character">Nhân vật (C)</button>
+          <button class="menu-btn small" data-action="menu">Về menu</button>
+        </span>
       </div>
     `;
     panel.addEventListener('click', (event) => this.handleClick(event));
@@ -48,6 +51,8 @@ export class TowerScene {
       this.refresh();
     } else if (action === 'fight') {
       this.startBattle();
+    } else if (action === 'character') {
+      this.game.scenes.change('inventory');
     } else if (action === 'menu') {
       this.game.scenes.change('menu');
     }
@@ -62,8 +67,11 @@ export class TowerScene {
   refresh() {
     this.renderList();
     this.renderDetail();
-    const { profile } = this.game;
-    this.panel.querySelector('[data-role="profile"]').textContent = `EXP: ${profile.exp}   Vàng: ${profile.gold}`;
+    const { progression } = this.game;
+    const points = progression.statPoints + progression.skillPoints;
+    const hint = points > 0 ? `   (có ${points} điểm chưa dùng)` : '';
+    this.panel.querySelector('[data-role="profile"]').textContent =
+      `Cấp ${progression.level}   EXP: ${progression.exp}/${progression.expToNext}   Vàng: ${progression.gold}${hint}`;
   }
 
   renderList() {
@@ -107,6 +115,7 @@ export class TowerScene {
   update() {
     const { input } = this.game;
     if (input.wasPressed('Enter')) this.startBattle();
+    else if (input.wasPressed('KeyC')) this.game.scenes.change('inventory');
     else if (input.wasPressed('Escape')) this.game.scenes.change('menu');
   }
 
