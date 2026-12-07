@@ -126,8 +126,8 @@ export class Player extends Entity {
     else if (this.invincibleTime > 0) alpha = Math.floor(this.invincibleTime * 20) % 2 === 0 ? 0.5 : 1;
     ctx.globalAlpha = alpha;
 
-    ctx.shadowColor = '#7a5cff';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = 'rgba(122, 92, 255, 0.6)';
+    ctx.shadowBlur = this.sprite ? 6 : 16; // Sprite: quầng nhẹ để viền vẫn sắc nét
     if (this.sprite) this.renderSprite(ctx);
     else this.renderFallbackBody(ctx);
     ctx.restore();

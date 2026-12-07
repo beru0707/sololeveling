@@ -12,7 +12,8 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 
 ## Quy tắc bất di bất dịch
 
-1. **Giữ nguyên đồ họa gốc của nhân vật**: sprite `assets/sprites/player.png` (Sung Jin-Woo chibi) và cách vẽ trong `Player.renderSprite` / `PLAYER_SPRITE` (`src/data/assetManifest.js`) không được sửa, thay hay vẽ lại. Trang bị hiện chỉ đổi chỉ số, không đổi hình nhân vật.
+1. **Giữ nguyên đồ họa gốc của nhân vật** (Sung Jin-Woo chibi, ảnh gốc 2048x2048 do người dùng cung cấp): không vẽ lại, đổi kiểu hay thay bằng hình khác. `assets/sprites/player.png` là bản cắt (x 351..1841, toàn chiều cao) của ảnh gốc, thu nhỏ còn 466x640 bằng alpha nhân sẵn để không viền trắng; tỉ lệ 233:320 nên `PLAYER_SPRITE.anchorX` vẫn đúng. Nếu cần đổi độ phân giải, làm lại từ ảnh gốc, giữ đúng vùng cắt và tỉ lệ. Trang bị chỉ đổi chỉ số, không đổi hình nhân vật.
+   - Độ nét: `Game.resize()` đặt canvas theo kích thước hiển thị và devicePixelRatio (tọa độ game vẫn 960x540), `Game.render` bật `imageSmoothingQuality = 'high'`. Đừng quay lại canvas cố định 960x540 vì CSS phóng to sẽ làm nhòe.
 2. Tách data khỏi logic, UI khỏi gameplay. Mỗi hệ thống một việc (Player không tự tính sát thương, lên cấp, lưu game).
 3. Không viết điều kiện riêng cho từng tầng/kỹ năng trong code; thêm vào bảng dữ liệu trong `src/data/`.
 4. Sau mỗi phase: chạy `npm test`, sửa lỗi, xác nhận tính năng cũ còn chạy, rồi báo cáo.
@@ -85,3 +86,4 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 ## Nhật ký phiên
 
 - **2026-12-07 (Phase 4)**: Đọc repo (Phase 1-3 xong, 68 test pass). Thêm ProgressionSystem, InventorySystem, EquipmentSystem, dữ liệu tiến trình và trang bị, màn Nhân vật, EXP/cấp trong HUD, khóa kỹ năng, hiển thị lên cấp/trang bị ở màn kết quả. 86 test pass. Sprite nhân vật không đổi. Chưa chạy được trên trình duyệt thật trong phiên này (môi trường không có trình duyệt), nên phần giao diện mới chỉ được kiểm bằng test với DOM/canvas giả.
+- **2026-12-07 (sửa độ nét sprite)**: Người dùng báo nhân vật mờ so với ảnh gốc. Nguyên nhân: sprite cũ chỉ 233x320 (bản thu nhỏ của ảnh gốc), canvas cố định 960x540 bị CSS phóng to, quầng tím shadowBlur 16 làm nhòe viền. Đã tạo lại `player.png` 466x640 từ ảnh gốc (cùng hình, cùng vùng cắt), canvas theo độ phân giải thật, quầng sáng sprite giảm còn blur 6. Kích thước vẽ trong game (78px) chưa đổi; nếu vẫn thấy nhỏ/mờ, thử tăng `PLAYER_SPRITE.height`.

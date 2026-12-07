@@ -12,6 +12,7 @@ import { EquipmentSystem } from '../systems/EquipmentSystem.js';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
+const MAX_RENDER_SCALE = 3; // Trần độ phân giải canvas (so với 960x540) để giữ hiệu năng
 
 export class Game {
   /**
@@ -30,6 +31,11 @@ export class Game {
     this.scenes = new SceneManager(this);
     this.loop = new GameLoop(this);
 
+    // Canvas được vẽ ở độ phân giải thật của màn hình (không để CSS phóng to làm nhòe)
+    this.renderScale = 1;
+    this.resize();
+    if (typeof window !== 'undefined') window.addEventListener('resize', () => this.resize());
+
     // Trạng thái dùng chung giữa các scene
     this.tower = new TowerSystem();
     this.progression = new ProgressionSystem(); // Cấp độ, EXP, vàng, điểm chỉ số, kỹ năng đã mở
@@ -46,8 +52,24 @@ export class Game {
     this.input.endFrame();
   }
 
+  /** Đặt độ phân giải canvas theo kích thước hiển thị và devicePixelRatio. Tọa độ game vẫn là 960x540. */
+  resize() {
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const cssWidth = this.canvas.getBoundingClientRect?.().width || this.width;
+    const scale = Math.min(MAX_RENDER_SCALE, Math.max(1, (cssWidth * dpr) / this.width));
+    this.renderScale = scale;
+    this.canvas.width = Math.round(this.width * scale);
+    this.canvas.height = Math.round(this.height * scale);
+  }
+
   render() {
-    this.ctx.clearRect(0, 0, this.width, this.height);
-    this.scenes.render(this.ctx);
+    const { ctx, canvas, renderScale } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    // Thu nhỏ ảnh bằng bộ lọc chất lượng cao để sprite giữ nét
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    this.scenes.render(ctx);
   }
 }
