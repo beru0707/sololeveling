@@ -4,6 +4,7 @@
 import { GameLoop } from './GameLoop.js';
 import { InputManager } from './InputManager.js';
 import { SceneManager } from './SceneManager.js';
+import { TowerSystem } from '../systems/TowerSystem.js';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
@@ -23,6 +24,11 @@ export class Game {
     this.input = new InputManager(window);
     this.scenes = new SceneManager(this);
     this.loop = new GameLoop(this);
+
+    // Trạng thái dùng chung giữa các scene
+    this.tower = new TowerSystem();
+    // Tạm thời: EXP/vàng tích lũy. Phase 4 chuyển sang ProgressionSystem (cấp độ, chỉ số)
+    this.profile = { exp: 0, gold: 0 };
   }
 
   start() {

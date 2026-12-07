@@ -13,9 +13,9 @@ export class Monster extends Entity {
   /**
    * @param {string} typeId Khóa trong MONSTERS
    * @param {number} floor Tầng hiện tại (để tăng chỉ số)
+   * @param {object} [stats] Chỉ số tùy chỉnh (Boss truyền vào); mặc định tính theo tầng
    */
-  constructor(typeId, floor, x, y) {
-    const stats = createMonsterStats(typeId, floor);
+  constructor(typeId, floor, x, y, stats = createMonsterStats(typeId, floor)) {
     super({ x, y, radius: stats.radius, maxHp: stats.maxHp });
     this.typeId = typeId;
     this.name = stats.name;
@@ -40,6 +40,9 @@ export class Monster extends Entity {
     this.attackPhase = null; // 'windup' | 'recover' khi state === 'attack'
     this.attackCooldownLeft = 0;
     this.deathTimer = 0;
+    this.bodyAlpha = 1; // Boss hạ xuống khi biến mất (dịch chuyển)
+    this.isBoss = false;
+    this.summoned = false; // Quái do boss triệu hồi: không cho phần thưởng
   }
 
   /** Đã chết xong và hết hiệu ứng mờ dần: scene có thể xóa. */
@@ -76,25 +79,27 @@ export class Monster extends Entity {
     this.deathTimer = DEATH_FADE_TIME;
   }
 
+  /** Vùng cảnh báo đòn đánh: vòng đỏ mở rộng dần tới tầm đánh. Boss ghi đè theo từng chiêu. */
+  renderTelegraph(ctx, progress) {
+    const reach = this.radius + this.attackRange + 14;
+    ctx.fillStyle = `rgba(224, 71, 91, ${0.12 + 0.18 * progress})`;
+    ctx.strokeStyle = 'rgba(224, 71, 91, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, reach, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, reach * progress, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   render(ctx) {
     ctx.save();
     const fade = this.state === 'dead' ? this.deathTimer / DEATH_FADE_TIME : 1;
-    ctx.globalAlpha = fade;
+    ctx.globalAlpha = fade * this.bodyAlpha;
 
-    // Vùng cảnh báo đòn đánh: vòng đỏ mở rộng dần tới tầm đánh
     const progress = this.telegraphProgress;
-    if (progress > 0) {
-      const reach = this.radius + this.attackRange + 14;
-      ctx.fillStyle = `rgba(224, 71, 91, ${0.12 + 0.18 * progress})`;
-      ctx.strokeStyle = 'rgba(224, 71, 91, 0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, reach, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, reach * progress, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    if (progress > 0) this.renderTelegraph(ctx, progress);
 
     // Bóng dưới chân
     ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
@@ -126,7 +131,7 @@ export class Monster extends Entity {
     ctx.fill();
 
     // Thanh máu chỉ hiện khi đã bị thương
-    if (this.hp < this.maxHp && this.state !== 'dead') {
+    if (!this.isBoss && this.hp < this.maxHp && this.state !== 'dead') {
       drawBar(ctx, this.x - 18, this.y - this.radius - 12, 36, 4, this.hp / this.maxHp, '#d6334a');
     }
     ctx.restore();

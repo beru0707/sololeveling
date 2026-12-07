@@ -18,6 +18,7 @@ export class EnemyAISystem {
 
   update(monsters, player, deltaTime, bounds) {
     for (const monster of monsters) {
+      if (monster.isBoss) continue; // Boss do BossAISystem điều khiển
       monster.update(deltaTime, bounds);
       this.think(monster, player, deltaTime, bounds);
     }
@@ -102,11 +103,13 @@ export class EnemyAISystem {
         const dist = Math.hypot(dx, dy) || 0.001;
         const overlap = a.radius + b.radius - dist;
         if (overlap > 0) {
-          const push = overlap / 2;
-          a.x -= (dx / dist) * push;
-          a.y -= (dy / dist) * push;
-          b.x += (dx / dist) * push;
-          b.y += (dy / dist) * push;
+          // Boss nặng hơn: quái thường bị đẩy ra, boss đứng yên
+          const pushA = b.isBoss ? overlap : a.isBoss ? 0 : overlap / 2;
+          const pushB = a.isBoss ? overlap : b.isBoss ? 0 : overlap / 2;
+          a.x -= (dx / dist) * pushA;
+          a.y -= (dy / dist) * pushA;
+          b.x += (dx / dist) * pushB;
+          b.y += (dy / dist) * pushB;
           a.clampTo(bounds);
           b.clampTo(bounds);
         }

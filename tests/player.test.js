@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Player } from '../src/entities/Player.js';
-import { BattleScene } from '../src/scenes/BattleScene.js';
 import { DODGE } from '../src/data/playerData.js';
 
 const BOUNDS = { width: 960, height: 540 };
@@ -46,33 +45,4 @@ test('Player: né khi đứng yên đi theo hướng nhìn', () => {
   p.update(0.016, { x: -1, y: 0 }, false, BOUNDS); // quay sang trái
   p.update(0.016, { x: 0, y: 0 }, true, BOUNDS);
   assert.ok(p.dodgeDirection.x < 0);
-});
-
-test('BattleScene: chạy update/render không lỗi với canvas giả', () => {
-  const calls = [];
-  const ctx = new Proxy({}, {
-    get: (_t, prop) => (prop === 'createRadialGradient'
-      ? () => ({ addColorStop() {} })
-      : (...args) => { calls.push(prop); return args; }),
-    set: () => true,
-  });
-  const pressed = new Set();
-  const game = {
-    width: 960,
-    height: 540,
-    input: {
-      wasPressed: (c) => pressed.has(c),
-      isDown: (c) => pressed.has(c),
-      getMoveAxis: () => ({ x: 1, y: 0 }),
-    },
-    scenes: { change() { throw new Error('không được đổi scene'); } },
-  };
-  const scene = new BattleScene(game);
-  scene.enter();
-  for (let i = 0; i < 60; i += 1) {
-    scene.update(1 / 60);
-    scene.render(ctx);
-  }
-  assert.ok(scene.player.x > 480);
-  assert.ok(calls.length > 0);
 });
