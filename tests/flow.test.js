@@ -633,8 +633,9 @@ import {
 } from '../src/data/shadowData.js';
 import { TOWER_FLOORS } from '../src/data/towerData.js';
 
-const ORC_WARLORD = { sourceId: 'orc_warlord', name: 'Tướng Orc Gruum', maxHp: 320, atk: 20, def: 6 };
-const SOVEREIGN = { sourceId: 'shadow_sovereign', name: 'Veyrath', maxHp: 720, atk: 26, def: 9 };
+// Boss rơi cấp bậc ngẫu nhiên khi Arise; ở đây cố định để kiểm các đặc quyền
+const ORC_WARLORD = { sourceId: 'orc_warlord', name: 'Tướng Orc Gruum', maxHp: 320, atk: 20, def: 6, rank: 'marshal' };
+const SOVEREIGN = { sourceId: 'shadow_sovereign', name: 'Veyrath', maxHp: 720, atk: 26, def: 9, rank: 'grand_marshal' };
 
 /** Đồng hồ giả (mili giây) cho viễn chinh. */
 function fakeClock(start = 1_000_000) {
@@ -674,11 +675,21 @@ test('Cấp bậc: đúng 7 bậc theo thứ tự, hệ số tăng dần, đặc
   }
   assert.ok(SHADOW_RANKS.grand_marshal.commandSize > SHADOW_RANKS.marshal.commandSize);
   // Mỗi cấp bậc đều thu phục được từ ít nhất một loại quái / boss
-  const reachable = new Set(Object.values(SHADOW_SOURCES).map((s) => s.rank));
+  const reachable = new Set();
+  for (const source of Object.values(SHADOW_SOURCES)) {
+    if (source.rankRoll) Object.keys(source.rankRoll).forEach((r) => reachable.add(r));
+    else reachable.add(source.rank);
+  }
   assert.deepEqual([...reachable].sort(), Object.keys(SHADOW_RANKS).sort());
+  // Bậc hiếm (Tướng trở lên) chỉ rơi ra từ boss
+  const rare = ['general', 'marshal', 'grand_marshal'];
+  for (const [id, source] of Object.entries(SHADOW_SOURCES)) {
+    if (!source.rankRoll) assert.ok(!rare.includes(source.rank), `${id}: quái thường không ra bậc hiếm`);
+    else for (const r of Object.keys(source.rankRoll)) assert.ok(rare.includes(r), `${id}: bậc rơi từ boss`);
+  }
 });
 
-test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra Nguyên soái / Đại nguyên soái', () => {
+test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra bậc hiếm', () => {
   const { env, scene } = ariseSetup({ rng: () => 0 });
   scene.enter({ floor: 5 });
   scene.state = 'playing';
@@ -698,8 +709,8 @@ test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra Nguyên s
   scene.update(DT);
   const record = env.game.shadows.army[0];
   assert.equal(record.sourceId, 'orc_warlord');
-  assert.equal(env.game.shadows.getRank(record).name, 'Nguyên soái');
-  assert.equal(env.game.shadows.getCombatStats(record).rankName, 'Nguyên soái');
+  assert.equal(env.game.shadows.getRank(record).name, 'Tướng', 'rng = 0 rơi bậc đầu bảng rankRoll');
+  assert.equal(env.game.shadows.getCombatStats(record).rankName, 'Tướng');
 });
 
 test('Kho và đội hình: kho chứa nhiều, đội hình tối đa 3, quân thừa nằm trong kho', () => {
@@ -825,8 +836,8 @@ test('Trang bị: giải tán trả đồ; tải save làm sạch đồ trùng /
 
   const dirty = ShadowSystem.fromData({
     army: [
-      { id: 'shadow-1', sourceId: 'orc_warlord', base: {}, gear: { weapon: 'ironfang_blade', armor: 'khong_co', helmet: 'ironfang_blade' } },
-      { id: 'shadow-2', sourceId: 'shadow_sovereign', base: {}, gear: { weapon: 'ironfang_blade', accessory: 'shade_ring', armor: 'leather_armor' } },
+      { id: 'shadow-1', sourceId: 'orc_warlord', rank: 'marshal', base: {}, gear: { weapon: 'ironfang_blade', armor: 'khong_co', helmet: 'ironfang_blade' } },
+      { id: 'shadow-2', sourceId: 'shadow_sovereign', rank: 'grand_marshal', base: {}, gear: { weapon: 'ironfang_blade', accessory: 'shade_ring', armor: 'leather_armor' } },
       { id: 'shadow-3', sourceId: 'goblin', base: {}, gear: { armor: 'warden_helm' } },
     ],
   });
@@ -1258,4 +1269,154 @@ test('ShadowScene: kho trống và chưa vượt tầng nào vẫn dựng đư�
   assert.equal(env.scene.selectedId, null);
   env.scene.handleAction({ action: 'squad_add', shadow: 'x' });
   env.scene.handleAction({ action: 'equip', item: 'ironfang_blade' });
+});
+
+// ---- Arise boss: bậc hiếm ngẫu nhiên, tối đa 3 lần thử ----
+
+/** Trận tầng 5 đang chạy, boss đã gục, xác boss nằm cạnh người chơi, rng cố định theo dãy. */
+function bossCorpseSetup(rolls) {
+  const queue = [...rolls];
+  const rng = () => (queue.length ? queue.shift() : 0.999);
+  const { env, scene } = ariseSetup({ rng });
+  scene.enter({ floor: 5 });
+  scene.state = 'playing';
+  scene.player.mp = 200;
+  scene.boss.invincibleTime = 0;
+  scene.combat.dealDamage(scene.player, scene.boss, { multiplier: 10000 });
+  const corpse = scene.corpses.find((c) => c.sourceId === 'orc_warlord');
+  corpse.x = scene.player.x + 20;
+  corpse.y = scene.player.y;
+  return { env, scene, corpse };
+}
+
+function pressR(env, scene) {
+  scene.player.mp = scene.player.stats.maxMp; // Đủ MP cho mỗi lần thử
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  env.pressed.clear();
+  scene.player.cooldowns = {}; // Bỏ hồi chiêu để thử liên tiếp trong test
+}
+
+test('Arise boss: thất bại còn lượt thử thì giữ xác; hết 3 lần mới mất, mỗi lần tốn MP', () => {
+  const { env, scene, corpse } = bossCorpseSetup([0.99, 0.99, 0.99]);
+  pressR(env, scene);
+  assert.equal(corpse.consumed, false);
+  assert.equal(corpse.attempt, 1);
+  assert.equal(env.game.shadows.size, 0);
+  assert.ok(scene.player.mp <= scene.player.stats.maxMp - 24, 'mỗi lần thử tốn MP');
+  pressR(env, scene);
+  assert.equal(corpse.consumed, false);
+  assert.equal(corpse.attempt, 2);
+  pressR(env, scene);
+  assert.equal(corpse.attempt, 3);
+  assert.equal(env.game.shadows.size, 0);
+  scene.update(DT);
+  assert.equal(scene.corpses.length, 0, 'hết lượt thử thì xác tan biến');
+});
+
+test('Arise boss: thử lần hai thành công ngay -> quân bóng, xác biến mất, không thử tiếp', () => {
+  // Lần 1: 0.99 > 0.35 thất bại; lần 2: 0.1 < 0.45 thành công; rankRoll: 0.5*100=50 -> Tướng (65) 
+  const { env, scene, corpse } = bossCorpseSetup([0.99, 0.1, 0.5]);
+  pressR(env, scene);
+  assert.equal(env.game.shadows.size, 0);
+  pressR(env, scene);
+  assert.equal(env.game.shadows.size, 1);
+  assert.equal(corpse.consumed, true);
+  assert.equal(env.game.shadows.army[0].rank, 'general');
+});
+
+test('Arise boss: bậc hiếm rơi theo trọng số của từng boss (boss cao tầng dễ ra bậc cao hơn)', () => {
+  const shadows = new ShadowSystem({ rng: () => 0 });
+  const pick = (id, r) => { shadows.rng = () => r; return shadows.rollRank(id); };
+  // Gruum: Tướng 65 / Nguyên soái 30 / Đại nguyên soái 5
+  assert.equal(pick('orc_warlord', 0), 'general');
+  assert.equal(pick('orc_warlord', 0.64), 'general');
+  assert.equal(pick('orc_warlord', 0.66), 'marshal');
+  assert.equal(pick('orc_warlord', 0.94), 'marshal');
+  assert.equal(pick('orc_warlord', 0.96), 'grand_marshal');
+  assert.equal(pick('orc_warlord', 0.9999), 'grand_marshal');
+  // Veyrath: Tướng 30 / Nguyên soái 45 / Đại nguyên soái 25
+  assert.equal(pick('shadow_sovereign', 0.29), 'general');
+  assert.equal(pick('shadow_sovereign', 0.31), 'marshal');
+  assert.equal(pick('shadow_sovereign', 0.76), 'grand_marshal');
+  // Quái thường: cấp cố định
+  assert.equal(pick('goblin', 0.99), 'normal');
+  assert.equal(pick('shadow_knight', 0), 'elite_knight');
+
+  // Thống kê: tần suất sát trọng số (rng đều)
+  let seed = 12345;
+  shadows.rng = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const counts = { general: 0, marshal: 0, grand_marshal: 0 };
+  for (let i = 0; i < 20000; i += 1) counts[shadows.rollRank('shadow_sovereign')] += 1;
+  assert.ok(Math.abs(counts.grand_marshal / 20000 - 0.25) < 0.02);
+  assert.ok(Math.abs(counts.general / 20000 - 0.3) < 0.02);
+});
+
+test('Arise boss: tỉ lệ tăng sau mỗi lần thất bại, tổng xác suất thu phục được đủ cân bằng', () => {
+  const shadows = new ShadowSystem();
+  for (const id of ['orc_warlord', 'shadow_sovereign']) {
+    const attempts = shadows.getAriseAttempts(id);
+    assert.equal(attempts, 3);
+    const chances = Array.from({ length: attempts }, (_, k) => shadows.getAriseChance(id, k));
+    assert.ok(chances[0] < chances[1] && chances[1] < chances[2], `${id}: tăng dần`);
+    assert.ok(chances.every((c) => c > 0 && c <= 0.95));
+    const failAll = chances.reduce((p, c) => p * (1 - c), 1);
+    assert.ok(failAll > 0.1 && failAll < 0.4, `${id}: tổng thất bại ${failAll.toFixed(2)} nằm trong khoảng hợp lý`);
+  }
+  assert.ok(shadows.getAriseChance('shadow_sovereign') < shadows.getAriseChance('orc_warlord'), 'boss sâu khó hơn');
+  assert.equal(shadows.getAriseChance('orc_warlord', 9), 0.95, 'trần 95%');
+  assert.equal(shadows.getAriseChance('goblin', 5), 0.7, 'quái thường không cộng thêm');
+  // Quái thường chỉ một lần thử
+  for (const id of ['goblin', 'wolf', 'skeleton', 'orc', 'shadow_knight']) assert.equal(shadows.getAriseAttempts(id), 1);
+  assert.equal(shadows.getAriseAttempts('khong_co'), 0);
+});
+
+test('Arise quái thường: thất bại là mất xác ngay (một lần thử)', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0.999 });
+  const monster = killGoblinNearPlayer(scene);
+  const corpse = scene.corpses[0];
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(corpse.consumed, true);
+  assert.equal(monster.isDead, true);
+});
+
+test('Arise boss: thất bại trong lúc chờ sau chiến thắng thì gia hạn thời gian chờ để thử tiếp', () => {
+  const { env, scene, corpse } = bossCorpseSetup([0.99]);
+  scene.update(DT); // boss gục -> thắng
+  assert.equal(scene.state, 'victory');
+  scene.stateTimer = 1;
+  pressR(env, scene);
+  assert.equal(corpse.consumed, false);
+  assert.ok(scene.stateTimer > 4, 'được chờ thêm để thử lần sau');
+});
+
+test('Record: cấp bậc rơi được lưu theo từng quân; chỉ số theo bậc; save cũ thiếu rank dùng bậc mặc định', () => {
+  const shadows = new ShadowSystem();
+  const low = shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
+  const high = shadows.recruit({ ...ORC_WARLORD, rank: 'grand_marshal' });
+  assert.equal(shadows.getRank(low).name, 'Tướng');
+  assert.equal(shadows.getRank(high).name, 'Đại nguyên soái');
+  assert.ok(high.base.maxHp > low.base.maxHp, 'bậc cao hơn mạnh hơn');
+  assert.equal(shadows.recruit({ ...ORC_WARLORD, rank: 'khong_co' }).rank, 'general', 'bậc lạ rơi về mặc định');
+  const loaded = ShadowSystem.fromData(JSON.parse(JSON.stringify(shadows.toData())));
+  assert.deepEqual(loaded.army.map((r) => loaded.getRankId(r)), ['general', 'grand_marshal', 'general']);
+  const legacy = ShadowSystem.fromData({ army: [{ id: 'shadow-1', sourceId: 'goblin', base: {} }, { id: 'shadow-2', sourceId: 'goblin', rank: 'rac', base: {} }] });
+  assert.deepEqual(legacy.army.map((r) => r.rank), ['normal', 'normal']);
+});
+
+test('Save v3 -> v4: quân cũ giữ đúng cấp bậc của bảng cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái)', () => {
+  const env = armyEnv();
+  env.game.shadows.recruit(ORC_WARLORD);
+  env.game.shadows.recruit(SOVEREIGN);
+  env.game.shadows.recruit({ sourceId: 'shadow_knight', name: 'Hiệp sĩ bóng', maxHp: 125, atk: 24, def: 7 });
+  const saves = new SaveSystem({ getItem: () => null, setItem() {}, removeItem() {} });
+  const v4 = saves.serialize(stateOf(env.game));
+  const v3 = { ...v4, version: 3, shadows: { ...v4.shadows, army: v4.shadows.army.map(({ rank, ...rest }) => rest) } };
+  const store = new Map([[SAVE_KEY, JSON.stringify(v3)]]);
+  const { ok, state } = new SaveSystem({
+    getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k),
+  }).load();
+  assert.equal(ok, true);
+  assert.deepEqual(state.shadows.army.map((r) => state.shadows.getRankId(r)), ['marshal', 'grand_marshal', 'general']);
 });

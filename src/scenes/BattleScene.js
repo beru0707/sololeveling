@@ -155,6 +155,7 @@ export class BattleScene {
   /** Quái (không phải quái triệu hồi) gục xuống để lại xác bóng nếu loại này Arise được. */
   spawnCorpse(monster) {
     if (!this.game.shadows.canArise(monster.typeId)) return;
+    const lifeMax = SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME;
     this.corpses.push({
       x: monster.x,
       y: monster.y,
@@ -163,7 +164,9 @@ export class BattleScene {
       maxHp: monster.maxHp,
       atk: monster.atk,
       def: monster.def,
-      life: SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME,
+      life: lifeMax,
+      lifeMax,
+      attempt: 0,
       consumed: false,
     });
   }
@@ -188,14 +191,25 @@ export class BattleScene {
       return false;
     }
 
-    corpse.consumed = true; // Dù thành công hay không, xác chỉ dùng được một lần
-    if (!shadows.rollArise(corpse.sourceId)) {
+    const attempt = corpse.attempt ?? 0;
+    const attemptsMax = shadows.getAriseAttempts(corpse.sourceId);
+    if (!shadows.rollArise(corpse.sourceId, attempt)) {
       this.effects.addRing(corpse.x, corpse.y, 50, '#5a4d85', 0.5);
-      this.effects.addText(corpse.x, corpse.y, 'Thất bại...', { color: '#8f88b5', size: 16, life: 1.2 });
+      corpse.attempt = attempt + 1;
+      if (corpse.attempt < attemptsMax) {
+        // Boss: còn lượt thử, xác được giữ lại và làm mới thời gian tồn tại
+        corpse.life = Math.max(corpse.life, corpse.lifeMax);
+        if (this.state === 'victory') this.stateTimer = Math.max(this.stateTimer, ARISE_GRACE);
+        this.effects.addText(corpse.x, corpse.y, `Thất bại... còn ${attemptsMax - corpse.attempt} lần thử`, { color: '#e8c35a', size: 15, life: 1.4 });
+      } else {
+        corpse.consumed = true; // Hết lượt thử: mất xác
+        this.effects.addText(corpse.x, corpse.y, attemptsMax > 1 ? 'Thất bại... xác bóng tan biến' : 'Thất bại...', { color: '#8f88b5', size: 16, life: 1.2 });
+      }
       return true;
     }
 
-    const record = shadows.recruit(corpse);
+    corpse.consumed = true;
+    const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) });
     const stats = shadows.getCombatStats(record);
     const inSquad = shadows.isInSquad(record.id);
     if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y)); // Đội đầy thì về kho
@@ -457,8 +471,10 @@ export class BattleScene {
         ctx.fillStyle = '#d9b8ff';
         ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'center';
-        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId) * 100);
-        ctx.fillText(`[R] Arise ${corpse.name} (${chance}%, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
+        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId, corpse.attempt ?? 0) * 100);
+        const attemptsMax = this.game.shadows.getAriseAttempts(corpse.sourceId);
+        const tries = attemptsMax > 1 ? `, lần ${(corpse.attempt ?? 0) + 1}/${attemptsMax}` : '';
+        ctx.fillText(`[R] Arise ${corpse.name} (${chance}%${tries}, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
       }
       ctx.restore();
     }
