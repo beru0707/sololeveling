@@ -5,6 +5,8 @@
 import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
+import { drawGroundGlow } from '../ui/groundGlow.js';
+import { strokeWarningPulse } from '../ui/telegraph.js';
 
 const DEATH_FADE_TIME = 0.6;
 const MONSTER_HIT_INVINCIBILITY = 0.08; // Ngắn: chặn một nhát trúng 2 lần, không chặn combo
@@ -89,6 +91,7 @@ export class Monster extends Entity {
     ctx.beginPath();
     ctx.arc(this.x, this.y, reach, 0, Math.PI * 2);
     ctx.fill();
+    strokeWarningPulse(ctx, progress);
     ctx.beginPath();
     ctx.arc(this.x, this.y, reach * progress, 0, Math.PI * 2);
     ctx.stroke();
@@ -102,8 +105,9 @@ export class Monster extends Entity {
     const progress = this.telegraphProgress;
     if (progress > 0) this.renderTelegraph(ctx, progress);
 
-    // Bóng dưới chân
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    // Vệt sáng đỏ rồi bóng đổ dưới chân để tách quái khỏi sàn
+    drawGroundGlow(ctx, this.x, this.y + this.radius, this.radius * 2, '224, 71, 91');
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();

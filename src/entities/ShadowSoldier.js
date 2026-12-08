@@ -2,6 +2,7 @@
 // hành vi do ShadowAISystem quyết định, chỉ số do ShadowSystem.getCombatStats() tính.
 
 import { Entity } from './Entity.js';
+import { drawGroundGlow } from '../ui/groundGlow.js';
 import { drawBar } from '../ui/HealthBar.js';
 
 const DEATH_FADE_TIME = 0.7;
@@ -58,7 +59,8 @@ export class ShadowSoldier extends Entity {
     ctx.save();
     ctx.globalAlpha = this.state === 'dead' ? this.deathTimer / DEATH_FADE_TIME : 1;
 
-    // Bóng dưới chân
+    // Vệt sáng và bóng dưới chân
+    drawGroundGlow(ctx, this.x, this.y + this.radius, this.radius * 2, '139, 92, 246', 0.4);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);

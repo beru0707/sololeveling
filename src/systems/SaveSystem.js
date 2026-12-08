@@ -149,19 +149,8 @@ export class SaveSystem {
     return { ok: false, reason: 'corrupt' };
   }
 
-  /** Có save đọc được hay không (dùng cho nút Tiếp tục). */
+  /** Có save đọc được hay không. */
   hasSave() {
     return this.load().ok;
-  }
-
-  /** Xóa save hiện tại (Reset). Giữ lại bản sao save hỏng nếu có. */
-  clear() {
-    if (!this.storage) return false;
-    try {
-      this.storage.removeItem(this.key);
-      return true;
-    } catch {
-      return false;
-    }
   }
 }

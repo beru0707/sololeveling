@@ -6,6 +6,7 @@
 
 import { Monster } from './Monster.js';
 import { createBossStats } from '../data/bossData.js';
+import { strokeWarningPulse } from '../ui/telegraph.js';
 
 export class Boss extends Monster {
   constructor(bossId, x, y) {
@@ -59,7 +60,9 @@ export class Boss extends Monster {
       ctx.translate(this.x, this.y);
       ctx.rotate(Math.atan2(this.lockedDir.y, this.lockedDir.x));
       ctx.fillRect(0, -this.radius, length, this.radius * 2);
-      ctx.strokeRect(0, -this.radius, length, this.radius * 2);
+      ctx.beginPath();
+      ctx.rect(0, -this.radius, length, this.radius * 2);
+      strokeWarningPulse(ctx, progress);
     } else {
       let radius;
       if (pattern.type === 'melee') radius = this.radius + pattern.range;
@@ -72,6 +75,7 @@ export class Boss extends Monster {
       ctx.beginPath();
       ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
       ctx.fill();
+      strokeWarningPulse(ctx, progress);
       ctx.beginPath();
       ctx.arc(this.x, this.y, radius * progress, 0, Math.PI * 2);
       ctx.stroke();

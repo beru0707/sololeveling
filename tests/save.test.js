@@ -117,7 +117,6 @@ test('Không có localStorage -> unavailable, lưu trả false và không ném l
   assert.equal(saves.isAvailable, false);
   assert.equal(saves.save(freshState()), false);
   assert.deepEqual(saves.load(), { ok: false, reason: 'unavailable' });
-  assert.equal(saves.clear(), false);
 });
 
 test('Ghi thất bại (đầy bộ nhớ) -> trả false, không ném lỗi', () => {
@@ -225,7 +224,7 @@ test('EXP trong save không được >= EXP cần để lên cấp (tránh trạ
   assert.equal(p.exp, p.expToNext - 1);
 });
 
-test('Lưu nhiều lần ghi đè save cũ; clear xóa save', () => {
+test('Lưu nhiều lần ghi đè save cũ', () => {
   const storage = fakeStorage();
   const saves = new SaveSystem(storage);
   const s = freshState();
@@ -233,8 +232,6 @@ test('Lưu nhiều lần ghi đè save cũ; clear xóa save', () => {
   s.progression.addGold(50);
   saves.save(s);
   assert.equal(saves.load().state.progression.gold, 50);
-  assert.equal(saves.clear(), true);
-  assert.equal(saves.hasSave(), false);
 });
 
 // ---- MenuScene ----
@@ -260,7 +257,6 @@ function makeMenuGame(storage) {
     scenes: { change: (name, params) => changes.push({ name, params }) },
     ...freshState(),
     applyState(state) { Object.assign(this, state); },
-    newGame() { Object.assign(this, freshState()); },
     save() { return this.saves.save(this.getState()); },
     getState() {
       return {
@@ -272,13 +268,13 @@ function makeMenuGame(storage) {
   return { game, changes };
 }
 
-test('MenuScene: chưa có save -> Tiếp tục bị khóa, Bắt đầu mới vào thẳng tháp', () => {
+test('MenuScene: chưa có save -> chỉ một nút Bắt đầu, không có nút xóa / tạo mới', () => {
   const { game, changes } = makeMenuGame(fakeStorage());
   const menu = new MenuScene(game);
   menu.enter();
-  assert.match(menu.panel.innerHTML, /data-action="continue" disabled/);
-  assert.match(menu.panel.innerHTML, /data-action="reset" disabled/);
-  menu.handleAction('start');
+  assert.match(menu.panel.innerHTML, /data-action="play" >Bắt đầu</);
+  assert.doesNotMatch(menu.panel.innerHTML, /data-action="(start|reset)"|Bắt đầu mới|Xóa tiến trình/);
+  menu.handleAction('play');
   assert.deepEqual(changes, [{ name: 'tower', params: undefined }]);
 });
 
@@ -288,9 +284,9 @@ test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào th
   const { game, changes } = makeMenuGame(storage);
   const menu = new MenuScene(game);
   menu.enter();
-  assert.doesNotMatch(menu.panel.innerHTML, /data-action="continue" disabled/);
+  assert.match(menu.panel.innerHTML, /data-action="play" >Tiếp tục</);
 
-  menu.handleAction('continue');
+  menu.handleAction('play');
   assert.equal(game.progression.level >= 2, true);
   assert.equal(game.progression.gold, 321);
   assert.ok(game.equipment.isEquipped('ironfang_blade'));
@@ -298,38 +294,44 @@ test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào th
   assert.equal(changes.at(-1).name, 'tower');
 });
 
-test('MenuScene: Bắt đầu mới khi đang có save phải bấm hai lần, rồi xóa save cũ', () => {
+test('MenuScene: các lệnh xóa / tạo mới cũ không còn tác dụng, save giữ nguyên', () => {
   const storage = fakeStorage();
   new SaveSystem(storage).save(progressedState());
+  const before = storage.getItem(SAVE_KEY);
   const { game, changes } = makeMenuGame(storage);
   const menu = new MenuScene(game);
   menu.enter();
 
-  menu.handleAction('start');
+  for (const action of ['start', 'start', 'reset', 'reset']) menu.handleAction(action);
   assert.equal(changes.length, 0);
-  assert.match(menu.panel.innerHTML, /Bấm lần nữa/);
-  assert.ok(storage.getItem(SAVE_KEY), 'chưa xóa sau lần bấm đầu');
-
-  menu.handleAction('start');
-  assert.equal(changes.at(-1).name, 'tower');
-  assert.equal(storage.getItem(SAVE_KEY), null);
-  assert.equal(game.progression.level, 1);
-  assert.equal(game.inventory.items.length, 0);
+  assert.equal(storage.getItem(SAVE_KEY), before);
 });
 
-test('MenuScene: Xóa tiến trình cần xác nhận, xong thì Tiếp tục bị khóa', () => {
+test('MenuScene: save của bản mới hơn -> khóa nút, không vào game, không ghi đè', () => {
   const storage = fakeStorage();
-  new SaveSystem(storage).save(progressedState());
-  const { game } = makeMenuGame(storage);
+  const raw = JSON.stringify({ version: SAVE_VERSION + 1 });
+  storage.setItem(SAVE_KEY, raw);
+  const { game, changes } = makeMenuGame(storage);
   const menu = new MenuScene(game);
   menu.enter();
 
-  menu.handleAction('reset');
-  assert.ok(storage.getItem(SAVE_KEY));
-  menu.handleAction('reset');
-  assert.equal(storage.getItem(SAVE_KEY), null);
-  assert.match(menu.panel.innerHTML, /data-action="continue" disabled/);
-  assert.match(menu.panel.innerHTML, /Đã xóa tiến trình/);
+  assert.match(menu.panel.innerHTML, /data-action="play" disabled/);
+  menu.handleAction('play');
+  assert.equal(changes.length, 0);
+  assert.equal(storage.getItem(SAVE_KEY), raw);
+});
+
+test('MenuScene: save hỏng từ trước -> báo lỗi nhưng vẫn chơi được, có bản dự phòng', () => {
+  const storage = fakeStorage();
+  storage.setItem(SAVE_KEY, '{hỏng');
+  const { game, changes } = makeMenuGame(storage);
+  const menu = new MenuScene(game);
+  menu.enter();
+
+  assert.match(menu.panel.innerHTML, /bị hỏng/);
+  menu.handleAction('play');
+  assert.equal(changes.at(-1).name, 'tower');
+  assert.equal(storage.getItem(`${SAVE_KEY}.corrupt`), '{hỏng');
 });
 
 test('MenuScene: bấm Tiếp tục nhưng save vừa hỏng -> báo lỗi, không đổi scene, không đổi trạng thái', () => {
@@ -340,7 +342,7 @@ test('MenuScene: bấm Tiếp tục nhưng save vừa hỏng -> báo lỗi, khô
   menu.enter();
   storage.setItem(SAVE_KEY, '{hỏng');
 
-  menu.handleAction('continue');
+  menu.handleAction('play');
   assert.equal(changes.length, 0);
   assert.match(menu.panel.innerHTML, /bị hỏng/);
   assert.equal(game.progression.level, 1);
@@ -401,9 +403,6 @@ test('MenuScene: Tiếp tục nạp lại quân bóng đã lưu', () => {
   const { game } = makeMenuGame(storage);
   const menu = new MenuScene(game);
   menu.enter();
-  menu.handleAction('continue');
+  menu.handleAction('play');
   assert.equal(game.shadows.size, 2);
-  menu.handleAction('start');
-  menu.handleAction('start');
-  assert.equal(game.shadows.size, 0, 'Bắt đầu mới thì đội hình cũng trống');
 });

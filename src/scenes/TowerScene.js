@@ -3,6 +3,8 @@
 
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
+import { EQUIPMENT, RARITIES, SLOT_NAMES } from '../data/equipmentData.js';
+import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
 
 export class TowerScene {
   constructor(game) {
@@ -24,12 +26,12 @@ export class TowerScene {
         <div class="floor-detail" data-role="detail"></div>
       </div>
       <div class="tower-footer">
-        <span data-role="profile"></span>
-        <span>
-          <button class="menu-btn small" data-action="character">Nhân vật (C)</button>
+        <div class="profile" data-role="profile"></div>
+        <nav class="footer-nav">
+          <button class="menu-btn small" data-action="character">Nhân vật (C)<i class="dot" data-role="dot"></i></button>
           <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>
           <button class="menu-btn small" data-action="menu">Về menu</button>
-        </span>
+        </nav>
       </div>
     `;
     panel.addEventListener('click', (event) => this.handleClick(event));
@@ -70,11 +72,24 @@ export class TowerScene {
   refresh() {
     this.renderList();
     this.renderDetail();
+    this.renderProfile();
+  }
+
+  renderProfile() {
     const { progression } = this.game;
-    const points = progression.statPoints + progression.skillPoints;
-    const hint = points > 0 ? `   (có ${points} điểm chưa dùng)` : '';
-    this.panel.querySelector('[data-role="profile"]').textContent =
-      `Cấp ${progression.level}   EXP: ${progression.exp}/${progression.expToNext}   Vàng: ${progression.gold}${hint}`;
+    const { level, exp, expToNext, gold, statPoints, skillPoints } = progression;
+    const badge = (n, label) => (n > 0 ? `<span class="badge" title="Chưa dùng">${n} ${label}</span>` : '');
+    this.panel.querySelector('[data-role="profile"]').innerHTML = `
+      <b class="profile-level">Cấp ${level}</b>
+      <span class="profile-exp">
+        <span class="meter"><span style="width:${Math.min(100, (exp / expToNext) * 100)}%"></span></span>
+        <small>EXP ${exp}/${expToNext}</small>
+      </span>
+      <span>Vàng <b class="gold">${gold}</b></span>
+      ${badge(statPoints, 'điểm chỉ số')}${badge(skillPoints, 'điểm kỹ năng')}
+    `;
+    const dot = this.panel.querySelector('[data-role="dot"]');
+    dot.className = statPoints + skillPoints > 0 ? 'dot on' : 'dot';
   }
 
   renderList() {
@@ -88,11 +103,13 @@ export class TowerScene {
       if (floor === this.selected) classes.push('selected');
       if (cleared) classes.push('cleared');
       if (tower.isBossFloor(floor)) classes.push('boss');
+      if (locked) classes.push('locked');
       const tag = tower.isBossFloor(floor) ? '<em>BOSS</em>' : '';
-      const mark = locked ? 'Khóa' : cleared ? 'Đã qua' : 'Mở';
+      const mark = locked ? '🔒' : cleared ? '✓' : '⚔';
+      const state = locked ? 'Khóa' : cleared ? 'Đã qua' : 'Mở';
       buttons.push(
-        `<button class="${classes.join(' ')}" data-action="select" data-floor="${floor}" ${locked ? 'disabled' : ''}>`
-        + `<span>Tầng ${floor}</span>${tag}<small>${mark}</small></button>`,
+        `<button class="${classes.join(' ')}" data-action="select" data-floor="${floor}" title="${state}" aria-label="Tầng ${floor}, ${state}" ${locked ? 'disabled' : ''}>`
+        + `<b>${floor}</b><span>${tower.getFloor(floor).name}</span>${tag}<small>${mark}&#xFE0E;</small></button>`,
       );
     }
     this.panel.querySelector('[data-role="list"]').innerHTML = buttons.join('');
@@ -101,17 +118,45 @@ export class TowerScene {
   renderDetail() {
     const { tower } = this.game;
     const data = tower.getFloor(this.selected);
-    const monsterNames = data.monsters.map((entry) => MONSTERS[entry.type].name).join(', ');
-    const bossLine = data.boss ? `<p class="boss-line">Boss: ${BOSSES[data.boss].name}</p>` : '';
-    const equipLine = data.equipmentReward ? '<p>Trang bị: nhận ở lần thắng đầu tiên</p>' : '';
+    const boss = data.boss ? BOSSES[data.boss] : null;
+    const chip = (name, color, extra = '') => `<li class="chip ${extra}"><i style="background:${color}"></i>${name}</li>`;
+    const enemies = [
+      boss ? chip(`Boss: ${boss.name}`, boss.color, 'chip-boss') : '',
+      ...data.monsters.map((entry) => chip(MONSTERS[entry.type].name, MONSTERS[entry.type].color)),
+    ].join('');
+
+    const books = Object.entries(data.bookReward ?? {})
+      .map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`).join(', ');
+    let equip = '';
+    const item = data.equipmentReward ? EQUIPMENT[data.equipmentReward] : null;
+    if (item) {
+      const rarity = RARITIES[item.rarity];
+      const claimed = tower.claimedEquipment.has(item.id);
+      equip = `<p class="reward-item ${claimed ? 'claimed' : ''}" style="border-color:${rarity.color}">
+        <span>${SLOT_NAMES[item.slot]}: <b style="color:${rarity.color}">${item.name}</b> (${rarity.name})</span>
+        <small>${claimed ? '✓ Đã nhận' : 'Nhận ở lần thắng đầu'}</small></p>`;
+    }
+    const cleared = this.selected <= tower.highestCleared;
+
     this.panel.querySelector('[data-role="detail"]').innerHTML = `
-      <h3>Tầng ${data.floor}: ${data.name}</h3>
-      ${bossLine}
-      <p>Quái: ${monsterNames}</p>
-      <p>Số quái thường: ${data.monsterCount}</p>
-      <p>Thưởng hoàn thành: <b class="exp">${data.expReward} EXP</b>, <b class="gold">${data.goldReward} vàng</b></p>
-      ${equipLine}
-      <button class="menu-btn" data-action="fight">Chiến đấu</button>
+      <header class="detail-head">
+        <div><small>Tầng ${data.floor}${cleared ? ', đã qua' : ''}</small><h3>${data.name}</h3></div>
+        <span class="type-tag ${boss ? 'is-boss' : ''}">${boss ? 'Tầng boss' : 'Tầng thường'}</span>
+      </header>
+      <section>
+        <h4>Kẻ địch <small>${data.monsterCount} quái thường${boss ? ' và 1 boss' : ''}</small></h4>
+        <ul class="chips">${enemies}</ul>
+      </section>
+      <section>
+        <h4>Thưởng hoàn thành</h4>
+        <ul class="chips">
+          <li class="chip"><b class="exp">${data.expReward} EXP</b></li>
+          <li class="chip"><b class="gold">${data.goldReward} vàng</b></li>
+          ${books ? `<li class="chip">${books}</li>` : ''}
+        </ul>
+        ${equip}
+      </section>
+      <button class="menu-btn primary cta" data-action="fight">Chiến đấu <kbd>Enter</kbd></button>
     `;
   }
 

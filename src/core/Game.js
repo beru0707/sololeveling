@@ -64,7 +64,7 @@ export class Game {
     return { tower, progression, inventory, equipment, shadows, expedition };
   }
 
-  /** Thay toàn bộ trạng thái (khi tải save hoặc bắt đầu mới). Scene tạo sau đó sẽ đọc trạng thái mới. */
+  /** Thay toàn bộ trạng thái (khi khởi động hoặc tải save). Scene tạo sau đó sẽ đọc trạng thái mới. */
   applyState({ tower, progression, inventory, equipment, shadows, expedition }) {
     this.tower = tower;
     this.progression = progression;
@@ -72,11 +72,6 @@ export class Game {
     this.equipment = equipment;
     this.shadows = shadows;
     this.expedition = expedition;
-  }
-
-  /** Bắt đầu lượt chơi mới (không tự xóa save cũ; SaveSystem.clear() lo việc đó). */
-  newGame() {
-    this.applyState(createFreshState());
   }
 
   /** Lưu tiến trình hiện tại. Trả về false nếu không lưu được (không ném lỗi). */
