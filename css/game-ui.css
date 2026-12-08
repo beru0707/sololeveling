@@ -110,7 +110,6 @@ button:focus-visible { outline: 2px solid #ffd84d; outline-offset: 2px; }
 .menu-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5b41c9, #36247f); }
 .menu-btn.primary small { display: block; font-weight: normal; font-size: 0.78rem; color: #d4c8ff; }
 .menu-btn.ghost { min-width: 0; flex: 1; padding: 6px 4px; font-size: 0.78rem; letter-spacing: 0; background: transparent; border-color: rgba(122, 92, 255, 0.3); }
-.menu-btn.danger:not(:disabled) { border-color: rgba(224, 71, 91, 0.55); }
 
 .menu-note {
   max-width: 420px;

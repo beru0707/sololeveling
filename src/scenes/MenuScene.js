@@ -1,12 +1,10 @@
-// Menu chính: dùng HTML/CSS trên lớp UI. Tiếp tục / Bắt đầu mới / Xóa tiến trình đọc và ghi qua SaveSystem.
-// Bắt đầu mới và Xóa tiến trình cần bấm hai lần khi đang có save, để không lỡ tay mất dữ liệu.
-// Cài đặt và Giới thiệu sẽ được nối ở Phase 7.
+// Menu chính: dùng HTML/CSS trên lớp UI. Game chỉ có một tiến trình duy nhất: một nút để bắt đầu
+// hoặc tiếp tục, không có chức năng xóa hay tạo lại. Cài đặt và Giới thiệu sẽ được nối ở Phase 7.
 
-const LOAD_ERRORS = {
+const LOAD_MESSAGES = {
   corrupt: 'Dữ liệu lưu bị hỏng nên không tải được (đã giữ lại bản sao dự phòng).',
-  version: 'Dữ liệu lưu thuộc phiên bản game mới hơn nên không tải được.',
-  unavailable: 'Trình duyệt không cho phép lưu game ở chế độ này.',
-  empty: 'Chưa có dữ liệu lưu.',
+  version: 'Dữ liệu lưu thuộc phiên bản game mới hơn. Hãy tải lại trang để cập nhật game.',
+  unavailable: 'Trình duyệt không cho phép lưu: tiến trình sẽ mất khi đóng trang.',
 };
 
 // Bụi mana lơ lửng quanh cổng: vị trí tính từ chỉ số nên không cần lưu trạng thái
@@ -22,16 +20,14 @@ export class MenuScene {
   constructor(game) {
     this.game = game;
     this.panel = null;
-    this.hasSave = false;
-    this.confirming = null; // 'start' | 'reset' khi đang chờ bấm lần hai
+    this.status = 'empty'; // 'ok' hoặc lý do SaveSystem.load() không đọc được
     this.message = '';
     this.saveSummary = '';
     this.time = 0;
   }
 
   enter() {
-    this.hasSave = this.game.saves.hasSave();
-    this.saveSummary = this.hasSave ? this.describeSave() : '';
+    this.readSave();
     const panel = document.createElement('div');
     panel.className = 'menu-panel';
     panel.addEventListener('click', (event) => {
@@ -51,63 +47,41 @@ export class MenuScene {
     this.panel = null;
   }
 
-  /** Dòng tóm tắt dưới nút Tiếp tục; rỗng nếu không đọc được save. */
-  describeSave() {
+  /** Đọc save và cập nhật nhãn nút, dòng tóm tắt, thông báo. */
+  readSave() {
     const result = this.game.saves.load();
-    if (!result.ok) return '';
-    const { progression, tower } = result.state;
-    return `Cấp ${progression.level}, tầng ${tower.currentFloor}`;
+    this.status = result.ok ? 'ok' : result.reason;
+    this.message = LOAD_MESSAGES[this.status] ?? '';
+    this.saveSummary = result.ok
+      ? `Cấp ${result.state.progression.level}, tầng ${result.state.tower.currentFloor}`
+      : '';
+    return result;
   }
 
   handleAction(action) {
-    const { game } = this;
-    const needsConfirm = (action === 'start' || action === 'reset') && this.hasSave;
-    if (needsConfirm && this.confirming !== action) {
-      this.confirming = action; // Bấm lần một: hỏi lại
-      this.message = '';
+    if (action !== 'play') return;
+    const shown = this.status;
+    const result = this.readSave();
+    // Save đổi khác so với lúc hiện menu: báo cho người chơi trước, chưa vào game.
+    // Save của bản mới hơn thì không bao giờ vào, để lần tự lưu sau không ghi đè lên nó.
+    if (this.status === 'version' || (!result.ok && this.status !== shown)) {
       this.refresh();
       return;
     }
-    this.confirming = null;
-    this.message = '';
-
-    if (action === 'continue') {
-      const result = game.saves.load();
-      if (!result.ok) {
-        this.hasSave = false;
-        this.message = LOAD_ERRORS[result.reason] ?? LOAD_ERRORS.corrupt;
-        this.refresh();
-        return;
-      }
-      game.applyState(result.state);
-      game.scenes.change('tower');
-    } else if (action === 'start') {
-      game.saves.clear();
-      game.newGame();
-      game.scenes.change('tower');
-    } else if (action === 'reset') {
-      game.saves.clear();
-      game.newGame();
-      this.hasSave = false;
-      this.message = 'Đã xóa tiến trình.';
-      this.refresh();
-    }
+    // Không có save đọc được thì chơi tiếp trạng thái đang có (lúc mở game là trạng thái mới)
+    if (result.ok) this.game.applyState(result.state);
+    this.game.scenes.change('tower');
   }
 
   refresh() {
-    const startLabel = this.confirming === 'start' ? 'Bấm lần nữa: xóa tiến trình cũ' : 'Bắt đầu mới';
-    const resetLabel = this.confirming === 'reset' ? 'Bấm lần nữa để xóa' : 'Xóa tiến trình';
-    const primary = this.hasSave ? 'continue' : 'start';
-    const cls = (action) => `menu-btn${action === primary ? ' primary' : ''}`;
-    const summary = this.hasSave && this.saveSummary ? `<small>${this.saveSummary}</small>` : '';
+    const label = this.status === 'ok' || this.status === 'version' ? 'Tiếp tục' : 'Bắt đầu';
+    const summary = this.saveSummary ? `<small>${this.saveSummary}</small>` : '';
     this.panel.innerHTML = `
       <div class="menu-column">
         <h1 class="menu-title">SHADOW TOWER</h1>
         <p class="menu-subtitle">Rise of the Monarch</p>
-        <button class="${cls('continue')}" data-action="continue" ${this.hasSave ? '' : 'disabled'}>Tiếp tục${summary}</button>
-        <button class="${cls('start')}" data-action="start">${startLabel}</button>
+        <button class="menu-btn primary" data-action="play" ${this.status === 'version' ? 'disabled' : ''}>${label}${summary}</button>
         <div class="menu-secondary">
-          <button class="menu-btn ghost danger" data-action="reset" ${this.hasSave ? '' : 'disabled'}>${resetLabel}</button>
           <button class="menu-btn ghost" data-action="settings" disabled>Cài đặt</button>
           <button class="menu-btn ghost" data-action="credits" disabled>Giới thiệu</button>
         </div>
