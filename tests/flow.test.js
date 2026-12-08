@@ -1489,8 +1489,8 @@ test('Arise khi đội đầy ô Tướng: quân mới thế chỗ Tướng đã
   assert.deepEqual(scene.fallen, [old.id]);
   assert.ok(env.game.shadows.get(old.id), 'Tướng gục vẫn ở trong kho');
 
-  // Xác boss cho bậc Tướng (rng = 0 rơi đầu bảng rankRoll)
-  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'orc_warlord', name: 'Gruum', maxHp: 320, atk: 20, def: 6, life: 12, lifeMax: 12, attempt: 0, consumed: false });
+  // Xác boss khác (Gruum đã thu phục) cho bậc Tướng (rng = 0 rơi đầu bảng rankRoll)
+  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'shadow_sovereign', name: 'Veyrath', maxHp: 720, atk: 26, def: 9, life: 12, lifeMax: 12, attempt: 0, consumed: false });
   env.pressed.add('KeyR');
   scene.update(DT);
   const fresh = env.game.shadows.army.find((r) => r.id !== old.id);
@@ -1510,7 +1510,7 @@ test('Arise khi đội đầy và không có quân gục: về kho; kho đầy: 
   scene.state = 'playing';
   scene.encounter.queue.length = 0;
   scene.player.mp = 50;
-  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'orc_warlord', name: 'Gruum', maxHp: 320, atk: 20, def: 6, life: 12, lifeMax: 12, attempt: 0, consumed: false });
+  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'shadow_sovereign', name: 'Veyrath', maxHp: 720, atk: 26, def: 9, life: 12, lifeMax: 12, attempt: 0, consumed: false });
   env.pressed.add('KeyR');
   scene.update(DT);
   assert.equal(env.game.shadows.size, 2);
@@ -1523,4 +1523,49 @@ test('Arise khi đội đầy và không có quân gục: về kho; kho đầy: 
   scene.update(DT + 2);
   assert.equal(env.game.shadows.size, 2, 'không Arise thêm');
   assert.ok(scene.player.mp >= 49, 'bị từ chối nên không tốn MP');
+});
+
+// ---- Boss chỉ thu phục một lần ----
+
+test('Boss unique: thu phục rồi thì không Arise lại; quái thường vẫn Arise nhiều lần', () => {
+  assert.ok(SHADOW_SOURCES.orc_warlord.unique && SHADOW_SOURCES.shadow_sovereign.unique);
+  const shadows = new ShadowSystem();
+  assert.equal(shadows.isAvailable('orc_warlord'), true);
+  const record = shadows.recruit(ORC_WARLORD);
+  assert.equal(shadows.isAvailable('orc_warlord'), false);
+  assert.equal(shadows.isAvailable('shadow_sovereign'), true, 'boss khác không ảnh hưởng');
+  shadows.recruit(GOBLIN_CORPSE);
+  assert.equal(shadows.isAvailable('goblin'), true);
+  shadows.dismiss(record.id); // giải tán rồi vẫn không thu phục lại được
+  assert.equal(shadows.isAvailable('orc_warlord'), false);
+});
+
+test('Boss unique: lưu / tải giữ trạng thái; save cũ có sẵn quân boss tự được ghi nhận', () => {
+  const shadows = new ShadowSystem();
+  const record = shadows.recruit(SOVEREIGN);
+  shadows.dismiss(record.id);
+  const loaded = ShadowSystem.fromData(JSON.parse(JSON.stringify(shadows.toData())));
+  assert.equal(loaded.isAvailable('shadow_sovereign'), false);
+  assert.equal(loaded.isAvailable('orc_warlord'), true);
+
+  const legacy = new ShadowSystem();
+  legacy.recruit(ORC_WARLORD);
+  const data = JSON.parse(JSON.stringify(legacy.toData()));
+  delete data.claimed;
+  assert.equal(ShadowSystem.fromData(data).isAvailable('orc_warlord'), false);
+  const forged = ShadowSystem.fromData({ army: [], claimed: ['goblin', 'khong_co', 5] });
+  assert.equal(forged.isAvailable('goblin'), true, 'quái thường không bị khóa bởi danh sách giả');
+});
+
+test('Boss unique: đã thu phục thì lần gặp sau boss gục không để lại xác', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  env.game.shadows.recruit(ORC_WARLORD);
+  scene.exit();
+  scene.enter({ floor: 5 });
+  scene.state = 'playing';
+  const { boss } = scene;
+  boss.invincibleTime = 0;
+  scene.combat.dealDamage(scene.player, boss, { multiplier: 10000 });
+  assert.ok(boss.isDead);
+  assert.equal(scene.corpses.some((c) => c.sourceId === 'orc_warlord'), false);
 });

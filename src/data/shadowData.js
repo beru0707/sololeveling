@@ -132,6 +132,7 @@ export const SHADOW_ROLES = {
  * Quái / boss có thể Arise: khóa là typeId của Monster hoặc Boss.
  *   rank: cấp bậc cố định (quái thường). Với boss, rank là cấp dự phòng và cấp thật do rankRoll quyết định.
  *   ariseChance: tỉ lệ thành công ở lần thử đầu (0..1).
+ *   unique: boss chỉ thu phục được một lần; thu phục rồi thì không để lại xác bóng ở các lần gặp sau (kể cả khi đã giải tán quân đó).
  *   ariseAttempts: số lần được thử trên cùng một xác khi thất bại (mặc định 1: thất bại là mất xác).
  *   attemptBonus: mỗi lần thất bại, lần thử kế tiếp cộng thêm ngần này vào tỉ lệ (bù cho người chơi xui).
  *   rankRoll: { cấpBậc: trọngSố }, cấp bậc rơi ngẫu nhiên khi Arise thành công (boss cho bậc hiếm).
@@ -145,11 +146,11 @@ export const SHADOW_SOURCES = {
   orc: { role: 'tank', rank: 'knight', ariseChance: 0.5 },
   shadow_knight: { role: 'damage_dealer', rank: 'elite_knight', ariseChance: 0.4, canEvolve: true },
   orc_warlord: {
-    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12,
+    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true,
     rankRoll: { general: 65, marshal: 30, grand_marshal: 5 },
   },
   shadow_sovereign: {
-    role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12,
+    role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true,
     rankRoll: { general: 30, marshal: 45, grand_marshal: 25 },
   },
 };

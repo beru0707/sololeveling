@@ -43,6 +43,7 @@ export class ShadowSystem {
     this.books = Object.fromEntries(Object.keys(SHADOW_EXP_BOOKS).map((id) => [id, 0]));
     this.items = Object.fromEntries(Object.keys(EVOLUTION_ITEMS).map((id) => [id, 0]));
     this.busy = new Set(); // id đang viễn chinh (chỉ lúc chạy, không lưu)
+    this.claimed = new Set(); // loại boss `unique` đã thu phục: không thu phục lại được (có lưu)
     this.nextId = 1;
   }
 
@@ -66,6 +67,11 @@ export class ShadowSystem {
   /** Quái loại này có Arise được không. */
   canArise(sourceId) {
     return Object.hasOwn(SHADOW_SOURCES, sourceId);
+  }
+
+  /** Arise được ngay lúc này: loại này Arise được và (nếu là boss `unique`) chưa từng được thu phục. */
+  isAvailable(sourceId) {
+    return this.canArise(sourceId) && !(SHADOW_SOURCES[sourceId].unique && this.claimed.has(sourceId));
   }
 
   /** Số lần được thử Arise trên một xác (boss nhiều lần, quái thường một lần). */
@@ -150,6 +156,7 @@ export class ShadowSystem {
       gear: {},
     };
     this.nextId += 1;
+    if (source.unique) this.claimed.add(corpse.sourceId);
     this.army.push(record);
     for (const formation of FORMATIONS) this.addToSquad(record.id, masterLevel, formation);
     return record;
@@ -485,6 +492,7 @@ export class ShadowSystem {
       squads: Object.fromEntries(FORMATIONS.map((key) => [key, [...this.squads[key]]])),
       books: { ...this.books },
       items: { ...this.items },
+      claimed: [...this.claimed],
     };
   }
 
@@ -552,6 +560,12 @@ export class ShadowSystem {
       for (const id of ids) {
         if (typeof id === 'string') shadows.addToSquad(id, Infinity, formation);
       }
+    }
+
+    // Boss `unique` đã thu phục: lấy từ danh sách đã lưu, và từ quân đang có (save cũ chưa có danh sách)
+    const claimedIds = Array.isArray(data.claimed) ? data.claimed : [];
+    for (const id of [...claimedIds, ...shadows.army.map((record) => record.sourceId)]) {
+      if (typeof id === 'string' && SHADOW_SOURCES[id]?.unique) shadows.claimed.add(id);
     }
 
     const books = data.books && typeof data.books === 'object' ? data.books : {};

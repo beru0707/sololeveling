@@ -170,7 +170,13 @@ export class BattleScene {
 
   /** Quái (không phải quái triệu hồi) gục xuống để lại xác bóng nếu loại này Arise được. */
   spawnCorpse(monster) {
-    if (!this.game.shadows.canArise(monster.typeId)) return;
+    const { shadows } = this.game;
+    if (!shadows.canArise(monster.typeId)) return;
+    if (!shadows.isAvailable(monster.typeId)) {
+      // Boss đã thu phục từ trước: không để lại xác
+      this.effects.addText(monster.x, monster.y, 'Đã thu phục trước đó', { color: '#8f88b5', size: 14, life: 1.6 });
+      return;
+    }
     const lifeMax = SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME;
     this.corpses.push({
       x: monster.x,
@@ -202,6 +208,7 @@ export class BattleScene {
    */
   tryArise(corpse) {
     const { shadows } = this.game;
+    if (!shadows.isAvailable(corpse.sourceId)) return false;
     if (!shadows.hasRoom) {
       this.effects.addText(corpse.x, corpse.y, `Kho quân bóng đã đầy, không thể Arise (${shadows.size}/${shadows.storageSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
       return false;
