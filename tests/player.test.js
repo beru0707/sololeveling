@@ -20,7 +20,7 @@ test('Player: không đi ra khỏi phòng', () => {
   const p = new Player(20, 20);
   p.update(5, { x: -1, y: -1 }, false, BOUNDS);
   assert.equal(p.x, p.radius);
-  assert.equal(p.y, p.radius);
+  assert.equal(p.y, p.topExtent); // Đỉnh đầu dừng ở mép trên
 });
 
 test('Player: né có i-frame, hết thời gian thì hết bất tử, có cooldown', () => {
@@ -45,4 +45,14 @@ test('Player: né khi đứng yên đi theo hướng nhìn', () => {
   p.update(0.016, { x: -1, y: 0 }, false, BOUNDS); // quay sang trái
   p.update(0.016, { x: 0, y: 0 }, true, BOUNDS);
   assert.ok(p.dodgeDirection.x < 0);
+});
+
+test('Player: bàn chân xuống sát mép dưới, đỉnh đầu bị chặn ở mép trên', () => {
+  const player = new Player(100, 9999);
+  player.clampTo(BOUNDS);
+  assert.equal(player.y + player.radius, BOUNDS.height);
+  player.y = -9999;
+  player.clampTo(BOUNDS);
+  assert.equal(player.y - player.topExtent, 0);
+  assert.ok(player.topExtent > player.radius);
 });

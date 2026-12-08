@@ -7,9 +7,6 @@ import { renderSkillBar, SKILL_BAR_TOP_OFFSET } from './SkillBar.js';
 import { DODGE } from '../data/playerData.js';
 import { PLAYER_PORTRAIT } from '../data/assetManifest.js';
 
-/** Dải đáy nhân vật không đi vào, để thanh kỹ năng không che chiến đấu. */
-export const HUD_STRIP_HEIGHT = 84;
-
 const FONT = '"Trebuchet MS", sans-serif';
 
 /**

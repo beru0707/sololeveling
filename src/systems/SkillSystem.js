@@ -97,7 +97,7 @@ export class SkillSystem {
     const dir = input.x !== 0 || input.y !== 0 ? input : { ...caster.facing };
 
     const endX = clamp(caster.x + dir.x * skill.range, caster.radius, bounds.width - caster.radius);
-    const endY = clamp(caster.y + dir.y * skill.range, caster.radius, bounds.height - caster.radius);
+    const endY = caster.clampY(caster.y + dir.y * skill.range, bounds);
     const length = distance(caster.x, caster.y, endX, endY);
     if (length < MIN_DASH_DISTANCE) return false;
 
@@ -131,7 +131,7 @@ export class SkillSystem {
     // Dừng sát mép mục tiêu thay vì chui vào trong nó
     const stopGap = caster.radius + target.radius + 4;
     const endX = clamp(target.x - dir.x * stopGap, caster.radius, bounds.width - caster.radius);
-    const endY = clamp(target.y - dir.y * stopGap, caster.radius, bounds.height - caster.radius);
+    const endY = caster.clampY(target.y - dir.y * stopGap, bounds);
     const length = distance(caster.x, caster.y, endX, endY);
 
     const start = { x: caster.x, y: caster.y };

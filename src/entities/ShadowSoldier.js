@@ -38,6 +38,11 @@ export class ShadowSoldier extends Entity {
     this.age = Math.random() * Math.PI * 2; // Lệch pha để các quân bóng không nhấp nhô giống hệt nhau
   }
 
+  /** Gồm thanh máu và vương miện trên đầu. */
+  get topExtent() {
+    return this.radius + 13;
+  }
+
   get removable() {
     return this.state === 'dead' && this.deathTimer <= 0;
   }
