@@ -301,6 +301,9 @@ button:focus-visible { outline: 2px solid #ffd84d; outline-offset: 2px; }
   line-height: 1.45;
 }
 
+.hero-card { display: flex; gap: 14px; align-items: center; }
+.hero-portrait { height: 96px; width: auto; flex: none; filter: drop-shadow(0 0 8px rgba(122, 92, 255, 0.45)); }
+
 .status-box h3 { color: var(--accent-glow); margin-bottom: 4px; }
 .exp-line { color: var(--text-dim); }
 .bonus-line { color: var(--text-dim); margin-top: 6px; font-size: 0.78rem; }

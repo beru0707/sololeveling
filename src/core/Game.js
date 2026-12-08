@@ -16,6 +16,7 @@ import { SaveSystem } from '../systems/SaveSystem.js';
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
+const MAX_GAME_WIDTH = GAME_HEIGHT * 2.4; // Màn hình siêu rộng: giới hạn như trong style.css
 const MAX_RENDER_SCALE = 3; // Trần độ phân giải canvas (so với 960x540) để giữ hiệu năng
 
 /** Trạng thái một lượt chơi mới. */
@@ -91,10 +92,16 @@ export class Game {
     this.input.endFrame();
   }
 
-  /** Đặt độ phân giải canvas theo kích thước hiển thị và devicePixelRatio. Tọa độ game vẫn là 960x540. */
+  /**
+   * Đặt kích thước logic và độ phân giải canvas theo khung hiển thị.
+   * Cao luôn là 540; rộng từ 960 (16:9) trở lên theo tỉ lệ khung, nên màn hình rộng thấy thêm sàn đấu.
+   */
   resize() {
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-    const cssWidth = this.canvas.getBoundingClientRect?.().width || this.width;
+    const rect = this.canvas.getBoundingClientRect?.();
+    const aspect = rect?.width && rect?.height ? rect.width / rect.height : GAME_WIDTH / GAME_HEIGHT;
+    this.width = Math.round(Math.min(MAX_GAME_WIDTH, Math.max(GAME_WIDTH, this.height * aspect)));
+    const cssWidth = rect?.width || this.width;
     const scale = Math.min(MAX_RENDER_SCALE, Math.max(1, (cssWidth * dpr) / this.width));
     this.renderScale = scale;
     this.canvas.width = Math.round(this.width * scale);

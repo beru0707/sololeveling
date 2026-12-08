@@ -122,15 +122,27 @@ export const SHADOW_ROLES = {
 };
 
 /**
- * Quái / boss có thể Arise: khóa là typeId của Monster hoặc Boss. ariseChance 0..1.
- * corpseLife (tùy chọn): thời gian xác tồn tại, mặc định CORPSE_LIFETIME. Boss có xác lâu hơn.
+ * Quái / boss có thể Arise: khóa là typeId của Monster hoặc Boss.
+ *   rank: cấp bậc cố định (quái thường). Với boss, rank là cấp dự phòng và cấp thật do rankRoll quyết định.
+ *   ariseChance: tỉ lệ thành công ở lần thử đầu (0..1).
+ *   ariseAttempts: số lần được thử trên cùng một xác khi thất bại (mặc định 1: thất bại là mất xác).
+ *   attemptBonus: mỗi lần thất bại, lần thử kế tiếp cộng thêm ngần này vào tỉ lệ (bù cho người chơi xui).
+ *   rankRoll: { cấpBậc: trọngSố }, cấp bậc rơi ngẫu nhiên khi Arise thành công (boss cho bậc hiếm).
+ *   corpseLife: thời gian xác tồn tại, mặc định CORPSE_LIFETIME; mỗi lần thất bại còn lượt thử thì được làm mới.
+ * Tướng / Nguyên soái / Đại nguyên soái chỉ rơi ra từ boss; boss tầng càng cao càng dễ ra bậc cao.
  */
 export const SHADOW_SOURCES = {
   goblin: { role: 'damage_dealer', rank: 'normal', ariseChance: 0.7 },
   wolf: { role: 'assassin', rank: 'elite', ariseChance: 0.65 },
-  skeleton: { role: 'mage', rank: 'knight', ariseChance: 0.6 },
-  orc: { role: 'tank', rank: 'elite_knight', ariseChance: 0.5, canEvolve: true },
-  shadow_knight: { role: 'damage_dealer', rank: 'general', ariseChance: 0.4, canEvolve: true },
-  orc_warlord: { role: 'tank', rank: 'marshal', ariseChance: 0.45, corpseLife: 12 },
-  shadow_sovereign: { role: 'mage', rank: 'grand_marshal', ariseChance: 0.3, corpseLife: 12 },
+  skeleton: { role: 'mage', rank: 'elite', ariseChance: 0.6 },
+  orc: { role: 'tank', rank: 'knight', ariseChance: 0.5 },
+  shadow_knight: { role: 'damage_dealer', rank: 'elite_knight', ariseChance: 0.4 },
+  orc_warlord: {
+    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12,
+    rankRoll: { general: 65, marshal: 30, grand_marshal: 5 },
+  },
+  shadow_sovereign: {
+    role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12,
+    rankRoll: { general: 30, marshal: 45, grand_marshal: 25 },
+  },
 };

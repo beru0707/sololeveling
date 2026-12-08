@@ -5,7 +5,6 @@
 import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
-import { drawGroundGlow } from '../ui/groundGlow.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
 
 const DEATH_FADE_TIME = 0.6;
@@ -46,6 +45,11 @@ export class Monster extends Entity {
     this.bodyAlpha = 1; // Boss hạ xuống khi biến mất (dịch chuyển)
     this.isBoss = false;
     this.summoned = false; // Quái do boss triệu hồi: không cho phần thưởng
+  }
+
+  /** Gồm cả thanh máu trên đầu (boss không có, thanh của boss nằm trên HUD). */
+  get topExtent() {
+    return this.isBoss ? this.radius : this.radius + 13;
   }
 
   /** Đã chết xong và hết hiệu ứng mờ dần: scene có thể xóa. */
@@ -105,8 +109,7 @@ export class Monster extends Entity {
     const progress = this.telegraphProgress;
     if (progress > 0) this.renderTelegraph(ctx, progress);
 
-    // Vệt sáng đỏ rồi bóng đổ dưới chân để tách quái khỏi sàn
-    drawGroundGlow(ctx, this.x, this.y + this.radius, this.radius * 2, '224, 71, 91');
+    // Bóng đổ dưới chân
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
@@ -135,9 +138,9 @@ export class Monster extends Entity {
     ctx.arc(this.x + ex + this.facing.y * 4, this.y + ey - this.facing.x * 4, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Thanh máu chỉ hiện khi đã bị thương
-    if (!this.isBoss && this.hp < this.maxHp && this.state !== 'dead') {
-      drawBar(ctx, this.x - 18, this.y - this.radius - 12, 36, 4, this.hp / this.maxHp, '#d6334a');
+    // Thanh máu trên đầu (boss có thanh riêng trên HUD)
+    if (!this.isBoss && this.state !== 'dead') {
+      drawBar(ctx, this.x - 24, this.y - this.radius - 13, 48, 6, this.hp / this.maxHp, '#d6334a');
     }
     ctx.restore();
   }

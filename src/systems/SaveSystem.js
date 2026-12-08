@@ -23,6 +23,22 @@ const MIGRATIONS = {
   1: (data) => ({ ...data, shadows: { army: [] } }),
   // v2 -> v3: kho + đội hình + sách EXP + trang bị quân bóng, viễn chinh.
   // Quân cũ (tối đa 3) vào đội hình như trước; mọi trường mới có mặc định an toàn.
+  // v3 -> v4: mỗi quân bóng ghi cấp bậc riêng (boss rơi ngẫu nhiên). Quân cũ giữ đúng cấp bậc bảng cũ.
+  3: (data) => {
+    const oldRanks = {
+      goblin: 'normal', wolf: 'elite', skeleton: 'knight', orc: 'elite_knight',
+      shadow_knight: 'general', orc_warlord: 'marshal', shadow_sovereign: 'grand_marshal',
+    };
+    const army = Array.isArray(data.shadows?.army) ? data.shadows.army : [];
+    return {
+      ...data,
+      shadows: {
+        ...data.shadows,
+        army: army.map((record) => (record && typeof record === 'object'
+          ? { ...record, rank: record.rank ?? oldRanks[record.sourceId] } : record)),
+      },
+    };
+  },
   2: (data) => {
     const army = Array.isArray(data.shadows?.army) ? data.shadows.army : [];
     return {

@@ -68,13 +68,35 @@ export class ShadowSystem {
     return Object.hasOwn(SHADOW_SOURCES, sourceId);
   }
 
-  getAriseChance(sourceId) {
-    return this.canArise(sourceId) ? SHADOW_SOURCES[sourceId].ariseChance : 0;
+  /** Số lần được thử Arise trên một xác (boss nhiều lần, quái thường một lần). */
+  getAriseAttempts(sourceId) {
+    return this.canArise(sourceId) ? SHADOW_SOURCES[sourceId].ariseAttempts ?? 1 : 0;
+  }
+
+  /** Tỉ lệ thành công ở lần thử thứ `attempt` (0 = lần đầu); mỗi lần thất bại được cộng attemptBonus, tối đa 95%. */
+  getAriseChance(sourceId, attempt = 0) {
+    if (!this.canArise(sourceId)) return 0;
+    const source = SHADOW_SOURCES[sourceId];
+    return Math.min(0.95, source.ariseChance + (source.attemptBonus ?? 0) * attempt);
   }
 
   /** Tung xúc xắc Arise. Không tốn gì ở đây; MP do SkillSystem trừ. */
-  rollArise(sourceId) {
-    return this.rng() < this.getAriseChance(sourceId);
+  rollArise(sourceId, attempt = 0) {
+    return this.rng() < this.getAriseChance(sourceId, attempt);
+  }
+
+  /** Cấp bậc của quân bóng sắp thu phục: cố định, hoặc rơi theo trọng số rankRoll (boss). */
+  rollRank(sourceId) {
+    const source = SHADOW_SOURCES[sourceId];
+    if (!source?.rankRoll) return source?.rank;
+    const entries = Object.entries(source.rankRoll);
+    const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+    let roll = this.rng() * total;
+    for (const [rank, weight] of entries) {
+      roll -= weight;
+      if (roll < 0) return rank;
+    }
+    return entries.at(-1)[0];
   }
 
   get(id) {
@@ -85,8 +107,9 @@ export class ShadowSystem {
     return SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
   }
 
+  /** Cấp bậc nằm trong record (boss rơi ngẫu nhiên); thiếu thì lấy cấp mặc định của nguồn. */
   getRankId(record) {
-    return record.rank ?? SHADOW_SOURCES[record.sourceId].rank;
+    return SHADOW_RANKS[record.rank] ? record.rank : SHADOW_SOURCES[record.sourceId].rank;
   }
 
   getRank(record) {
@@ -101,19 +124,22 @@ export class ShadowSystem {
   // ---------- Thu nạp / giải tán ----------
 
   /**
-   * Thu nạp một quân bóng mới từ chỉ số của quái vừa gục. Vào kho và tự vào các đội hình còn chỗ.
-   * @param {{sourceId:string, name:string, maxHp:number, atk:number, def:number}} corpse
+   * Thu nạp một quân bóng mới từ chỉ số của quái vừa gục. Vào kho; nếu đội hình còn chỗ thì vào luôn đội.
+   * @param {{sourceId:string, name:string, maxHp:number, atk:number, def:number, rank?:string}} corpse
+   *   rank (tùy chọn): cấp bậc đã tung từ rollRank(); không có thì dùng cấp mặc định của nguồn
    * @returns {object|null} record mới, hoặc null nếu kho đã đầy / loại quái không hợp lệ
    */
   recruit(corpse, masterLevel = 1) {
     if (!this.hasRoom || !this.canArise(corpse.sourceId)) return null;
     const source = SHADOW_SOURCES[corpse.sourceId];
     const role = SHADOW_ROLES[source.role];
-    const scale = SHADOW_POWER * SHADOW_RANKS[source.rank].multiplier;
+    const rank = SHADOW_RANKS[corpse.rank] ? corpse.rank : source.rank;
+    const scale = SHADOW_POWER * SHADOW_RANKS[rank].multiplier;
     const record = {
       id: `shadow-${this.nextId}`,
       sourceId: corpse.sourceId,
-      name: cleanName(`Bóng ${corpse.name}`) || defaultName(corpse.sourceId),
+      name: `Bóng ${corpse.name}`,
+      rank,
       level: 1,
       exp: 0,
       base: {
@@ -468,7 +494,8 @@ export class ShadowSystem {
       const record = {
         id: shadows.claimId(saved.id),
         sourceId: saved.sourceId,
-        name: (typeof saved.name === 'string' && cleanName(saved.name)) || defaultName(saved.sourceId),
+        rank: SHADOW_RANKS[saved.rank] ? saved.rank : SHADOW_SOURCES[saved.sourceId].rank,
+        name: typeof saved.name === 'string' && saved.name ? saved.name.slice(0, 40) : `Bóng ${saved.sourceId}`,
         level: toInteger(saved.level, 1, MAX_SAVED_LEVEL, 1),
         exp: toInteger(saved.exp, 0, MAX_SAVED_EXP, 0),
         base: {

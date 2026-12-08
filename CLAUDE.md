@@ -13,6 +13,7 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 ## Quy tắc bất di bất dịch
 
 1. **Giữ nguyên đồ họa gốc của nhân vật** (Sung Jin-Woo chibi, ảnh gốc 2048x2048 do người dùng cung cấp): không vẽ lại, đổi kiểu hay thay bằng hình khác. `assets/sprites/player.png` là bản cắt (x 351..1841, toàn chiều cao) của ảnh gốc, thu nhỏ còn 466x640 bằng alpha nhân sẵn để không viền trắng; tỉ lệ 233:320 nên `PLAYER_SPRITE.anchorX` vẫn đúng. Nếu cần đổi độ phân giải, làm lại từ ảnh gốc, giữ đúng vùng cắt và tỉ lệ. Trang bị chỉ đổi chỉ số, không đổi hình nhân vật.
+   - **Hai ảnh người dùng cung cấp (2026-12-08)**: ảnh đơn 2048x2048 và bảng sprite 4x4 (4096x4096, 16 khung đi bộ, cùng nhân vật). `assets/sprites/player.png` nay là 745x1024 (cùng vùng cắt x 351..1841, tỉ lệ 233:320) dùng cho menu, màn Nhân vật và dự phòng; `assets/sprites/player_walk.png` là bảng 4x4 khung 366x480 đã cắt chung một hộp (bàn chân thẳng hàng, alpha nhân sẵn). Thông số animation ở `PLAYER_WALK` trong `assetManifest.js` (fps 16, khung đứng yên `idleFrame` 4, `height` 81, `anchorX` 0.378). Bảng chỉ có một hướng nhìn nên lật ngang khi quay trái. **Đứng yên dùng ảnh đơn `player.png` (người dùng yêu cầu)**, chỉ khi di chuyển / né / lướt mới phát bảng đi bộ; `idleFrame` chỉ là dự phòng khi thiếu ảnh đơn.
    - Độ nét: `Game.resize()` đặt canvas theo kích thước hiển thị và devicePixelRatio (tọa độ game vẫn 960x540), `Game.render` bật `imageSmoothingQuality = 'high'`. Đừng quay lại canvas cố định 960x540 vì CSS phóng to sẽ làm nhòe.
 2. Tách data khỏi logic, UI khỏi gameplay. Mỗi hệ thống một việc (Player không tự tính sát thương, lên cấp, lưu game).
 3. Không viết điều kiện riêng cho từng tầng/kỹ năng trong code; thêm vào bảng dữ liệu trong `src/data/`.
@@ -33,8 +34,8 @@ src/
              TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
              ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, shadowData, modeData, assetManifest
-  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph, groundGlow (canvas)
+             progressionData, equipmentData, shadowData, assetManifest
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
@@ -96,18 +97,19 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 
 - Kỹ năng **Arise** (phím R, 25 MP, hồi 1.5 s, mở khóa bằng **2 điểm kỹ năng**: sửa ở `SKILL_UNLOCK_COST` trong `progressionData.js`).
   - Quái thường **và boss** gục để lại "xác bóng" tím (7 s, boss 12 s: `corpseLife` trong `SHADOW_SOURCES`); quái do boss triệu hồi không để lại xác.
-  - Đứng trong 130 px của xác và bấm R: tung xúc xắc theo `ariseChance` của từng loại (`shadowData.js`). Xác chỉ dùng một lần kể cả khi thất bại. Kho đầy thì từ chối, không tốn MP.
+  - Đứng trong 130 px của xác và bấm R: tung xúc xắc theo `ariseChance` của từng loại (`shadowData.js`). Quái thường: một lần thử, thất bại là mất xác. **Boss: tối đa 3 lần thử** (`ariseAttempts`) trên cùng một xác; mỗi lần thất bại xác được giữ và làm mới thời gian, lần sau cộng thêm `attemptBonus` (+10%) vào tỉ lệ; mỗi lần thử đều tốn MP. Hết 3 lần mới mất xác. Kho đầy thì từ chối, không tốn MP.
+  - Tỉ lệ boss (lần 1/2/3): Gruum 35/45/55% (tổng thất bại 16%), Veyrath 25/35/45% (tổng thất bại 27%).
   - Hạ con quái cuối vẫn có thời gian chờ (`ARISE_GRACE` 4.5 s) để Arise.
-- **7 cấp bậc** (`SHADOW_RANKS`, thấp -> cao): Thường, Tinh anh, Hiệp sĩ, Hiệp sĩ tinh anh, Tướng, Nguyên soái, Đại nguyên soái. Cấp bậc lấy từ loại quái nguồn: goblin Thường, sói Tinh anh, bộ xương Hiệp sĩ, orc Hiệp sĩ tinh anh, hiệp sĩ bóng Tướng, **boss Gruum (tầng 5) Nguyên soái, boss Veyrath (tầng 10) Đại nguyên soái**. Hệ số chỉ số tăng dần theo bậc.
+- **7 cấp bậc** (`SHADOW_RANKS`, thấp -> cao): Thường, Tinh anh, Hiệp sĩ, Hiệp sĩ tinh anh, Tướng, Nguyên soái, Đại nguyên soái. Quái thường cho bậc cố định: goblin Thường, sói và bộ xương Tinh anh, orc Hiệp sĩ, hiệp sĩ bóng Hiệp sĩ tinh anh. **Bậc hiếm (Tướng, Nguyên soái, Đại nguyên soái) chỉ rơi từ Arise boss**, bậc được tung ngẫu nhiên khi thành công theo `rankRoll` (trọng số): Gruum tầng 5 = Tướng 65 / Nguyên soái 30 / Đại nguyên soái 5; Veyrath tầng 10 = Tướng 30 / Nguyên soái 45 / Đại nguyên soái 25. Bậc nằm trong `record.rank` (lưu theo từng quân); hệ số chỉ số tăng dần theo bậc.
 - **Đặc quyền Nguyên soái / Đại nguyên soái** (cờ trong `SHADOW_RANKS`, không có điều kiện riêng trong code): `canEquip` (mang trang bị), `canUseBooks` (sách EXP), `levelCapBonus` (+2 / +4 cấp trên cấp chủ nhân), `commandSize` (chỉ huy viễn chinh, dẫn 3 / 5 quân).
   - Sách EXP (`SHADOW_EXP_BOOKS`: nhỏ 80, vừa 250, lớn 800 EXP) nhận mỗi lần thắng tầng theo `bookReward` trong `towerData.js` và từ viễn chinh. Không tốn sách khi bị từ chối (sai bậc / hết / đã trần).
   - Trang bị: dùng chung túi đồ với nhân vật chính; một món chỉ một chủ (người chơi hoặc một quân bóng). Lưu trong `record.gear`. `reconcileGear` làm sạch khi tải save (người chơi được ưu tiên).
   - **Viễn chinh** (`ExpeditionSystem`, `EXPEDITION` trong `shadowData.js`): chọn chỉ huy + quân đi cùng + tầng đã vượt; chạy theo giờ thật (60 s + 20 s/tầng, kể cả khi đóng game); xong thì "Nhận thưởng". Tỉ lệ thắng = 0.1 + 0.55 x (sức mạnh quân / sức mạnh yêu cầu của tầng), kẹp 5%..95%. Thắng: vàng (60% thưởng tầng) cho người chơi, EXP (80%) cho mọi quân tham gia, sách EXP; thua: không thưởng, quân vẫn về. Nhân vật chính không nhận EXP. Quân đi viễn chinh bị khóa (rời đội hình, không giải tán được) và tự trở lại đội hình khi về.
 - **Kho và đội hình**: kho tối đa 30 (`MAX_SHADOW_STORAGE`), đội hình theo `SQUAD_RULES` (xem Phase 6b). Quân mới vào kho và tự vào đội nếu còn chỗ. Sau trận thắng chỉ quân trong đội lên 1 cấp (không vượt cấp chủ nhân).
 - Hệ thống: `ShadowSystem` (kho, đội, EXP, sách, trang bị, chỉ số), `ExpeditionSystem`, `ShadowSoldier` (vẽ vòng/vương miện theo bậc), `ShadowAISystem`. Quái nhắm mục tiêu gần nhất giữa người chơi và quân bóng; boss chỉ nhắm người chơi.
-- Save: `SAVE_VERSION = 3`. `MIGRATIONS[1]` thêm `shadows` rỗng; `MIGRATIONS[2]` thêm squad (quân cũ vào đội), books, expedition. ShadowSystem giữ id đã lưu để viễn chinh còn tham chiếu đúng.
+- Save: `SAVE_VERSION = 4`. `MIGRATIONS[1]` thêm `shadows` rỗng; `[2]` thêm squad (quân cũ vào đội), books, expedition; `[3]` ghi `rank` cho quân cũ theo bảng bậc cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái, hiệp sĩ bóng Tướng). ShadowSystem giữ id đã lưu để viễn chinh còn tham chiếu đúng.
 - UI: `ShadowScene` (phím V hoặc nút "Quân bóng" ở tháp / màn Nhân vật): kho sắp theo bậc, chi tiết, vào/rút đội, giải tán (bấm hai lần), trang bị, sách EXP, viễn chinh có đồng hồ đếm. HUD hiện quân bóng còn sống / đội / kho. Màn kết quả hiện sách EXP nhận được.
-- Test: `tests/shadow.test.js`, phần cuối `tests/flow.test.js` (bậc, Arise boss, kho/đội, sách, trang bị, viễn chinh, save v3, ShadowScene), `tests/save.test.js`. Tổng 173 test pass. Smoke test Game thật với storage giả: xuất quân -> lưu -> tải lại vẫn đang viễn chinh.
+- Test: `tests/shadow.test.js`, phần cuối `tests/flow.test.js` (bậc, Arise boss, kho/đội, sách, trang bị, viễn chinh, save v3, ShadowScene), `tests/save.test.js`. Tổng 181 test pass. Smoke test Game thật với storage giả: xuất quân -> lưu -> tải lại vẫn đang viễn chinh.
 
 ## Phase 6b: tiến hóa, đội hình, chế độ thử thách (đã làm)
 
@@ -124,10 +126,11 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 
 ## Việc tiếp theo
 
-1. Chơi thử bằng tay và cân bằng: đại quân 17 lính có thể làm 3 chế độ quá dễ; độ khó 3 boss mới, mốc mở ô, tỉ lệ rơi ấn; công thức viễn chinh, sách EXP.
-2. Chế độ roguelike riêng (phước lành: Huyết Ma, Sét Bóng Tối, Bóng Ma Tốc Độ; phòng boss ẩn / kho báu / tế đàn).
-3. Chưa được chọn làm: ấn thạch kỹ năng (lửa/băng cho Chém, biến thể Lướt), hiệu ứng bộ trang bị (Orc Warlord, Bóng Tối).
-4. Kỹ năng riêng cho quân bóng; hình quân bóng/boss đẹp hơn (hỏi người dùng trước nếu cần ảnh). Vàng chưa có chỗ tiêu.
+0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
+1. Chơi thử trên trình duyệt thật: cảm giác Arise (boss 3 lần thử, xác 12 s), tỉ lệ rơi bậc hiếm, giao diện Kho quân bóng (nhiều quân, cuộn danh sách), cân bằng (`SHADOW_POWER`, tỉ lệ Arise, hệ số bậc, công thức viễn chinh, lượng sách EXP).
+2. Kỹ năng riêng cho quân bóng (hiện chỉ có đòn đánh thường); thăng bậc / hợp nhất quân; hồi sinh giữa trận.
+3. Hình quân bóng riêng đẹp hơn (hiện vẽ bằng code); hỏi người dùng trước nếu cần ảnh.
+4. Vàng chưa có chỗ tiêu (gợi ý: mua sách EXP). Hiệu ứng Arise đặc biệt cho boss (Phase 7 polish).
 
 ## Nhật ký phiên
 
@@ -136,6 +139,14 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-07 (Phase 5)**: Thêm SaveSystem (version, kiểm tra lỗi, sao lưu save hỏng), toData/fromData cho 4 hệ thống, Game.getState/applyState/newGame/save, tự lưu sau trận và sau thao tác ở màn Nhân vật, menu Tiếp tục / Bắt đầu mới / Xóa tiến trình (xác nhận hai lần). 103 test pass, smoke test Game thật với localStorage giả pass. Chưa thử trên trình duyệt thật. Việc kế tiếp: Phase 6 Shadow Army (xem mục trên).
 - **2026-12-08 (Phase 6: Arise)**: Người dùng yêu cầu "thêm skill arise cho Sung Jin-Woo". Thêm kỹ năng Arise (R), xác bóng, ShadowSystem/ShadowSoldier/ShadowAISystem/shadowData, quái nhắm cả quân bóng, save v2 + migration, mục Quân bóng ở màn Nhân vật, HUD/kết quả. 147 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật. Việc kế tiếp: xem mục "Việc tiếp theo (còn lại của Phase 6)".
 - **2026-12-08 (Phase 6: kho, cấp bậc, viễn chinh)**: Người dùng yêu cầu boss Arise được, 7 cấp bậc (Thường -> Đại nguyên soái), đặc quyền Nguyên soái trở lên (sách EXP, trang bị, quản lý quân đi hầm ngục không cần nhân vật), kho lính hợp lý. Làm: SHADOW_RANKS 7 bậc + đặc quyền theo dữ liệu, kho 30 / đội 3, sách EXP, trang bị quân bóng, ExpeditionSystem, ShadowScene, save v3 + migration. 173 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật.
+- **2026-12-08 (Phase 6: Arise boss)**: Người dùng yêu cầu bậc hiếm (Tướng / Nguyên soái / Đại nguyên soái) chỉ ra khi Arise boss tầng, boss được thử tối đa 3 lần khi thất bại, xác suất cân bằng. Làm: `rankRoll`, `ariseAttempts`, `attemptBonus` trong `SHADOW_SOURCES`; `record.rank`; quái thường đổi về bậc thấp; save v4 + migration. 181 test pass. Chưa thử trên trình duyệt thật.
 - **2026-12-08 (làm đẹp giao diện)**: Theo bản góp ý của người dùng. Menu 2 cột (nhân vật gốc trước cổng bóng, bụi mana, nút chính theo save, dải phím ở chân); Tháp có tên và trạng thái từng tầng, thẻ chi tiết chia khối, thanh trạng thái có báo điểm chưa dùng; sàn đấu mới (`ui/Arena.js`), vệt sáng dưới chân, cảnh báo đòn có viền xung (đổi vàng khi >= 75% tiến độ), HUD bo góc + chỉ báo né, thanh kỹ năng có biểu tượng theo `effect.type`; màn Nhân vật và Kết quả bố cục lại. Không đổi chỉ số hay logic chiến đấu, không đổi sprite. 173 test pass, đã chụp kiểm tra bằng Chromium headless ở 960x540 và 1280x720; chưa chơi thử bằng tay. Còn lại: quái vẫn là hình tròn (cần hình riêng), lớp UI HTML chưa tự phóng theo cửa sổ lớn.
 - **2026-12-08 (một tiến trình)**: Người dùng yêu cầu bỏ xóa / tạo tiến trình mới. Gỡ hai nút ở menu, `Game.newGame()` và `SaveSystem.clear()`; sửa test tương ứng.
-- **2026-12-08 (tiến hóa + chế độ thử thách)**: Làm Phase 6b (xem mục trên). 194 test pass; chụp kiểm tra bằng Chromium headless, không có lỗi console; chưa chơi thử bằng tay. Sprite nhân vật không đổi. Roguelike để đợt sau.
+- **2026-12-08 (animation đi bộ)**: Người dùng gửi bảng sprite 4x4 và ảnh đơn, chọn dùng cả hai. Cắt 16 khung chung hộp, `Player.setWalkSheet/walkFrame/renderWalk`, phát khi di chuyển / né / lướt, đứng yên dùng `idleFrame`; ảnh đơn độ phân giải cao cho menu và thẻ nhân vật ở màn Nhân vật (`heroHtml`). 187 test pass, đã chụp kiểm tra Chromium (menu, màn Nhân vật, trận đang đi bộ) không lỗi console.
+- **2026-12-08 (nền trận đấu)**: Người dùng gửi ảnh sảnh hầm ngục tím làm background battle. Lưu `assets/backgrounds/battle.jpg` (1672x941, JPG q90), khai báo `battle_bg` trong `ASSET_MANIFEST`; `renderArena(ctx,w,h,bossRoom,background)` vẽ kiểu cover (giữ tỉ lệ, cắt dọc, ưu tiên phần sàn), phủ lớp tối 30% để quái/cảnh báo nổi, phòng boss thêm lớp đỏ nhạt; thiếu ảnh thì dùng sàn gạch vẽ bằng code như cũ. 189 test pass, đã chụp kiểm tra Chromium không lỗi console.
+- **2026-12-08 (giảm tốc độ)**: Người dùng yêu cầu giảm tốc độ nhân vật: `playerData.js` spd 220 -> 160 (né nhân theo SPD nên cũng chậm theo; mỗi điểm SPD vẫn +3). 189 test pass.
+- **2026-12-08 (HUD trận đấu theo ảnh mẫu)**: Người dùng gửi ảnh mockup trận đấu. HUD mới đè lên sàn toàn màn hình (chân dung cắt từ `player.png` theo `PLAYER_PORTRAIT`, thanh vát HP/MP/EXP, quân bóng, vàng, bảng tên tầng + mục tiêu), thanh kỹ năng có biểu tượng theo `icon` trong `skillData.js` (`ui/skillIcons.js`) và tên, số sát thương/CRIT, vệt chém lưỡi liềm, vòng đỏ dưới mục tiêu nhắm (`ui/targetRing.js`), vòng rune giữa sàn, thanh máu quái luôn hiện. `HUD_STRIP_HEIGHT` 64 -> 84 (vùng đi lại thấp hơn 20px). Tên kỹ năng giữ tiếng Việt. Quái vẫn là hình tròn (chờ người dùng gửi sprite). 189 test pass, đã chụp kiểm tra Chromium tầng 2 và 10.
+- **2026-12-08 (phủ kín hai bên)**: Người dùng yêu cầu lấp viền đen hai bên. Chiều cao logic giữ 540, `Game.width` đổi theo tỉ lệ cửa sổ (960..1296), `#game-root` rộng tới 2.4:1; phòng đấu rộng theo, vòng rune đặt theo vị trí ảnh nền sau khi cắt. Thanh kỹ năng nâng 6px. Đừng giả định chiều rộng là 960. Cửa sổ cao hơn 16:9 vẫn có viền trên / dưới.
+- **2026-12-08 (bỏ chữ hướng dẫn)**: Người dùng yêu cầu bỏ các dòng hướng dẫn phím ở đáy màn trận đấu; đừng thêm lại. Tên kỹ năng và phím trên ô kỹ năng giữ nguyên.
+- **2026-12-08 (giới hạn đi lại)**: Người dùng yêu cầu bàn chân nhân vật và quái xuống được sát mép dưới, mép trên chặn đỉnh đầu. Phòng nay cao cả 540 (bỏ `HUD_STRIP_HEIGHT`), giới hạn dọc qua `Entity.topExtent` / `clampY`. HUD vẽ đè nên thực thể có thể đi sau thanh kỹ năng.
+- **2026-12-08 (bỏ vòng dưới chân)**: Người dùng yêu cầu bỏ vòng tròn dưới chân. Đã xóa vòng đỏ mục tiêu (`ui/targetRing.js`) và quầng sáng màu (`ui/groundGlow.js`) của nhân vật, quái, quân bóng; chỉ còn bóng đổ tối. Đừng thêm lại. Vòng rune giữa sàn, xác bóng Arise và cảnh báo đòn giữ nguyên.

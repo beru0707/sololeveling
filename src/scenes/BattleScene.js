@@ -16,7 +16,7 @@ import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
-import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
+import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
@@ -33,7 +33,8 @@ const ARISE_SKILL_ID = 'arise';
 export class BattleScene {
   constructor(game) {
     this.game = game;
-    this.bounds = { width: game.width, height: game.height - HUD_STRIP_HEIGHT };
+    // Phòng là cả màn hình (HUD vẽ đè lên). Rộng đọc trực tiếp từ game để phòng giãn theo khi đổi kích thước cửa sổ giữa trận
+    this.bounds = { get width() { return game.width; }, height: game.height };
 
     this.effects = new EffectSystem();
     this.combat = new CombatSystem({
@@ -79,10 +80,11 @@ export class BattleScene {
     const { progression, equipment } = this.game;
     this.player = new Player(
       this.bounds.width / 2,
-      this.bounds.height - 90,
+      this.bounds.height - 170, // Đứng phía trên thanh kỹ năng khi vào trận
       progression.getCombatStats(equipment.getBonus()),
     );
     this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
+    this.player.setWalkSheet(this.game.assets?.getImage('player_walk'), this.game.assets?.getFlash('player_walk'));
     this.monsters = [];
     this.corpses = [];
     this.spawnShadows();
@@ -119,6 +121,7 @@ export class BattleScene {
         clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
         clamp(this.player.y + 36 - row * 70, 20, this.bounds.height - 20),
       );
+      soldier.clampTo(this.bounds);
       this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
       return soldier;
     });
@@ -138,10 +141,7 @@ export class BattleScene {
   handleCombatEvent({ type, target, damage, crit }) {
     const isPlayerTarget = target === this.player;
     const isAllyTarget = Boolean(target.isAlly);
-    this.effects.addText(target.x, target.y - target.radius, crit ? `${damage}!` : String(damage), {
-      color: isPlayerTarget || isAllyTarget ? '#ff5d6e' : crit ? '#ffd84d' : '#ffffff',
-      size: crit ? 20 : 14,
-    });
+    this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
       // Quân bóng gục: tan biến, nhưng vẫn thuộc đội và trở lại ở trận sau
@@ -162,6 +162,7 @@ export class BattleScene {
   /** Quái (không phải quái triệu hồi) gục xuống để lại xác bóng nếu loại này Arise được. */
   spawnCorpse(monster) {
     if (!this.game.shadows.canArise(monster.typeId)) return;
+    const lifeMax = SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME;
     this.corpses.push({
       x: monster.x,
       y: monster.y,
@@ -170,7 +171,9 @@ export class BattleScene {
       maxHp: monster.maxHp,
       atk: monster.atk,
       def: monster.def,
-      life: SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME,
+      life: lifeMax,
+      lifeMax,
+      attempt: 0,
       consumed: false,
     });
   }
@@ -195,14 +198,25 @@ export class BattleScene {
       return false;
     }
 
-    corpse.consumed = true; // Dù thành công hay không, xác chỉ dùng được một lần
-    if (!shadows.rollArise(corpse.sourceId)) {
+    const attempt = corpse.attempt ?? 0;
+    const attemptsMax = shadows.getAriseAttempts(corpse.sourceId);
+    if (!shadows.rollArise(corpse.sourceId, attempt)) {
       this.effects.addRing(corpse.x, corpse.y, 50, '#5a4d85', 0.5);
-      this.effects.addText(corpse.x, corpse.y, 'Thất bại...', { color: '#8f88b5', size: 16, life: 1.2 });
+      corpse.attempt = attempt + 1;
+      if (corpse.attempt < attemptsMax) {
+        // Boss: còn lượt thử, xác được giữ lại và làm mới thời gian tồn tại
+        corpse.life = Math.max(corpse.life, corpse.lifeMax);
+        if (this.state === 'victory') this.stateTimer = Math.max(this.stateTimer, ARISE_GRACE);
+        this.effects.addText(corpse.x, corpse.y, `Thất bại... còn ${attemptsMax - corpse.attempt} lần thử`, { color: '#e8c35a', size: 15, life: 1.4 });
+      } else {
+        corpse.consumed = true; // Hết lượt thử: mất xác
+        this.effects.addText(corpse.x, corpse.y, attemptsMax > 1 ? 'Thất bại... xác bóng tan biến' : 'Thất bại...', { color: '#8f88b5', size: 16, life: 1.2 });
+      }
       return true;
     }
 
-    const record = shadows.recruit(corpse, this.game.progression.level);
+    corpse.consumed = true;
+    const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) });
     const stats = shadows.getCombatStats(record);
     const inSquad = shadows.isInSquad(record.id, this.formation);
     if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y)); // Đội đầy thì về kho
@@ -229,6 +243,7 @@ export class BattleScene {
       );
       monster.summoned = true; // Quái triệu hồi không cho thưởng
       monster.state = 'chase';
+      monster.clampTo(this.bounds);
       this.monsters.push(monster);
       this.effects.addRing(monster.x, monster.y, 40, '#8b5cf6', 0.5);
     }
@@ -353,8 +368,9 @@ export class BattleScene {
     const { x, y } = this.pickSpawnPoint();
     const monster = new Monster(typeId, this.floor, x, y);
     monster.state = 'chase'; // Vừa xuất hiện đã biết vị trí người chơi
+    monster.clampTo(this.bounds);
     this.monsters.push(monster);
-    this.effects.addRing(x, y, 34, '#8b5cf6', 0.45);
+    this.effects.addRing(monster.x, monster.y, 34, '#8b5cf6', 0.45);
     this.spawnTimer = SPAWN_INTERVAL;
   }
 
@@ -408,7 +424,7 @@ export class BattleScene {
 
   render(ctx) {
     const { width, height } = this.game;
-    this.renderFloor(ctx, this.bounds.width, this.bounds.height);
+    this.renderFloor(ctx, width, height);
 
     this.renderCorpses(ctx);
 
@@ -436,7 +452,11 @@ export class BattleScene {
       player: this.player,
       skills: this.skills,
       rewards: this.rewards,
-      ...this.hudProgress(alive),
+      floor: this.floor,
+      floorName: this.floorData.name,
+      gold: progression.gold,
+      portrait: this.game.assets?.getImage('player') ?? null,
+      monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length,
       boss: this.boss && !this.boss.isDead ? this.boss : null,
       width,
       height,
@@ -478,14 +498,16 @@ export class BattleScene {
         ctx.fillStyle = '#d9b8ff';
         ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'center';
-        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId) * 100);
-        ctx.fillText(`[R] Arise ${corpse.name} (${chance}%, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
+        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId, corpse.attempt ?? 0) * 100);
+        const attemptsMax = this.game.shadows.getAriseAttempts(corpse.sourceId);
+        const tries = attemptsMax > 1 ? `, lần ${(corpse.attempt ?? 0) + 1}/${attemptsMax}` : '';
+        ctx.fillText(`[R] Arise ${corpse.name} (${chance}%${tries}, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
       }
       ctx.restore();
     }
   }
 
   renderFloor(ctx, width, height) {
-    renderArena(ctx, width, height, Boolean(this.floorData?.boss));
+    renderArena(ctx, width, height, Boolean(this.floorData?.boss), this.game.assets?.getImage('battle_bg') ?? null);
   }
 }

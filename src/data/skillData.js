@@ -13,6 +13,7 @@ export const BASIC_ATTACK_ID = 'basic_attack';
 export const SKILLS = {
   basic_attack: {
     id: 'basic_attack',
+    icon: 'swords',
     name: 'Đánh thường',
     description: 'Một nhát chém nhanh phía trước.',
     damageMultiplier: 1,
@@ -26,6 +27,7 @@ export const SKILLS = {
   },
   slash: {
     id: 'slash',
+    icon: 'crescent',
     name: 'Chém',
     description: 'Nhát chém rộng, mạnh hơn đòn thường và đẩy lùi địch.',
     damageMultiplier: 1.7,
@@ -39,6 +41,7 @@ export const SKILLS = {
   },
   dash: {
     id: 'dash',
+    icon: 'dash',
     name: 'Lướt',
     description: 'Lướt nhanh về phía trước, bất tử trong lúc lướt và chém địch trên đường đi.',
     damageMultiplier: 1.2,
@@ -52,6 +55,7 @@ export const SKILLS = {
   },
   shadow_strike: {
     id: 'shadow_strike',
+    icon: 'strike',
     name: 'Đột kích bóng',
     description: 'Hóa bóng lao tới kẻ địch gần nhất và gây sát thương lớn.',
     damageMultiplier: 2.8,
@@ -65,6 +69,7 @@ export const SKILLS = {
   },
   shadow_explosion: {
     id: 'shadow_explosion',
+    icon: 'burst',
     name: 'Bùng nổ bóng',
     description: 'Giải phóng năng lượng bóng, gây sát thương diện rộng và hất văng mọi thứ xung quanh.',
     damageMultiplier: 3.4,
@@ -78,6 +83,7 @@ export const SKILLS = {
   },
   arise: {
     id: 'arise',
+    icon: 'monarch',
     name: 'Arise',
     description: 'Đứng gần xác bóng (vòng tím) của kẻ vừa gục rồi ra lệnh "Arise" để thu phục làm quân bóng. Có thể thất bại.',
     damageMultiplier: 0,
