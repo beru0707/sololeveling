@@ -31,11 +31,8 @@ export class CombatSystem {
     return this.rng() < critChance;
   }
 
-  /**
-   * Hướng đánh: quay về phía địch sống gần nhất trong tầm hỗ trợ nhắm,
-   * nếu không có thì giữ hướng đang nhìn.
-   */
-  getAimDirection(caster, enemies) {
+  /** Địch sống gần nhất trong tầm hỗ trợ nhắm, hoặc null. */
+  getAimTarget(caster, enemies) {
     let nearest = null;
     let nearestDist = AIM_ASSIST_RANGE;
     for (const enemy of enemies) {
@@ -46,8 +43,15 @@ export class CombatSystem {
         nearestDist = d;
       }
     }
-    if (!nearest) return { ...caster.facing };
-    return { x: (nearest.x - caster.x) / nearestDist, y: (nearest.y - caster.y) / nearestDist };
+    return nearest;
+  }
+
+  /** Hướng đánh: quay về phía mục tiêu nhắm, không có thì giữ hướng đang nhìn. */
+  getAimDirection(caster, enemies) {
+    const target = this.getAimTarget(caster, enemies);
+    if (!target) return { ...caster.facing };
+    const length = distance(caster.x, caster.y, target.x, target.y) || 1;
+    return { x: (target.x - caster.x) / length, y: (target.y - caster.y) / length };
   }
 
   /**

@@ -48,7 +48,41 @@ export function renderArena(ctx, width, height, bossRoom = false, background = n
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
 
-  drawWalls(ctx, width, height);
+  // Ảnh nền đã có tường riêng: chỉ thêm vòng rune trên đĩa đá giữa phòng
+  if (background) drawRunes(ctx, width, height, bossRoom ? '255, 110, 150' : '205, 140, 255');
+  else drawWalls(ctx, width, height);
+  ctx.restore();
+}
+
+// Nét của vài ký tự rune trong ô -1..1
+const RUNES = [
+  [[-1, 1], [0, -1], [1, 1], [-0.5, 0], [0.5, 0]],
+  [[-1, -1], [1, 1], [0, 0], [1, -1], [-1, 1]],
+  [[-1, -1], [-1, 1], [1, 0], [-1, -0.2]],
+  [[0, -1], [0, 1], [-1, 0], [1, -0.5]],
+];
+
+/** Vòng rune phát sáng, đặt theo vị trí đĩa đá trong ảnh nền (tỉ lệ so với khung). */
+function drawRunes(ctx, width, height, rgb) {
+  const cx = width * 0.502;
+  const cy = height * 0.627;
+  ctx.save();
+  ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
+  ctx.shadowColor = `rgb(${rgb})`;
+  ctx.shadowBlur = 8;
+  ctx.lineWidth = 1.5;
+  const count = 34;
+  for (let i = 0; i < count; i += 1) {
+    const a = (Math.PI * 2 * i) / count;
+    const x = cx + Math.cos(a) * width * 0.163;
+    const y = cy + Math.sin(a) * height * 0.149;
+    ctx.beginPath();
+    RUNES[i % RUNES.length].forEach(([dx, dy], j) => {
+      if (j === 0) ctx.moveTo(x + dx * 4, y + dy * 4);
+      else ctx.lineTo(x + dx * 4, y + dy * 4);
+    });
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

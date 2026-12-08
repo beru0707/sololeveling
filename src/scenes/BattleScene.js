@@ -18,6 +18,7 @@ import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
 import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
+import { drawTargetRing } from '../ui/targetRing.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
 
@@ -133,10 +134,7 @@ export class BattleScene {
   handleCombatEvent({ type, target, damage, crit }) {
     const isPlayerTarget = target === this.player;
     const isAllyTarget = Boolean(target.isAlly);
-    this.effects.addText(target.x, target.y - target.radius, crit ? `${damage}!` : String(damage), {
-      color: isPlayerTarget || isAllyTarget ? '#ff5d6e' : crit ? '#ffd84d' : '#ffffff',
-      size: crit ? 20 : 14,
-    });
+    this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
       // Quân bóng gục: tan biến, nhưng vẫn thuộc đội và trở lại ở trận sau
@@ -412,9 +410,12 @@ export class BattleScene {
 
   render(ctx) {
     const { width, height } = this.game;
-    this.renderFloor(ctx, this.bounds.width, this.bounds.height);
+    this.renderFloor(ctx, width, height);
 
     this.renderCorpses(ctx);
+
+    const aimed = this.state === 'playing' ? this.combat.getAimTarget(this.player, this.monsters) : null;
+    if (aimed) drawTargetRing(ctx, aimed.x, aimed.y, aimed.radius, performance.now() / 1600);
 
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
     [this.player, ...this.shadows, ...this.monsters]
@@ -435,6 +436,9 @@ export class BattleScene {
       skills: this.skills,
       rewards: this.rewards,
       floor: this.floor,
+      floorName: this.floorData.name,
+      gold: progression.gold,
+      portrait: this.game.assets?.getImage('player') ?? null,
       monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length,
       boss: this.boss && !this.boss.isDead ? this.boss : null,
       width,

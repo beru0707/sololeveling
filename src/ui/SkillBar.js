@@ -1,26 +1,16 @@
-// Thanh kỹ năng vẽ bằng canvas: đòn đánh thường + 4 kỹ năng, kèm cooldown và MP cần dùng.
+// Thanh kỹ năng vẽ bằng canvas: đòn đánh thường + các kỹ năng, kèm phím, tên, cooldown và MP cần dùng.
 // Chỉ đọc trạng thái từ SkillSystem để vẽ, không tự quyết định logic nào.
 
 import { BASIC_ATTACK_ID, SKILL_BAR } from '../data/skillData.js';
 import { roundedPath } from './HealthBar.js';
+import { SKILL_ICONS } from './skillIcons.js';
 
 const SLOT_SIZE = 52;
-const SLOT_GAP = 8;
+const SLOT_GAP = 14;
+/** Khoảng cách từ đáy màn hình tới mép trên các ô (chừa chỗ cho tên kỹ năng 2 dòng). */
+export const SKILL_BAR_TOP_OFFSET = 82;
 
-// Biểu tượng vẽ bằng nét theo loại hiệu ứng; tọa độ tính từ tâm ô
-const GLYPHS = {
-  arc(ctx) { ctx.arc(-6, 6, 17, -Math.PI / 2, 0); ctx.moveTo(-6, -3); ctx.arc(-6, 6, 9, -Math.PI / 2, 0); },
-  dash(ctx) { [-9, 1].forEach((x) => { ctx.moveTo(x, -9); ctx.lineTo(x + 9, 0); ctx.lineTo(x, 9); }); },
-  lunge(ctx) { ctx.moveTo(-11, 11); ctx.lineTo(10, -10); ctx.moveTo(-1, -11); ctx.lineTo(11, -11); ctx.lineTo(11, 1); },
-  blast(ctx) {
-    for (let i = 0; i < 8; i += 1) {
-      const a = (Math.PI / 4) * i;
-      ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5);
-      ctx.lineTo(Math.cos(a) * 13, Math.sin(a) * 13);
-    }
-  },
-  arise(ctx) { ctx.moveTo(-12, 12); ctx.lineTo(12, 12); ctx.moveTo(0, 7); ctx.lineTo(0, -11); ctx.moveTo(-8, -3); ctx.lineTo(0, -11); ctx.lineTo(8, -3); },
-};
+const FONT = '"Trebuchet MS", sans-serif';
 
 export function renderSkillBar(ctx, player, skills, centerX, topY, isUnlocked = () => true) {
   const slotIds = [BASIC_ATTACK_ID, ...SKILL_BAR];
@@ -33,61 +23,88 @@ export function renderSkillBar(ctx, player, skills, centerX, topY, isUnlocked = 
   });
 }
 
+/** Tên dài được tách tối đa hai dòng, chia theo từ. */
+function splitName(name) {
+  if (name.length <= 10) return [name];
+  const words = name.split(' ');
+  const half = Math.ceil(words.length / 2);
+  return [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean);
+}
+
 function drawSlot(ctx, x, y, skill, player, skills, unlocked) {
   const cooldownRatio = skills.getCooldownRatio(player, skill.id);
   const lackMp = player.mp < skill.mpCost;
   const ready = unlocked && cooldownRatio === 0 && !lackMp;
   const mid = SLOT_SIZE / 2;
+  const color = skill.effect.color;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(20, 16, 38, 0.96)';
-  roundedPath(ctx, x, y, SLOT_SIZE, SLOT_SIZE, 9);
+  const back = ctx.createLinearGradient(0, y, 0, y + SLOT_SIZE);
+  back.addColorStop(0, '#2a1d4d');
+  back.addColorStop(1, '#0f0a20');
+  ctx.fillStyle = back;
+  roundedPath(ctx, x, y, SLOT_SIZE, SLOT_SIZE, 6);
   ctx.fill();
 
   // Biểu tượng
   ctx.save();
   ctx.translate(x + mid, y + mid + 1);
-  ctx.strokeStyle = ready ? skill.effect.color : '#4d4870';
-  ctx.lineWidth = 2.5;
+  if (!ready) ctx.globalAlpha = 0.35;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = ready ? 8 : 0;
+  ctx.fillStyle = '#ece4ff';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  GLYPHS[skill.effect.type]?.(ctx);
-  ctx.stroke();
+  ctx.lineJoin = 'round';
+  SKILL_ICONS[skill.icon]?.(ctx);
   ctx.restore();
 
   // Lớp phủ cooldown từ trên xuống
   if (unlocked && cooldownRatio > 0) {
     ctx.save();
-    roundedPath(ctx, x, y, SLOT_SIZE, SLOT_SIZE, 9);
+    roundedPath(ctx, x, y, SLOT_SIZE, SLOT_SIZE, 6);
     ctx.clip();
-    ctx.fillStyle = 'rgba(4, 3, 9, 0.78)';
+    ctx.fillStyle = 'rgba(4, 3, 9, 0.7)';
     ctx.fillRect(x, y, SLOT_SIZE, SLOT_SIZE * cooldownRatio);
     ctx.restore();
   }
 
-  ctx.strokeStyle = ready ? skill.effect.color : 'rgba(143, 136, 181, 0.35)';
+  // Viền đôi: ngoài kim loại, trong màu kỹ năng khi sẵn sàng
+  ctx.strokeStyle = '#6f6a94';
   ctx.lineWidth = 1.5;
-  if (ready) {
-    ctx.shadowColor = skill.effect.color;
-    ctx.shadowBlur = 10;
-  }
-  roundedPath(ctx, x + 0.75, y + 0.75, SLOT_SIZE - 1.5, SLOT_SIZE - 1.5, 9);
+  roundedPath(ctx, x - 2, y - 2, SLOT_SIZE + 4, SLOT_SIZE + 4, 8);
   ctx.stroke();
-  ctx.shadowBlur = 0;
+  if (ready) {
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    roundedPath(ctx, x + 1, y + 1, SLOT_SIZE - 2, SLOT_SIZE - 2, 5);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
 
-  // Phím tắt ở góc trên trái
+  // Ô phím tắt ở góc trên trái
+  ctx.fillStyle = '#4a4668';
+  roundedPath(ctx, x - 4, y - 5, 18, 18, 4);
+  ctx.fill();
   ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
-  ctx.fillStyle = unlocked ? '#ffffff' : '#6d6890';
-  ctx.fillText(skill.key.replace('Key', ''), x + 5, y + 10);
-
   ctx.textAlign = 'center';
+  ctx.font = `bold 11px ${FONT}`;
+  ctx.fillStyle = unlocked ? '#ffffff' : '#9a95b8';
+  ctx.fillText(skill.key.replace('Key', ''), x + 5, y + 5);
+
   ctx.shadowColor = '#000000';
   ctx.shadowBlur = 4;
+
+  // Tên kỹ năng dưới ô
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = unlocked ? '#f1eeff' : '#8f88b5';
+  splitName(skill.name).forEach((line, i) => ctx.fillText(line, x + mid, y + SLOT_SIZE + 12 + i * 12));
+
   if (!unlocked) {
-    ctx.fillStyle = '#a8a2c9';
-    ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#d3cfee';
+    ctx.font = `bold 13px ${FONT}`;
     ctx.fillText('Khóa', x + mid, y + mid + 2);
     ctx.restore();
     return;
@@ -97,15 +114,15 @@ function drawSlot(ctx, x, y, skill, player, skills, unlocked) {
   if (cooldownRatio > 0) {
     const secondsLeft = player.cooldowns[skill.id] ?? 0;
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 19px "Trebuchet MS", sans-serif';
-    ctx.fillText(secondsLeft.toFixed(1), x + mid, y + mid + 1);
+    ctx.font = `bold 17px ${FONT}`;
+    ctx.fillText(`${secondsLeft.toFixed(1)}s`, x + mid, y + mid + 2);
   }
 
   // MP cần dùng (xanh, đỏ nếu thiếu)
   if (skill.mpCost > 0) {
-    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+    ctx.font = `bold 11px ${FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillStyle = lackMp ? '#ff6b7e' : '#8dbbff';
+    ctx.fillStyle = lackMp ? '#ff6b7e' : '#9fd0ff';
     ctx.fillText(String(skill.mpCost), x + SLOT_SIZE - 5, y + SLOT_SIZE - 8);
   }
   ctx.restore();

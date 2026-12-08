@@ -135,9 +135,9 @@ export class Monster extends Entity {
     ctx.arc(this.x + ex + this.facing.y * 4, this.y + ey - this.facing.x * 4, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Thanh máu chỉ hiện khi đã bị thương
-    if (!this.isBoss && this.hp < this.maxHp && this.state !== 'dead') {
-      drawBar(ctx, this.x - 18, this.y - this.radius - 12, 36, 4, this.hp / this.maxHp, '#d6334a');
+    // Thanh máu trên đầu (boss có thanh riêng trên HUD)
+    if (!this.isBoss && this.state !== 'dead') {
+      drawBar(ctx, this.x - 24, this.y - this.radius - 13, 48, 6, this.hp / this.maxHp, '#d6334a');
     }
     ctx.restore();
   }
