@@ -14,8 +14,9 @@ export class CombatSystem {
    * @param {{rng?: ()=>number, onEvent?: (event:object)=>void}} [options]
    *   onEvent nhận { type: 'hit' | 'kill', attacker, target, damage, crit }
    */
-  constructor({ rng = Math.random, onEvent = () => {} } = {}) {
+  constructor({ rng = Math.random, onEvent = () => {}, onDodge = () => {} } = {}) {
     this.rng = rng;
+    this.onDodge = onDodge;
     this.onEvent = onEvent;
   }
 
@@ -64,6 +65,13 @@ export class CombatSystem {
     } = options;
 
     if (target.isDead || target.isInvincible) return { hit: false };
+    if (target.shielded) return { hit: false, blocked: true };
+    // Boss lanh lẹ chỉ né khi đang di chuyển; lúc gồng đòn và hồi chiêu là cơ hội đánh trúng
+    if (target.dodgeChance > 0 && target.state === 'chase' && this.rng() < target.dodgeChance) {
+      target.invincibleTime = 0.3;
+      this.onDodge(target);
+      return { hit: false, dodged: true };
+    }
 
     const crit = this.rollCrit(attacker.crit ?? 0);
     const damage = CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit);

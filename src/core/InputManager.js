@@ -32,6 +32,8 @@ export class InputManager {
   }
 
   onKeyDown(event) {
+    // Đang gõ trong ô nhập (đặt tên quân bóng): để trình duyệt xử lý, không coi là phím điều khiển
+    if (event.target?.tagName === 'INPUT') return;
     if (PREVENT_DEFAULT_CODES.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     if (!this.held.has(event.code)) this.pressed.add(event.code);

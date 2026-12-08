@@ -2,7 +2,8 @@
 // Nhận `summary` từ TowerSystem.resolveBattle(); không tự tính toán gì.
 
 import { EQUIPMENT, RARITIES } from '../data/equipmentData.js';
-import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
+import { SHADOW_EXP_BOOKS, EVOLUTION_ITEMS } from '../data/shadowData.js';
+import { MODES } from '../data/modeData.js';
 
 export class ResultScene {
   constructor(game) {
@@ -15,7 +16,7 @@ export class ResultScene {
     this.summary = summary;
     const panel = document.createElement('div');
     panel.className = 'result-panel';
-    panel.innerHTML = this.buildHtml(summary);
+    panel.innerHTML = summary.mode ? this.buildModeHtml(summary) : this.buildHtml(summary);
     panel.addEventListener('click', (event) => {
       const action = event.target.closest('[data-action]')?.dataset.action;
       if (action) this.handleAction(action);
@@ -86,16 +87,56 @@ export class ResultScene {
     `;
   }
 
+  /** Kết quả của chế độ thử thách. */
+  buildModeHtml(s) {
+    const mode = MODES[s.mode];
+    const progress = {
+      endless: `Qua ${s.cleared} đợt`,
+      boss_rush: `Hạ ${s.cleared} boss`,
+      arena: `Trụ được ${s.time} giây`,
+    }[s.mode];
+    const title = s.mode === 'endless' ? 'KẾT THÚC LƯỢT' : s.victory ? 'CHIẾN THẮNG' : 'THẤT BẠI';
+    const good = s.victory || s.cleared > 0;
+    const list = (map, table) => Object.entries(map).map(([id, n]) => `${table[id].name} x${n}`).join(', ');
+    const highlights = [];
+    if (s.levelUp?.levelsGained > 0) highlights.push(`<p class="highlight level"><b>LÊN CẤP! ${s.levelUp.from} → ${s.levelUp.to}</b></p>`);
+    if (Object.keys(s.items).length) highlights.push(`<p class="highlight"><span>Vật phẩm tiến hóa</span><b>${list(s.items, EVOLUTION_ITEMS)}</b></p>`);
+    if (s.newTitles.length) highlights.push(`<p class="highlight level"><span>Danh hiệu mới</span><b>${s.newTitles.join(', ')}</b></p>`);
+    if (s.newRecord) highlights.push('<p class="highlight unlock"><b>Kỷ lục mới!</b></p>');
+    const extras = [];
+    if (Object.keys(s.books).length) extras.push(`<p>Sách EXP quân bóng: <b class="exp">${list(s.books, SHADOW_EXP_BOOKS)}</b></p>`);
+    if (s.shadowLevelUps.length) extras.push(`<p>${s.shadowLevelUps.length} quân bóng lên cấp</p>`);
+    return `
+      <div class="result-card">
+        <h2 class="result-title ${good ? 'victory' : 'defeat'}">${title}</h2>
+        <p class="result-floor">${mode.name}: ${progress}</p>
+        <ul class="loot">
+          <li><small>Quái đã hạ</small><b>${s.kills}</b></li>
+          <li><small>EXP</small><b class="exp">+${s.exp}</b></li>
+          <li><small>Vàng</small><b class="gold">+${s.gold}</b></li>
+        </ul>
+        ${highlights.join('')}
+        <div class="result-extras">${extras.join('')}</div>
+        <div class="result-buttons">
+          <button class="menu-btn primary" data-action="challenge">Về Thử thách</button>
+          <button class="menu-btn" data-action="retry">Chơi lại</button>
+        </div>
+      </div>`;
+  }
+
   handleAction(action) {
     const { scenes } = this.game;
-    if (action === 'retry') scenes.change('battle', { floor: this.summary.floor });
+    if (action === 'retry' && this.summary.mode) scenes.change('challenge_battle', { mode: this.summary.mode });
+    else if (action === 'challenge') scenes.change('challenge');
+    else if (action === 'retry') scenes.change('battle', { floor: this.summary.floor });
     else if (action === 'tower') scenes.change('tower');
   }
 
   update() {
     // Enter = lựa chọn đầu tiên (Tiếp tục khi thắng, Thử lại khi thua)
     if (this.game.input.wasPressed('Enter')) {
-      this.handleAction(this.summary.victory ? 'tower' : 'retry');
+      if (this.summary.mode) this.handleAction('challenge');
+      else this.handleAction(this.summary.victory ? 'tower' : 'retry');
     }
   }
 

@@ -2,7 +2,6 @@
 // ShadowSystem / ShadowSoldier chỉ đọc dữ liệu, không có điều kiện riêng cho từng loại quái.
 
 export const MAX_SHADOW_STORAGE = 30; // Kho chứa: tổng số quân bóng sở hữu
-export const MAX_SQUAD = 3; // Đội hình ra trận cùng người chơi
 export const CORPSE_LIFETIME = 7; // Xác bóng tồn tại bao lâu (giây) để người chơi kịp Arise
 export const SHADOW_POWER = 0.7; // Quân bóng yếu hơn bản gốc; mạnh dần nhờ lên cấp
 export const SHADOW_LEVEL_GROWTH = 0.08; // Mỗi cấp tăng 8% HP / ATK / DEF so với chỉ số gốc
@@ -32,6 +31,46 @@ export const SHADOW_RANKS = {
     canEquip: true, canUseBooks: true, levelCapBonus: 4, commandSize: 5,
   },
 };
+
+const LOW_RANKS = ['normal', 'elite', 'knight', 'elite_knight'];
+
+/**
+ * Hai đội hình ra trận. Mỗi nhóm cấp bậc có số ô riêng; `unlockLevels[i]` là cấp nhân vật
+ * cần để mở ô thứ i+1, nên độ dài mảng cũng là số quân tối đa của nhóm.
+ *   normal: tháp 10 tầng (quái ít)     large: các chế độ khó, quái nhiều
+ */
+export const SQUAD_RULES = {
+  normal: {
+    name: 'Đội thường',
+    groups: [
+      { name: 'Tướng trở lên', ranks: ['general', 'marshal', 'grand_marshal'], unlockLevels: [1, 8] },
+      { name: 'Lính', ranks: LOW_RANKS, unlockLevels: [1, 1, 1, 6, 10] },
+    ],
+  },
+  large: {
+    name: 'Đại quân',
+    groups: [
+      { name: 'Đại nguyên soái', ranks: ['grand_marshal'], unlockLevels: [1, 15] },
+      { name: 'Nguyên soái', ranks: ['marshal'], unlockLevels: [1, 12] },
+      { name: 'Tướng', ranks: ['general'], unlockLevels: [1, 8, 16] },
+      { name: 'Lính', ranks: LOW_RANKS, unlockLevels: [1, 1, 1, 4, 6, 8, 10, 12, 14, 16] },
+    ],
+  },
+};
+
+/** Vật phẩm tiến hóa, chỉ nhận từ các chế độ thử thách. */
+export const EVOLUTION_ITEMS = {
+  general_seal: { id: 'general_seal', name: 'Ấn Tướng' },
+  marshal_seal: { id: 'marshal_seal', name: 'Ấn Nguyên Soái' },
+};
+
+/** Bước tiến hóa theo cấp bậc hiện tại. Chỉ quân có `canEvolve` trong SHADOW_SOURCES dùng được. */
+export const EVOLUTIONS = {
+  elite_knight: { to: 'general', itemId: 'general_seal' },
+  general: { to: 'marshal', itemId: 'marshal_seal' },
+};
+
+export const SHADOW_NAME_MAX = 24;
 
 /** Sách kinh nghiệm: chỉ Nguyên soái trở lên dùng được. exp là EXP quân bóng nhận được. */
 export const SHADOW_EXP_BOOKS = {
@@ -90,8 +129,8 @@ export const SHADOW_SOURCES = {
   goblin: { role: 'damage_dealer', rank: 'normal', ariseChance: 0.7 },
   wolf: { role: 'assassin', rank: 'elite', ariseChance: 0.65 },
   skeleton: { role: 'mage', rank: 'knight', ariseChance: 0.6 },
-  orc: { role: 'tank', rank: 'elite_knight', ariseChance: 0.5 },
-  shadow_knight: { role: 'damage_dealer', rank: 'general', ariseChance: 0.4 },
+  orc: { role: 'tank', rank: 'elite_knight', ariseChance: 0.5, canEvolve: true },
+  shadow_knight: { role: 'damage_dealer', rank: 'general', ariseChance: 0.4, canEvolve: true },
   orc_warlord: { role: 'tank', rank: 'marshal', ariseChance: 0.45, corpseLife: 12 },
   shadow_sovereign: { role: 'mage', rank: 'grand_marshal', ariseChance: 0.3, corpseLife: 12 },
 };

@@ -102,7 +102,8 @@ export class ExpeditionSystem {
       floor: floorNumber,
       commanderId,
       memberIds: [...memberIds],
-      squadBefore: this.shadows.squad.filter((id) => ids.includes(id)),
+      squadBefore: this.shadows.squads.normal.filter((id) => ids.includes(id)),
+      largeBefore: this.shadows.squads.large.filter((id) => ids.includes(id)),
       startedAt: this.now(),
       duration: this.getDuration(floorNumber),
     };
@@ -137,7 +138,7 @@ export class ExpeditionSystem {
   claim({ progression }) {
     const status = this.getStatus();
     if (!status?.ready) return null;
-    const { floor, commanderId, memberIds, squadBefore } = this.active;
+    const { floor, commanderId, memberIds, squadBefore, largeBefore = [] } = this.active;
     const ids = [commanderId, ...memberIds];
     const chance = this.getChance(floor, ids);
     const success = this.rng() < chance;
@@ -161,13 +162,15 @@ export class ExpeditionSystem {
     }
 
     this.shadows.unlock(ids);
-    for (const id of squadBefore) this.shadows.addToSquad(id); // Trở về đội hình nếu còn chỗ
+    // Trở về đội hình cũ nếu còn chỗ
+    for (const id of squadBefore) this.shadows.addToSquad(id, progression.level, 'normal');
+    for (const id of largeBefore) this.shadows.addToSquad(id, progression.level, 'large');
     this.active = null;
     return result;
   }
 
   toData() {
-    return { active: this.active ? { ...this.active, memberIds: [...this.active.memberIds], squadBefore: [...this.active.squadBefore] } : null };
+    return { active: this.active ? { ...this.active, memberIds: [...this.active.memberIds], squadBefore: [...this.active.squadBefore], largeBefore: [...(this.active.largeBefore ?? [])] } : null };
   }
 
   /**
@@ -195,6 +198,7 @@ export class ExpeditionSystem {
       commanderId: saved.commanderId,
       memberIds: ids.slice(1),
       squadBefore: (Array.isArray(saved.squadBefore) ? saved.squadBefore : []).filter((id) => ids.includes(id)),
+      largeBefore: (Array.isArray(saved.largeBefore) ? saved.largeBefore : []).filter((id) => ids.includes(id)),
       startedAt: Math.min(now, toInteger(saved.startedAt, 0, Number.MAX_SAFE_INTEGER, now)),
       duration: toInteger(saved.duration, 1, 31_536_000, expedition.getDuration(saved.floor)),
     };

@@ -1,3 +1,4 @@
+import { ModeSystem } from '../src/systems/ModeSystem.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -45,6 +46,7 @@ function makeGame() {
     equipment: new EquipmentSystem(inventory),
     shadows,
     expedition: new ExpeditionSystem(shadows),
+    modes: new ModeSystem(),
     save: () => { saves.count += 1; return true; },
     input: {
       isDown: (c) => keys.has(c),
@@ -642,8 +644,8 @@ function fakeClock(start = 1_000_000) {
   return clock;
 }
 
-function stateOf({ tower, progression, inventory, equipment, shadows, expedition }) {
-  return { tower, progression, inventory, equipment, shadows, expedition };
+function stateOf({ tower, progression, inventory, equipment, shadows, expedition, modes }) {
+  return { tower, progression, inventory, equipment, shadows, expedition, modes };
 }
 
 /** Trạng thái có Nguyên soái + vài quân, đã vượt tầng 1..3, có đồ trong túi. */

@@ -1,3 +1,4 @@
+import { ModeSystem } from '../src/systems/ModeSystem.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -34,6 +35,7 @@ function freshState() {
     equipment: new EquipmentSystem(inventory),
     shadows,
     expedition: new ExpeditionSystem(shadows),
+    modes: new ModeSystem(),
   };
 }
 
@@ -66,6 +68,7 @@ function dataOf(state) {
     equipment: state.equipment.toData(),
     shadows: state.shadows.toData(),
     expedition: state.expedition.toData(),
+    modes: state.modes.toData(),
   };
 }
 
@@ -261,7 +264,7 @@ function makeMenuGame(storage) {
     getState() {
       return {
         tower: this.tower, progression: this.progression, inventory: this.inventory,
-        equipment: this.equipment, shadows: this.shadows, expedition: this.expedition,
+        equipment: this.equipment, shadows: this.shadows, expedition: this.expedition, modes: this.modes,
       };
     },
   };
@@ -365,13 +368,13 @@ test('Save v1 (trước khi có quân bóng) vẫn tải được, đội hình 
   assert.ok(result.state.equipment.isEquipped('ironfang_blade'));
 });
 
-test('Save hiện tại có version 3 và chứa quân bóng; tải lại giữ cấp quân bóng', () => {
-  assert.equal(SAVE_VERSION, 3);
+test('Save hiện tại có version 4 và chứa quân bóng; tải lại giữ cấp quân bóng', () => {
+  assert.equal(SAVE_VERSION, 4);
   const storage = fakeStorage();
   const saves = new SaveSystem(storage);
   saves.save(progressedState());
   const raw = JSON.parse(storage.getItem(SAVE_KEY));
-  assert.equal(raw.version, 3);
+  assert.equal(raw.version, 4);
   assert.equal(raw.shadows.army.length, 2);
   const { state } = saves.load();
   assert.deepEqual(state.shadows.army.map((r) => r.sourceId), ['orc', 'wolf']);

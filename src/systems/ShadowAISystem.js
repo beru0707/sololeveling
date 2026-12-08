@@ -7,6 +7,8 @@ import { distance, normalize } from '../utils/MathUtils.js';
 
 const FORMATION_RADIUS = 70; // Khoảng cách tới người chơi khi đứng đội hình
 const FORMATION_TOLERANCE = 24;
+const RING_SIZE = 7; // Quân đông thì đứng thành nhiều vòng
+const RING_GAP = 38;
 const CATCH_UP_DISTANCE = 220; // Xa hơn mức này thì chạy nhanh hơn để bắt kịp
 const CATCH_UP_BOOST = 1.5;
 const RANGED_RETREAT_RATIO = 0.45; // Pháp sư lùi khi địch gần hơn tỉ lệ này của tầm bắn
@@ -84,11 +86,14 @@ export class ShadowAISystem {
 
   /** Về vị trí đội hình: các quân bóng chia đều quanh người chơi, phía sau theo hướng nhìn. */
   moveToFormation(shadow, index, count, player, deltaTime, bounds) {
-    const spread = Math.PI / Math.max(count, 1);
+    const ring = Math.floor(index / RING_SIZE);
+    const inRing = Math.min(RING_SIZE, count - ring * RING_SIZE);
+    const radius = FORMATION_RADIUS + ring * RING_GAP;
+    const spread = Math.PI / Math.max(inRing, 1);
     const base = Math.atan2(-player.facing.y, -player.facing.x); // Phía sau lưng người chơi
-    const angle = base + (index - (count - 1) / 2) * spread;
-    const slotX = player.x + Math.cos(angle) * FORMATION_RADIUS;
-    const slotY = player.y + Math.sin(angle) * FORMATION_RADIUS;
+    const angle = base + ((index % RING_SIZE) - (inRing - 1) / 2) * spread;
+    const slotX = player.x + Math.cos(angle) * radius;
+    const slotY = player.y + Math.sin(angle) * radius;
 
     const dist = distance(shadow.x, shadow.y, slotX, slotY);
     if (dist <= FORMATION_TOLERANCE) return;

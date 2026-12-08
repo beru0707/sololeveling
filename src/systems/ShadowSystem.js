@@ -6,32 +6,49 @@
 //   { id, sourceId, name, level, exp, base: { maxHp, atk, def }, gear: { [slot]: itemId } }
 // base là chỉ số chụp lại lúc Arise; vai trò và cấp bậc luôn tra lại từ SHADOW_SOURCES.
 //
-// Kho (`army`) chứa tất cả quân bóng sở hữu (tối đa storageSize). Đội hình (`squad`) là danh sách id
-// được mang ra trận, tối đa squadSize. Quân đang viễn chinh bị "khóa" (busy): không ra trận, không giải tán.
+// Kho (`army`) chứa tất cả quân bóng sở hữu (tối đa storageSize). Có hai đội hình (SQUAD_RULES), số ô
+// theo nhóm cấp bậc và mở dần theo cấp nhân vật. Quân đang viễn chinh bị "khóa" (busy): không ra trận, không giải tán.
 
 import {
-  MAX_SHADOW_STORAGE, MAX_SQUAD, SHADOW_POWER, SHADOW_LEVEL_GROWTH, SHADOW_EXP, SHADOW_EXP_BOOKS,
+  MAX_SHADOW_STORAGE, SQUAD_RULES, EVOLUTIONS, EVOLUTION_ITEMS, SHADOW_NAME_MAX, SHADOW_POWER, SHADOW_LEVEL_GROWTH, SHADOW_EXP, SHADOW_EXP_BOOKS,
   SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES,
 } from '../data/shadowData.js';
 import { EQUIPMENT, SLOTS } from '../data/equipmentData.js';
+import { MONSTERS } from '../data/monsterData.js';
+import { BOSSES } from '../data/bossData.js';
 import { toInteger } from '../utils/MathUtils.js';
 
 const MAX_SAVED_LEVEL = 9999;
 const MAX_SAVED_STAT = 1_000_000;
 const MAX_SAVED_EXP = 1_000_000_000;
 const MAX_BOOKS = 9999;
+const FORMATIONS = Object.keys(SQUAD_RULES);
+
+/** Tên do người chơi đặt được chèn vào HTML nên bỏ ký tự đặc biệt và cắt độ dài. */
+export function cleanName(text) {
+  return String(text ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, SHADOW_NAME_MAX);
+}
+
+export function defaultName(sourceId) {
+  return `Bóng ${(MONSTERS[sourceId] ?? BOSSES[sourceId])?.name ?? sourceId}`;
+}
 
 export class ShadowSystem {
-  /** @param {{rng?: ()=>number, storageSize?: number, squadSize?: number}} [options] rng cho phép cố định kết quả khi test */
-  constructor({ rng = Math.random, storageSize = MAX_SHADOW_STORAGE, squadSize = MAX_SQUAD } = {}) {
+  /** @param {{rng?: ()=>number, storageSize?: number}} [options] rng cho phép cố định kết quả khi test */
+  constructor({ rng = Math.random, storageSize = MAX_SHADOW_STORAGE } = {}) {
     this.rng = rng;
     this.storageSize = storageSize;
-    this.squadSize = squadSize;
     this.army = []; // Kho chứa
-    this.squad = []; // id quân bóng trong đội hình
+    this.squads = Object.fromEntries(FORMATIONS.map((key) => [key, []])); // đội hình -> id quân bóng
     this.books = Object.fromEntries(Object.keys(SHADOW_EXP_BOOKS).map((id) => [id, 0]));
+    this.items = Object.fromEntries(Object.keys(EVOLUTION_ITEMS).map((id) => [id, 0]));
     this.busy = new Set(); // id đang viễn chinh (chỉ lúc chạy, không lưu)
     this.nextId = 1;
+  }
+
+  /** Đội thường (dùng cho tháp 10 tầng). */
+  get squad() {
+    return this.squads.normal;
   }
 
   /** Số quân trong kho. */
@@ -42,10 +59,6 @@ export class ShadowSystem {
   /** Kho còn chỗ. */
   get hasRoom() {
     return this.army.length < this.storageSize;
-  }
-
-  get squadHasRoom() {
-    return this.squad.length < this.squadSize;
   }
 
   // ---------- Tra cứu ----------
@@ -73,7 +86,7 @@ export class ShadowSystem {
   }
 
   getRankId(record) {
-    return SHADOW_SOURCES[record.sourceId].rank;
+    return record.rank ?? SHADOW_SOURCES[record.sourceId].rank;
   }
 
   getRank(record) {
@@ -88,11 +101,11 @@ export class ShadowSystem {
   // ---------- Thu nạp / giải tán ----------
 
   /**
-   * Thu nạp một quân bóng mới từ chỉ số của quái vừa gục. Vào kho; nếu đội hình còn chỗ thì vào luôn đội.
+   * Thu nạp một quân bóng mới từ chỉ số của quái vừa gục. Vào kho và tự vào các đội hình còn chỗ.
    * @param {{sourceId:string, name:string, maxHp:number, atk:number, def:number}} corpse
    * @returns {object|null} record mới, hoặc null nếu kho đã đầy / loại quái không hợp lệ
    */
-  recruit(corpse) {
+  recruit(corpse, masterLevel = 1) {
     if (!this.hasRoom || !this.canArise(corpse.sourceId)) return null;
     const source = SHADOW_SOURCES[corpse.sourceId];
     const role = SHADOW_ROLES[source.role];
@@ -100,7 +113,7 @@ export class ShadowSystem {
     const record = {
       id: `shadow-${this.nextId}`,
       sourceId: corpse.sourceId,
-      name: `Bóng ${corpse.name}`,
+      name: cleanName(`Bóng ${corpse.name}`) || defaultName(corpse.sourceId),
       level: 1,
       exp: 0,
       base: {
@@ -112,7 +125,7 @@ export class ShadowSystem {
     };
     this.nextId += 1;
     this.army.push(record);
-    if (this.squadHasRoom) this.squad.push(record.id);
+    for (const formation of FORMATIONS) this.addToSquad(record.id, masterLevel, formation);
     return record;
   }
 
@@ -121,14 +134,14 @@ export class ShadowSystem {
     const index = this.army.findIndex((record) => record.id === id);
     if (index === -1 || this.busy.has(id)) return false;
     this.army.splice(index, 1);
-    this.squad = this.squad.filter((squadId) => squadId !== id);
+    for (const formation of FORMATIONS) this.removeFromSquad(id, formation);
     return true;
   }
 
   // ---------- Đội hình ----------
 
-  isInSquad(id) {
-    return this.squad.includes(id);
+  isInSquad(id, formation = 'normal') {
+    return this.squads[formation].includes(id);
   }
 
   isBusy(id) {
@@ -138,7 +151,7 @@ export class ShadowSystem {
   lock(ids) {
     for (const id of ids) {
       this.busy.add(id);
-      this.squad = this.squad.filter((squadId) => squadId !== id); // Đi viễn chinh thì rời đội hình
+      for (const formation of FORMATIONS) this.removeFromSquad(id, formation); // Đi viễn chinh thì rời đội
     }
   }
 
@@ -146,22 +159,101 @@ export class ShadowSystem {
     for (const id of ids) this.busy.delete(id);
   }
 
+  /** Số ô đã mở của một nhóm cấp bậc ở cấp nhân vật này. */
+  getGroupLimit(group, masterLevel) {
+    return group.unlockLevels.filter((level) => level <= masterLevel).length;
+  }
+
+  /** Tổng số ô đã mở của một đội hình. */
+  getCapacity(formation, masterLevel) {
+    return SQUAD_RULES[formation].groups.reduce((sum, group) => sum + this.getGroupLimit(group, masterLevel), 0);
+  }
+
+  /** Từng nhóm của đội hình kèm số đang dùng và số đã mở (để hiển thị). */
+  getGroupUsage(formation, masterLevel) {
+    return SQUAD_RULES[formation].groups.map((group) => ({
+      name: group.name,
+      used: this.squads[formation].filter((id) => group.ranks.includes(this.getRankId(this.get(id)))).length,
+      limit: this.getGroupLimit(group, masterLevel),
+      max: group.unlockLevels.length,
+    }));
+  }
+
+  /** Nhóm cấp bậc của quân này còn ô trong đội hình hay không. */
+  hasSlot(id, formation, masterLevel) {
+    const record = this.get(id);
+    if (!record) return false;
+    const rankId = this.getRankId(record);
+    const group = SQUAD_RULES[formation].groups.find((g) => g.ranks.includes(rankId));
+    const used = this.squads[formation]
+      .filter((other) => other !== id && group.ranks.includes(this.getRankId(this.get(other)))).length;
+    return used < this.getGroupLimit(group, masterLevel);
+  }
+
   /** Đưa quân từ kho vào đội hình. */
-  addToSquad(id) {
-    if (!this.get(id) || this.busy.has(id) || this.isInSquad(id) || !this.squadHasRoom) return false;
-    this.squad.push(id);
+  addToSquad(id, masterLevel = 1, formation = 'normal') {
+    if (!this.get(id) || this.busy.has(id) || this.isInSquad(id, formation)) return false;
+    if (!this.hasSlot(id, formation, masterLevel)) return false;
+    this.squads[formation].push(id);
     return true;
   }
 
-  removeFromSquad(id) {
-    if (!this.isInSquad(id)) return false;
-    this.squad = this.squad.filter((squadId) => squadId !== id);
+  removeFromSquad(id, formation = 'normal') {
+    if (!this.isInSquad(id, formation)) return false;
+    this.squads[formation] = this.squads[formation].filter((squadId) => squadId !== id);
     return true;
   }
 
   /** Các record ra trận (theo thứ tự đội hình, bỏ quân đang viễn chinh). */
-  getSquad() {
-    return this.squad.map((id) => this.get(id)).filter((record) => record && !this.busy.has(record.id));
+  getSquad(formation = 'normal') {
+    return this.squads[formation].map((id) => this.get(id)).filter((record) => record && !this.busy.has(record.id));
+  }
+
+  // ---------- Đặt tên và tiến hóa ----------
+
+  /** Đổi tên; để trống thì trả về tên mặc định. */
+  rename(id, text) {
+    const record = this.get(id);
+    if (!record) return false;
+    record.name = cleanName(text) || defaultName(record.sourceId);
+    return true;
+  }
+
+  /** Bước tiến hóa kế tiếp của quân này, hoặc null nếu không tiến hóa được. */
+  getEvolution(record) {
+    if (!SHADOW_SOURCES[record.sourceId].canEvolve) return null;
+    return EVOLUTIONS[this.getRankId(record)] ?? null;
+  }
+
+  addItems(map = {}) {
+    for (const [id, count] of Object.entries(map)) {
+      if (!EVOLUTION_ITEMS[id]) continue;
+      this.items[id] = Math.min(MAX_BOOKS, this.items[id] + Math.max(0, Math.floor(count)));
+    }
+  }
+
+  /**
+   * Tiến hóa lên cấp bậc kế, tốn một vật phẩm. Đội hình nào hết ô cho cấp bậc mới thì quân rời đội đó.
+   * @returns {{ok:true, rank:string, left:string[]} | {ok:false, reason:'invalid'|'busy'|'item'}}
+   */
+  evolve(id, masterLevel = 1) {
+    const record = this.get(id);
+    const step = record ? this.getEvolution(record) : null;
+    if (!step) return { ok: false, reason: 'invalid' };
+    if (this.busy.has(id)) return { ok: false, reason: 'busy' };
+    if (this.items[step.itemId] <= 0) return { ok: false, reason: 'item' };
+
+    const scale = SHADOW_RANKS[step.to].multiplier / this.getRank(record).multiplier;
+    this.items[step.itemId] -= 1;
+    record.rank = step.to;
+    record.base = {
+      maxHp: Math.round(record.base.maxHp * scale),
+      atk: Math.round(record.base.atk * scale),
+      def: Math.round(record.base.def * scale),
+    };
+    const left = FORMATIONS.filter((f) => this.isInSquad(id, f) && !this.hasSlot(id, f, masterLevel));
+    for (const formation of left) this.removeFromSquad(id, formation);
+    return { ok: true, rank: step.to, left };
   }
 
   // ---------- Cấp độ, EXP, sách ----------
@@ -319,9 +411,9 @@ export class ShadowSystem {
    * Sau khi thắng một tầng, quân bóng đã ra trận lên 1 cấp nhưng không vượt cấp của chủ nhân.
    * @returns {{id:string, name:string, level:number}[]} những quân bóng vừa lên cấp
    */
-  levelUpAfterVictory(masterLevel) {
+  levelUpAfterVictory(masterLevel, formation = 'normal') {
     const leveled = [];
-    for (const record of this.getSquad()) {
+    for (const record of this.getSquad(formation)) {
       if (record.level >= masterLevel) continue;
       record.level += 1;
       record.exp = 0;
@@ -335,8 +427,9 @@ export class ShadowSystem {
   toData() {
     return {
       army: this.army.map((record) => ({ ...record, base: { ...record.base }, gear: { ...record.gear } })),
-      squad: [...this.squad],
+      squads: Object.fromEntries(FORMATIONS.map((key) => [key, [...this.squads[key]]])),
       books: { ...this.books },
+      items: { ...this.items },
     };
   }
 
@@ -375,7 +468,7 @@ export class ShadowSystem {
       const record = {
         id: shadows.claimId(saved.id),
         sourceId: saved.sourceId,
-        name: typeof saved.name === 'string' && saved.name ? saved.name.slice(0, 40) : `Bóng ${saved.sourceId}`,
+        name: (typeof saved.name === 'string' && cleanName(saved.name)) || defaultName(saved.sourceId),
         level: toInteger(saved.level, 1, MAX_SAVED_LEVEL, 1),
         exp: toInteger(saved.exp, 0, MAX_SAVED_EXP, 0),
         base: {
@@ -386,18 +479,26 @@ export class ShadowSystem {
         gear,
       };
       record.exp = Math.min(record.exp, shadows.expToNext(record.level) - 1);
+      // Cấp bậc đã tiến hóa chỉ được nhận nếu đi được từ bậc gốc theo bảng EVOLUTIONS
+      const source = SHADOW_SOURCES[saved.sourceId];
+      let rank = source.rank;
+      while (source.canEvolve && rank !== saved.rank && EVOLUTIONS[rank]) rank = EVOLUTIONS[rank].to;
+      if (rank === saved.rank && rank !== source.rank) record.rank = rank;
       shadows.army.push(record);
     }
 
-    if (Array.isArray(data.squad)) {
-      for (const id of data.squad) {
-        if (typeof id !== 'string' || !shadows.get(id) || shadows.isInSquad(id) || !shadows.squadHasRoom) continue;
-        shadows.squad.push(id);
+    // Cấp nhân vật không biết ở đây: chỉ cắt theo số ô tối đa; cấp không giảm nên đội lưu hợp lệ vẫn đúng ô
+    for (const formation of FORMATIONS) {
+      const ids = Array.isArray(data.squads?.[formation]) ? data.squads[formation] : [];
+      for (const id of ids) {
+        if (typeof id === 'string') shadows.addToSquad(id, Infinity, formation);
       }
     }
 
     const books = data.books && typeof data.books === 'object' ? data.books : {};
     for (const id of Object.keys(shadows.books)) shadows.books[id] = toInteger(books[id], 0, MAX_BOOKS, 0);
+    const items = data.items && typeof data.items === 'object' ? data.items : {};
+    for (const id of Object.keys(shadows.items)) shadows.items[id] = toInteger(items[id], 0, MAX_BOOKS, 0);
     return shadows;
   }
 }

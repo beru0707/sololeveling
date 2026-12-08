@@ -14,7 +14,7 @@ export const HUD_STRIP_HEIGHT = 64;
 export function renderHUD(ctx, info) {
   const {
     player, skills, rewards, floor, monstersLeft, boss, width, height,
-    progress = null, isSkillUnlocked = () => true, shadowStatus = null,
+    progress = null, isSkillUnlocked = () => true, shadowStatus = null, headline = null,
   } = info;
 
   // Khung HP / MP / EXP và trạng thái né góc trên bên trái
@@ -46,7 +46,7 @@ export function renderHUD(ctx, info) {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#e9e4ff';
   ctx.font = 'bold 15px "Trebuchet MS", sans-serif';
-  ctx.fillText(`Tầng ${floor}  -  Còn ${monstersLeft} quái`, width - 20, 28);
+  ctx.fillText(headline ?? `Tầng ${floor}  -  Còn ${monstersLeft} quái`, width - 20, 28);
   ctx.font = '11px "Trebuchet MS", sans-serif';
   ctx.fillStyle = '#9d96c4';
   ctx.fillText('Nhận được trong trận', width - 20, 50);
@@ -78,7 +78,7 @@ export function renderHUD(ctx, info) {
   ctx.fillText('Space: né', 16, stripTop + 47);
   ctx.textAlign = 'right';
   ctx.fillText('Giữ J: đánh liên tục', width - 16, stripTop + 28);
-  ctx.fillText('Esc: bỏ tầng', width - 16, stripTop + 47);
+  ctx.fillText(headline ? 'Esc: rút lui' : 'Esc: bỏ tầng', width - 16, stripTop + 47);
   ctx.restore();
 
   renderSkillBar(ctx, player, skills, width / 2, stripTop + (HUD_STRIP_HEIGHT - 52) / 2, isSkillUnlocked);
