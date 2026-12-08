@@ -35,7 +35,7 @@ src/
              ShadowSystem, ShadowAISystem, ExpeditionSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
              progressionData, equipmentData, shadowData, assetManifest
-  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph, groundGlow (canvas)
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
@@ -135,3 +135,4 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - **2026-12-08 (phủ kín hai bên)**: Người dùng yêu cầu lấp viền đen hai bên. Chiều cao logic giữ 540, `Game.width` đổi theo tỉ lệ cửa sổ (960..1296), `#game-root` rộng tới 2.4:1; phòng đấu rộng theo, vòng rune đặt theo vị trí ảnh nền sau khi cắt. Thanh kỹ năng nâng 6px. Đừng giả định chiều rộng là 960. Cửa sổ cao hơn 16:9 vẫn có viền trên / dưới.
 - **2026-12-08 (bỏ chữ hướng dẫn)**: Người dùng yêu cầu bỏ các dòng hướng dẫn phím ở đáy màn trận đấu; đừng thêm lại. Tên kỹ năng và phím trên ô kỹ năng giữ nguyên.
 - **2026-12-08 (giới hạn đi lại)**: Người dùng yêu cầu bàn chân nhân vật và quái xuống được sát mép dưới, mép trên chặn đỉnh đầu. Phòng nay cao cả 540 (bỏ `HUD_STRIP_HEIGHT`), giới hạn dọc qua `Entity.topExtent` / `clampY`. HUD vẽ đè nên thực thể có thể đi sau thanh kỹ năng.
+- **2026-12-08 (bỏ vòng dưới chân)**: Người dùng yêu cầu bỏ vòng tròn dưới chân. Đã xóa vòng đỏ mục tiêu (`ui/targetRing.js`) và quầng sáng màu (`ui/groundGlow.js`) của nhân vật, quái, quân bóng; chỉ còn bóng đổ tối. Đừng thêm lại. Vòng rune giữa sàn, xác bóng Arise và cảnh báo đòn giữ nguyên.

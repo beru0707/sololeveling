@@ -18,7 +18,6 @@ import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
 import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
-import { drawTargetRing } from '../ui/targetRing.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
 
@@ -417,9 +416,6 @@ export class BattleScene {
     this.renderFloor(ctx, width, height);
 
     this.renderCorpses(ctx);
-
-    const aimed = this.state === 'playing' ? this.combat.getAimTarget(this.player, this.monsters) : null;
-    if (aimed) drawTargetRing(ctx, aimed.x, aimed.y, aimed.radius, performance.now() / 1600);
 
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
     [this.player, ...this.shadows, ...this.monsters]
