@@ -34,18 +34,6 @@ export function renderHUD(ctx, info) {
 
   if (boss) renderBossBar(ctx, boss, width);
 
-  ctx.save();
-  ctx.fillStyle = 'rgba(217, 212, 242, 0.6)';
-  ctx.font = `11px ${FONT}`;
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#000000';
-  ctx.shadowBlur = 4;
-  ctx.textAlign = 'left';
-  ctx.fillText('WASD: di chuyển  ·  Space: né', 14, height - 14);
-  ctx.textAlign = 'right';
-  ctx.fillText('Giữ J: đánh liên tục  ·  Esc: bỏ tầng', width - 14, height - 14);
-  ctx.restore();
-
   renderSkillBar(ctx, player, skills, width / 2, height - SKILL_BAR_TOP_OFFSET, isSkillUnlocked);
 }
 
