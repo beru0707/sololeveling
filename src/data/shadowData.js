@@ -136,7 +136,7 @@ export const SHADOW_SOURCES = {
   wolf: { role: 'assassin', rank: 'elite', ariseChance: 0.65 },
   skeleton: { role: 'mage', rank: 'elite', ariseChance: 0.6 },
   orc: { role: 'tank', rank: 'knight', ariseChance: 0.5 },
-  shadow_knight: { role: 'damage_dealer', rank: 'elite_knight', ariseChance: 0.4 },
+  shadow_knight: { role: 'damage_dealer', rank: 'elite_knight', ariseChance: 0.4, canEvolve: true },
   orc_warlord: {
     role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12,
     rankRoll: { general: 65, marshal: 30, grand_marshal: 5 },

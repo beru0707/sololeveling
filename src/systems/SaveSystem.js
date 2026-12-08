@@ -15,7 +15,7 @@ import { ExpeditionSystem } from './ExpeditionSystem.js';
 import { ModeSystem } from './ModeSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 // MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
 const MIGRATIONS = {
@@ -23,6 +23,14 @@ const MIGRATIONS = {
   1: (data) => ({ ...data, shadows: { army: [] } }),
   // v2 -> v3: kho + đội hình + sách EXP + trang bị quân bóng, viễn chinh.
   // Quân cũ (tối đa 3) vào đội hình như trước; mọi trường mới có mặc định an toàn.
+  2: (data) => {
+    const army = Array.isArray(data.shadows?.army) ? data.shadows.army : [];
+    return {
+      ...data,
+      shadows: { ...data.shadows, army, squad: army.map((record) => record?.id).filter(Boolean), books: {} },
+      expedition: { active: null },
+    };
+  },
   // v3 -> v4: mỗi quân bóng ghi cấp bậc riêng (boss rơi ngẫu nhiên). Quân cũ giữ đúng cấp bậc bảng cũ.
   3: (data) => {
     const oldRanks = {
@@ -39,22 +47,14 @@ const MIGRATIONS = {
       },
     };
   },
-  2: (data) => {
-    const army = Array.isArray(data.shadows?.army) ? data.shadows.army : [];
-    return {
-      ...data,
-      shadows: { ...data.shadows, army, squad: army.map((record) => record?.id).filter(Boolean), books: {} },
-      expedition: { active: null },
-    };
-  },
-  // v3 -> v4: hai đội hình, vật phẩm tiến hóa, kỷ lục các chế độ thử thách
-  3: (data) => {
+  // v4 -> v5: hai đội hình, vật phẩm tiến hóa, kỷ lục các chế độ thử thách
+  4: (data) => {
     const { squad, ...shadows } = data.shadows ?? {};
     const ids = Array.isArray(squad) ? squad : [];
     return {
       ...data,
-      shadows: data.shadows && { ...shadows, squads: { normal: ids, large: ids }, items: {} },
-      modes: {},
+      shadows: data.shadows && { ...shadows, squads: shadows.squads ?? { normal: ids, large: ids }, items: shadows.items ?? {} },
+      modes: data.modes ?? {},
     };
   },
 };

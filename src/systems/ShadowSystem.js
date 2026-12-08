@@ -491,11 +491,19 @@ export class ShadowSystem {
           if (typeof saved.gear[slot] === 'string') gear[slot] = saved.gear[slot];
         }
       }
+      const source = SHADOW_SOURCES[saved.sourceId];
+      // Bậc hợp lệ: bậc gốc, bậc boss có thể rơi (rankRoll) và các bậc đi tới được bằng tiến hóa
+      const allowedRanks = new Set([source.rank, ...Object.keys(source.rankRoll ?? {})]);
+      if (source.canEvolve) {
+        for (const start of [...allowedRanks]) {
+          for (let step = EVOLUTIONS[start]; step; step = EVOLUTIONS[step.to]) allowedRanks.add(step.to);
+        }
+      }
       const record = {
         id: shadows.claimId(saved.id),
         sourceId: saved.sourceId,
-        rank: SHADOW_RANKS[saved.rank] ? saved.rank : SHADOW_SOURCES[saved.sourceId].rank,
-        name: typeof saved.name === 'string' && saved.name ? saved.name.slice(0, 40) : `Bóng ${saved.sourceId}`,
+        rank: allowedRanks.has(saved.rank) ? saved.rank : source.rank,
+        name: typeof saved.name === 'string' && saved.name ? saved.name.slice(0, 40) : defaultName(saved.sourceId),
         level: toInteger(saved.level, 1, MAX_SAVED_LEVEL, 1),
         exp: toInteger(saved.exp, 0, MAX_SAVED_EXP, 0),
         base: {
@@ -506,11 +514,6 @@ export class ShadowSystem {
         gear,
       };
       record.exp = Math.min(record.exp, shadows.expToNext(record.level) - 1);
-      // Cấp bậc đã tiến hóa chỉ được nhận nếu đi được từ bậc gốc theo bảng EVOLUTIONS
-      const source = SHADOW_SOURCES[saved.sourceId];
-      let rank = source.rank;
-      while (source.canEvolve && rank !== saved.rank && EVOLUTIONS[rank]) rank = EVOLUTIONS[rank].to;
-      if (rank === saved.rank && rank !== source.rank) record.rank = rank;
       shadows.army.push(record);
     }
 

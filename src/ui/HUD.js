@@ -15,7 +15,7 @@ const FONT = '"Trebuchet MS", sans-serif';
  */
 export function renderHUD(ctx, info) {
   const {
-    player, skills, rewards, floor, floorName = '', monstersLeft, boss, width, height,
+    player, skills, rewards, floor, floorName = '', monstersLeft, boss, width, height, headline = null,
     progress = null, isSkillUnlocked = () => true, shadowStatus = null, gold = 0, portrait = null,
   } = info;
 
@@ -27,7 +27,7 @@ export function renderHUD(ctx, info) {
   }
   renderGold(ctx, gold, 26, y + 8);
   renderDodge(ctx, player, 30, y + 44);
-  renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, width });
+  renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, width, headline });
 
   if (boss) renderBossBar(ctx, boss, width);
 
@@ -210,8 +210,9 @@ function renderDodge(ctx, player, x, y) {
   ctx.restore();
 }
 
-function renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, width }) {
-  const title = `TẦNG ${floor}${floorName ? `: ${floorName.toUpperCase()}` : ''}`;
+function renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, width, headline = null }) {
+  // Chế độ thử thách đưa sẵn dòng tiêu đề (đợt, thời gian...) thay cho tầng và số quái còn lại
+  const title = headline ?? `TẦNG ${floor}${floorName ? `: ${floorName.toUpperCase()}` : ''}`;
   ctx.save();
   ctx.font = `bold 16px ${FONT}`;
   const textWidth = ctx.measureText?.(title)?.width ?? title.length * 10;
@@ -225,7 +226,7 @@ function renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, w
   ctx.shadowColor = '#000000';
   ctx.shadowBlur = 5;
   ctx.font = `14px ${FONT}`;
-  ctx.fillText(boss && monstersLeft === 0 ? 'Mục tiêu: Hạ boss' : `Mục tiêu: Còn ${monstersLeft} quái`, width - 28, 74);
+  if (!headline) ctx.fillText(boss && monstersLeft === 0 ? 'Mục tiêu: Hạ boss' : `Mục tiêu: Còn ${monstersLeft} quái`, width - 28, 74);
   ctx.font = `bold 14px ${FONT}`;
   ctx.fillStyle = '#c89bff';
   ctx.fillText(`+${rewards.exp} EXP`, width - 28, 106);

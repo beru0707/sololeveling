@@ -1407,7 +1407,7 @@ test('Record: cấp bậc rơi được lưu theo từng quân; chỉ số theo 
   assert.deepEqual(legacy.army.map((r) => r.rank), ['normal', 'normal']);
 });
 
-test('Save v3 -> v4: quân cũ giữ đúng cấp bậc của bảng cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái)', () => {
+test('Save v3 -> hiện tại: quân cũ giữ đúng cấp bậc của bảng cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái)', () => {
   const env = armyEnv();
   env.game.shadows.recruit(ORC_WARLORD);
   env.game.shadows.recruit(SOVEREIGN);

@@ -22,7 +22,7 @@ import { BOSS_RUSH, ARENA, ENDLESS, MODE_STAT_CAP_FLOOR } from '../src/data/mode
 import { createMonsterStats } from '../src/data/monsterData.js';
 
 const DT = 1 / 60;
-const corpse = (sourceId) => ({ sourceId, name: sourceId, maxHp: 100, atk: 20, def: 5 });
+const corpse = (sourceId, rank) => ({ sourceId, name: sourceId, maxHp: 100, atk: 20, def: 5, ...(rank ? { rank } : {}) });
 
 function fakeCtx() {
   const gradient = () => ({ addColorStop() {} });
@@ -87,14 +87,16 @@ test('Đội thường: tối đa 2 quân cấp cao và 5 lính, ô mở dần t
   assert.equal(shadows.getCapacity('normal', 1), 4);
   assert.equal(shadows.getCapacity('normal', 99), 7);
   for (let i = 0; i < 6; i += 1) shadows.recruit(corpse('goblin'), 99);
-  for (let i = 0; i < 3; i += 1) shadows.recruit(corpse('shadow_knight'), 99);
+  for (let i = 0; i < 3; i += 1) shadows.recruit(corpse('orc_warlord'), 99); // bậc Tướng
   assert.deepEqual(shadows.getGroupUsage('normal', 99).map((g) => g.used), [2, 5]);
 });
 
 test('Đại quân: tối đa 2 Đại nguyên soái, 2 Nguyên soái, 3 Tướng, 10 lính', () => {
   const shadows = new ShadowSystem({ storageSize: 30 });
-  for (const [sourceId, count] of [['shadow_sovereign', 3], ['orc_warlord', 3], ['shadow_knight', 4], ['goblin', 12]]) {
-    for (let i = 0; i < count; i += 1) shadows.recruit(corpse(sourceId), 99);
+  for (const [sourceId, rank, count] of [
+    ['shadow_sovereign', 'grand_marshal', 3], ['orc_warlord', 'marshal', 3], ['orc_warlord', 'general', 4], ['goblin', 'normal', 12],
+  ]) {
+    for (let i = 0; i < count; i += 1) shadows.recruit(corpse(sourceId, rank), 99);
   }
   assert.deepEqual(shadows.getGroupUsage('large', 99).map((g) => g.used), [2, 2, 3, 10]);
   assert.equal(shadows.getSquad('large').length, 17);
@@ -103,8 +105,8 @@ test('Đại quân: tối đa 2 Đại nguyên soái, 2 Nguyên soái, 3 Tướn
 
 test('Hết ô theo cấp thì không vào đội; lên cấp thì thêm được', () => {
   const shadows = new ShadowSystem();
-  const first = shadows.recruit(corpse('shadow_knight'), 1);
-  const second = shadows.recruit(corpse('shadow_knight'), 1);
+  const first = shadows.recruit(corpse('orc_warlord', 'general'), 1);
+  const second = shadows.recruit(corpse('orc_warlord', 'general'), 1);
   assert.ok(shadows.isInSquad(first.id));
   assert.equal(shadows.isInSquad(second.id), false);
   assert.equal(shadows.addToSquad(second.id, 7), false);
@@ -113,9 +115,9 @@ test('Hết ô theo cấp thì không vào đội; lên cấp thì thêm đượ
 
 // ---- Tiến hóa và đặt tên ----
 
-test('Tiến hóa: cần đúng vật phẩm; Orc đi Hiệp sĩ tinh anh -> Tướng -> Nguyên soái rồi dừng', () => {
+test('Tiến hóa: cần đúng vật phẩm; Hiệp sĩ bóng đi Hiệp sĩ tinh anh -> Tướng -> Nguyên soái rồi dừng', () => {
   const shadows = new ShadowSystem();
-  const orc = shadows.recruit(corpse('orc'));
+  const orc = shadows.recruit(corpse('shadow_knight'));
   const atk = orc.base.atk;
   assert.deepEqual(shadows.evolve(orc.id), { ok: false, reason: 'item' });
   shadows.addItems({ general_seal: 1, marshal_seal: 1 });
@@ -131,7 +133,8 @@ test('Tiến hóa: quân thường không có đặc biệt thì không tiến h
   const shadows = new ShadowSystem();
   shadows.addItems({ general_seal: 5 });
   assert.equal(shadows.evolve(shadows.recruit(corpse('goblin')).id).reason, 'invalid');
-  const orc = shadows.recruit(corpse('orc'));
+  assert.equal(shadows.evolve(shadows.recruit(corpse('orc')).id).reason, 'invalid'); // Orc ở bậc Hiệp sĩ, chưa có bước tiến hóa
+  const orc = shadows.recruit(corpse('shadow_knight'));
   shadows.lock([orc.id]);
   assert.equal(shadows.evolve(orc.id).reason, 'busy');
   assert.equal(shadows.items.general_seal, 5);
@@ -139,8 +142,8 @@ test('Tiến hóa: quân thường không có đặc biệt thì không tiến h
 
 test('Tiến hóa vượt giới hạn nhóm mới thì rời đội đó', () => {
   const shadows = new ShadowSystem();
-  shadows.recruit(corpse('shadow_knight'), 1);
-  const orc = shadows.recruit(corpse('orc'), 1);
+  shadows.recruit(corpse('orc_warlord', 'general'), 1);
+  const orc = shadows.recruit(corpse('shadow_knight'), 1);
   shadows.addItems({ general_seal: 1 });
   const result = shadows.evolve(orc.id, 1);
   assert.deepEqual(result.left, ['normal', 'large']);
@@ -161,7 +164,7 @@ test('Đặt tên: bỏ ký tự HTML, cắt độ dài, để trống thì về
 
 test('Lưu/tải giữ tiến hóa, tên, ấn và đội hình; bậc giả mạo bị bỏ', () => {
   const shadows = new ShadowSystem();
-  const orc = shadows.recruit(corpse('orc'), 99);
+  const orc = shadows.recruit(corpse('shadow_knight'), 99);
   const goblin = shadows.recruit(corpse('goblin'), 99);
   shadows.addItems({ general_seal: 2 });
   shadows.evolve(orc.id, 99);
@@ -176,7 +179,7 @@ test('Lưu/tải giữ tiến hóa, tên, ấn và đội hình; bậc giả m�
   assert.deepEqual(loaded.squads, shadows.squads);
 });
 
-test('Save v3 -> v4: đội cũ thành hai đội hình, chưa có ấn và kỷ lục', () => {
+test('Save v4 -> v5: đội cũ thành hai đội hình, chưa có ấn và kỷ lục', () => {
   const store = new Map();
   const saves = new SaveSystem({
     getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k),
@@ -186,7 +189,7 @@ test('Save v3 -> v4: đội cũ thành hai đội hình, chưa có ấn và kỷ
   const data = saves.serialize(game);
   const { squads, items, ...oldShadows } = data.shadows;
   const { modes, ...rest } = data;
-  store.set(SAVE_KEY, JSON.stringify({ ...rest, version: 3, shadows: { ...oldShadows, squad: [orc.id] } }));
+  store.set(SAVE_KEY, JSON.stringify({ ...rest, version: 4, shadows: { ...oldShadows, squad: [orc.id] } }));
   const { ok, state } = saves.load();
   assert.equal(ok, true);
   assert.deepEqual(state.shadows.squads, { normal: [orc.id], large: [orc.id] });
@@ -282,7 +285,7 @@ test('Đấu trường: trụ đủ giờ thì thắng; quái sinh ở cạnh ph
 test('Chế độ phụ ra trận bằng đại quân', () => {
   const env = makeGame();
   for (let i = 0; i < 4; i += 1) env.game.shadows.recruit(corpse('goblin'));
-  env.game.shadows.recruit(corpse('shadow_knight'));
+  env.game.shadows.recruit(corpse('orc_warlord')); // bậc Tướng
   env.game.shadows.removeFromSquad('shadow-5', 'normal');
   const scene = new ModeBattleScene(env.game);
   scene.enter({ mode: 'arena' });

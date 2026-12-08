@@ -107,7 +107,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
   - **Viễn chinh** (`ExpeditionSystem`, `EXPEDITION` trong `shadowData.js`): chọn chỉ huy + quân đi cùng + tầng đã vượt; chạy theo giờ thật (60 s + 20 s/tầng, kể cả khi đóng game); xong thì "Nhận thưởng". Tỉ lệ thắng = 0.1 + 0.55 x (sức mạnh quân / sức mạnh yêu cầu của tầng), kẹp 5%..95%. Thắng: vàng (60% thưởng tầng) cho người chơi, EXP (80%) cho mọi quân tham gia, sách EXP; thua: không thưởng, quân vẫn về. Nhân vật chính không nhận EXP. Quân đi viễn chinh bị khóa (rời đội hình, không giải tán được) và tự trở lại đội hình khi về.
 - **Kho và đội hình**: kho tối đa 30 (`MAX_SHADOW_STORAGE`), đội hình theo `SQUAD_RULES` (xem Phase 6b). Quân mới vào kho và tự vào đội nếu còn chỗ. Sau trận thắng chỉ quân trong đội lên 1 cấp (không vượt cấp chủ nhân).
 - Hệ thống: `ShadowSystem` (kho, đội, EXP, sách, trang bị, chỉ số), `ExpeditionSystem`, `ShadowSoldier` (vẽ vòng/vương miện theo bậc), `ShadowAISystem`. Quái nhắm mục tiêu gần nhất giữa người chơi và quân bóng; boss chỉ nhắm người chơi.
-- Save: `SAVE_VERSION = 4`. `MIGRATIONS[1]` thêm `shadows` rỗng; `[2]` thêm squad (quân cũ vào đội), books, expedition; `[3]` ghi `rank` cho quân cũ theo bảng bậc cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái, hiệp sĩ bóng Tướng). ShadowSystem giữ id đã lưu để viễn chinh còn tham chiếu đúng.
+- Save: `SAVE_VERSION = 5`. `MIGRATIONS[1]` thêm `shadows` rỗng; `[2]` thêm squad (quân cũ vào đội), books, expedition; `[3]` ghi `rank` cho quân cũ theo bảng bậc cũ (Gruum Nguyên soái, Veyrath Đại nguyên soái, hiệp sĩ bóng Tướng). ShadowSystem giữ id đã lưu để viễn chinh còn tham chiếu đúng.
 - UI: `ShadowScene` (phím V hoặc nút "Quân bóng" ở tháp / màn Nhân vật): kho sắp theo bậc, chi tiết, vào/rút đội, giải tán (bấm hai lần), trang bị, sách EXP, viễn chinh có đồng hồ đếm. HUD hiện quân bóng còn sống / đội / kho. Màn kết quả hiện sách EXP nhận được.
 - Test: `tests/shadow.test.js`, phần cuối `tests/flow.test.js` (bậc, Arise boss, kho/đội, sách, trang bị, viễn chinh, save v3, ShadowScene), `tests/save.test.js`. Tổng 181 test pass. Smoke test Game thật với storage giả: xuất quân -> lưu -> tải lại vẫn đang viễn chinh.
 
@@ -116,11 +116,11 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoàn thiện quân bóng trước; roguelike làm **thành chế độ riêng** (sau); giữ 7 bậc, chỉ một số lính đặc biệt tiến hóa bằng vật phẩm (Hiệp sĩ tinh anh -> Tướng, Tướng -> Nguyên soái); giới hạn đội hình như dưới.
 
 - `SQUAD_RULES` (`shadowData.js`): "Đội thường" (tháp 10 tầng) tối đa 2 quân Tướng trở lên + 5 lính; "Đại quân" (3 chế độ khó) tối đa 2 Đại nguyên soái, 2 Nguyên soái, 3 Tướng, 10 lính. Ô mở dần theo cấp (`unlockLevels`, mốc cấp do Claude chọn).
-- Tiến hóa (`EVOLUTIONS`, `EVOLUTION_ITEMS`): chỉ quân có `canEvolve` (Orc, Hiệp sĩ bóng). Ấn chỉ rơi từ chế độ thử thách. Bậc mới lưu ở `record.rank`.
+- Tiến hóa (`EVOLUTIONS`, `EVOLUTION_ITEMS`): chỉ quân có `canEvolve` (hiện chỉ Hiệp sĩ bóng, bậc Hiệp sĩ tinh anh; Orc là bậc Hiệp sĩ nên chưa có bước tiến hóa, cần quyết định nếu muốn thêm). Ấn chỉ rơi từ chế độ thử thách. Bậc mới lưu ở `record.rank`.
 - Đặt tên: `ShadowSystem.rename`, `cleanName` bỏ ký tự HTML (tên được chèn vào innerHTML). `InputManager` bỏ qua phím gõ trong ô INPUT.
 - Chế độ (`modeData.js`, `ModeSystem`): Tháp Vô Tận (mở sau tầng 5), Săn Boss 4 boss (tầng 5), Đấu Trường sinh tồn 120 s (tầng 3). Bảng xếp hạng và danh hiệu chỉ lưu trên máy. Thưởng hạ quái và chỉ số xác bóng không vượt mức tầng 10.
 - Cơ chế boss mới là dữ liệu trong `bossData.js`: `dodgeChance`, chiêu `shield`, `hazard`. Ba boss mới chưa Arise được.
-- `SAVE_VERSION = 4`; `MIGRATIONS[3]` đổi `squad` thành `squads {normal, large}`, thêm `items`, `modes`.
+- `SAVE_VERSION = 5`; `MIGRATIONS[4]` đổi `squad` thành `squads {normal, large}`, thêm `items`, `modes`.
 - Vẽ trận: quân bóng vẽ trước, người chơi và địch vẽ sau.
 - Test: `tests/modes.test.js`. Tổng 194 test pass.
 
@@ -150,3 +150,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-08 (bỏ chữ hướng dẫn)**: Người dùng yêu cầu bỏ các dòng hướng dẫn phím ở đáy màn trận đấu; đừng thêm lại. Tên kỹ năng và phím trên ô kỹ năng giữ nguyên.
 - **2026-12-08 (giới hạn đi lại)**: Người dùng yêu cầu bàn chân nhân vật và quái xuống được sát mép dưới, mép trên chặn đỉnh đầu. Phòng nay cao cả 540 (bỏ `HUD_STRIP_HEIGHT`), giới hạn dọc qua `Entity.topExtent` / `clampY`. HUD vẽ đè nên thực thể có thể đi sau thanh kỹ năng.
 - **2026-12-08 (bỏ vòng dưới chân)**: Người dùng yêu cầu bỏ vòng tròn dưới chân. Đã xóa vòng đỏ mục tiêu (`ui/targetRing.js`) và quầng sáng màu (`ui/groundGlow.js`) của nhân vật, quái, quân bóng; chỉ còn bóng đổ tối. Đừng thêm lại. Vòng rune giữa sàn, xác bóng Arise và cảnh báo đòn giữ nguyên.
+- **2026-12-08 (sửa lỗi sau khi gộp PR #6)**: Gộp PR #6 làm `main` lỗi. Đã sửa: HUD trận quay lại dùng `hudProgress` (chế độ thử thách hết crash do `encounter` null; HUD nhận `headline`), `ModeBattleScene` dùng vị trí xuất phát và bảng đi bộ mới, `SaveSystem` có hai migration trùng khóa `3` nên tách thành `[3]` (cấp bậc, v3->v4) và `[4]` (hai đội hình, v4->v5, `SAVE_VERSION = 5`), thêm lại `canEvolve` cho Hiệp sĩ bóng, `fromData` kiểm tra bậc theo bậc gốc / `rankRoll` / tiến hóa. Test đội hình và tiến hóa chỉnh theo bảng bậc hiện tại. 211 test pass; chưa chạy trên trình duyệt thật.

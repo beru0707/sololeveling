@@ -452,11 +452,9 @@ export class BattleScene {
       player: this.player,
       skills: this.skills,
       rewards: this.rewards,
-      floor: this.floor,
-      floorName: this.floorData.name,
+      ...this.hudProgress(alive),
       gold: progression.gold,
       portrait: this.game.assets?.getImage('player') ?? null,
-      monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length,
       boss: this.boss && !this.boss.isDead ? this.boss : null,
       width,
       height,
@@ -468,7 +466,11 @@ export class BattleScene {
   }
 
   hudProgress(alive) {
-    return { floor: this.floor, monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length };
+    return {
+      floor: this.floor,
+      floorName: this.floorData.name,
+      monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length,
+    };
   }
 
   /** Xác bóng: vòng tím nhấp nháy dưới đất, hiện gợi ý phím R khi người chơi đủ gần. */

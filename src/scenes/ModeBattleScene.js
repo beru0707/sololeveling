@@ -32,8 +32,9 @@ export class ModeBattleScene extends BattleScene {
     this.run = modes.createRun(mode);
     this.floor = this.run.statFloor;
     this.floorData = { boss: mode === 'boss_rush' };
-    this.player = new Player(this.bounds.width / 2, this.bounds.height - 90, progression.getCombatStats(equipment.getBonus()));
+    this.player = new Player(this.bounds.width / 2, this.bounds.height - 170, progression.getCombatStats(equipment.getBonus()));
     this.player.setSprite(assets?.getImage('player'), assets?.getFlash('player'));
+    this.player.setWalkSheet(assets?.getImage('player_walk'), assets?.getFlash('player_walk'));
     this.monsters = [];
     this.corpses = [];
     this.hazards = [];
@@ -219,7 +220,7 @@ export class ModeBattleScene extends BattleScene {
   }
 
   hudProgress(alive) {
-    return { headline: this.run.headline(alive.filter((m) => !m.summoned).length) };
+    return { floor: this.floor, floorName: '', monstersLeft: 0, headline: this.run.headline(alive.filter((m) => !m.summoned).length) };
   }
 
   /** Vùng nguy hiểm vẽ trên sàn, dưới xác bóng và thực thể. */
