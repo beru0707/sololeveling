@@ -34,7 +34,7 @@ src/
              ShadowSystem, ShadowAISystem, ExpeditionSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
              progressionData, equipmentData, shadowData, assetManifest
-  ui/        HUD, HealthBar, SkillBar (canvas)
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph, groundGlow (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
@@ -122,3 +122,4 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - **2026-12-07 (Phase 5)**: Thêm SaveSystem (version, kiểm tra lỗi, sao lưu save hỏng), toData/fromData cho 4 hệ thống, Game.getState/applyState/newGame/save, tự lưu sau trận và sau thao tác ở màn Nhân vật, menu Tiếp tục / Bắt đầu mới / Xóa tiến trình (xác nhận hai lần). 103 test pass, smoke test Game thật với localStorage giả pass. Chưa thử trên trình duyệt thật. Việc kế tiếp: Phase 6 Shadow Army (xem mục trên).
 - **2026-12-08 (Phase 6: Arise)**: Người dùng yêu cầu "thêm skill arise cho Sung Jin-Woo". Thêm kỹ năng Arise (R), xác bóng, ShadowSystem/ShadowSoldier/ShadowAISystem/shadowData, quái nhắm cả quân bóng, save v2 + migration, mục Quân bóng ở màn Nhân vật, HUD/kết quả. 147 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật. Việc kế tiếp: xem mục "Việc tiếp theo (còn lại của Phase 6)".
 - **2026-12-08 (Phase 6: kho, cấp bậc, viễn chinh)**: Người dùng yêu cầu boss Arise được, 7 cấp bậc (Thường -> Đại nguyên soái), đặc quyền Nguyên soái trở lên (sách EXP, trang bị, quản lý quân đi hầm ngục không cần nhân vật), kho lính hợp lý. Làm: SHADOW_RANKS 7 bậc + đặc quyền theo dữ liệu, kho 30 / đội 3, sách EXP, trang bị quân bóng, ExpeditionSystem, ShadowScene, save v3 + migration. 173 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật.
+- **2026-12-08 (làm đẹp giao diện)**: Theo bản góp ý của người dùng. Menu 2 cột (nhân vật gốc trước cổng bóng, bụi mana, nút chính theo save, dải phím ở chân); Tháp có tên và trạng thái từng tầng, thẻ chi tiết chia khối, thanh trạng thái có báo điểm chưa dùng; sàn đấu mới (`ui/Arena.js`), vệt sáng dưới chân, cảnh báo đòn có viền xung (đổi vàng khi >= 75% tiến độ), HUD bo góc + chỉ báo né, thanh kỹ năng có biểu tượng theo `effect.type`; màn Nhân vật và Kết quả bố cục lại. Không đổi chỉ số hay logic chiến đấu, không đổi sprite. 173 test pass, đã chụp kiểm tra bằng Chromium headless ở 960x540 và 1280x720; chưa chơi thử bằng tay. Còn lại: quái vẫn là hình tròn (cần hình riêng), lớp UI HTML chưa tự phóng theo cửa sổ lớn.

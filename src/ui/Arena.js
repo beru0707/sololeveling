@@ -1,0 +1,98 @@
+// Sàn phòng tháp: gạch đá lệch hàng, vòng ma trận giữa phòng, tường viền và đuốc bóng ở bốn góc.
+// Chỉ để trang trí, không ảnh hưởng va chạm; độ tương phản giữ thấp để không lẫn với cảnh báo đòn đánh.
+
+const TILE_W = 96;
+const TILE_H = 64;
+const WALL = 10;
+
+/** @param {boolean} bossRoom Phòng boss dùng ma trận ánh đỏ */
+export function renderArena(ctx, width, height, bossRoom = false) {
+  ctx.save();
+  ctx.fillStyle = '#0d0a1a';
+  ctx.fillRect(0, 0, width, height);
+  drawTiles(ctx, width, height);
+  drawSigil(ctx, width / 2, height / 2, bossRoom ? '190, 90, 150' : '122, 92, 255');
+
+  const vignette = ctx.createRadialGradient(width / 2, height / 2, height / 3, width / 2, height / 2, width / 1.6);
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.65)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+
+  drawWalls(ctx, width, height);
+  ctx.restore();
+}
+
+function drawTiles(ctx, width, height) {
+  for (let row = 0; row * TILE_H < height; row += 1) {
+    const offset = row % 2 ? -TILE_W / 2 : 0;
+    for (let col = 0; offset + col * TILE_W < width; col += 1) {
+      // Độ sáng thay đổi cố định theo vị trí để sàn không nhấp nháy giữa các khung hình
+      const shade = 0.012 + (((row * 7 + col * 13) % 5) * 0.007);
+      ctx.fillStyle = `rgba(165, 139, 255, ${shade})`;
+      ctx.fillRect(offset + col * TILE_W + 1, row * TILE_H + 1, TILE_W - 2, TILE_H - 2);
+    }
+  }
+}
+
+function drawSigil(ctx, x, y, rgb) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = `rgba(${rgb}, 0.2)`;
+  ctx.lineWidth = 2;
+  [190, 176, 92].forEach((radius) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.beginPath();
+  for (let i = 0; i <= 6; i += 1) {
+    const a = (Math.PI * 4 * i) / 6 - Math.PI / 2; // Hai tam giác lồng nhau
+    const turn = i > 3 ? Math.PI / 3 : 0;
+    const px = Math.cos(a + turn) * 176;
+    const py = Math.sin(a + turn) * 176;
+    if (i === 0 || i === 4) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  for (let i = 0; i < 36; i += 1) {
+    const a = (Math.PI * 2 * i) / 36;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 178, Math.sin(a) * 178);
+    ctx.lineTo(Math.cos(a) * 188, Math.sin(a) * 188);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWalls(ctx, width, height) {
+  ctx.fillStyle = '#1c1730';
+  ctx.fillRect(0, 0, width, WALL);
+  ctx.fillRect(0, height - WALL, width, WALL);
+  ctx.fillRect(0, 0, WALL, height);
+  ctx.fillRect(width - WALL, 0, WALL, height);
+  ctx.strokeStyle = 'rgba(7, 6, 13, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 40; x < width; x += 40) {
+    ctx.moveTo(x, 0); ctx.lineTo(x, WALL);
+    ctx.moveTo(x, height - WALL); ctx.lineTo(x, height);
+  }
+  for (let y = 40; y < height; y += 40) {
+    ctx.moveTo(0, y); ctx.lineTo(WALL, y);
+    ctx.moveTo(width - WALL, y); ctx.lineTo(width, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(165, 139, 255, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(WALL + 0.5, WALL + 0.5, width - WALL * 2 - 1, height - WALL * 2 - 1);
+
+  ctx.fillStyle = '#a58bff';
+  ctx.shadowColor = '#7a5cff';
+  ctx.shadowBlur = 18;
+  [[WALL, WALL], [width - WALL, WALL], [WALL, height - WALL], [width - WALL, height - WALL]].forEach(([x, y]) => {
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}

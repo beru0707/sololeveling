@@ -31,51 +31,58 @@ export class ResultScene {
 
   buildHtml(s) {
     const title = s.victory ? 'CHIẾN THẮNG' : 'THẤT BẠI';
-    const titleClass = s.victory ? 'victory' : 'defeat';
-    const rows = [`<li>Quái đã hạ: <b>${s.kills}</b></li>`];
+    const tile = (label, value, cls, detail) =>
+      `<li><small>${label}</small><b class="${cls}">${value}</b><span>${detail}</span></li>`;
+    const tiles = [tile('Quái đã hạ', s.kills, '', '')];
     if (s.victory) {
-      rows.push(`<li>EXP: <b class="exp">${s.exp}</b> (quái ${s.killExp} + hoàn thành tầng ${s.floorExp})</li>`);
-      rows.push(`<li>Vàng: <b class="gold">${s.gold}</b> (quái ${s.killGold} + hoàn thành tầng ${s.floorGold})</li>`);
-      s.equipment.forEach((id) => {
-        const item = EQUIPMENT[id];
-        if (item) rows.push(`<li>Trang bị mới: <b style="color:${RARITIES[item.rarity].color}">${item.name}</b> (${RARITIES[item.rarity].name})</li>`);
-      });
+      tiles.push(tile('EXP', `+${s.exp}`, 'exp', `quái ${s.killExp}, tầng ${s.floorExp}`));
+      tiles.push(tile('Vàng', `+${s.gold}`, 'gold', `quái ${s.killGold}, tầng ${s.floorGold}`));
     } else {
-      rows.push(`<li>EXP giữ lại: <b class="exp">${s.exp}</b> (một nửa số đã kiếm)</li>`);
-      rows.push(`<li>Vàng giữ lại: <b class="gold">${s.gold}</b></li>`);
+      tiles.push(tile('EXP giữ lại', `+${s.exp}`, 'exp', 'một nửa số đã kiếm'));
+      tiles.push(tile('Vàng giữ lại', `+${s.gold}`, 'gold', 'một nửa số đã kiếm'));
     }
 
+    const highlights = [];
+    const up = s.levelUp;
+    if (up && up.levelsGained > 0) {
+      highlights.push(`<p class="highlight level"><b>LÊN CẤP! ${up.from} → ${up.to}</b>
+        <span>+${up.statPointsGained} điểm chỉ số, +${up.skillPointsGained} điểm kỹ năng</span></p>`);
+    }
+    if (s.victory) {
+      s.equipment.forEach((id) => {
+        const item = EQUIPMENT[id];
+        if (!item) return;
+        const rarity = RARITIES[item.rarity];
+        highlights.push(`<p class="highlight" style="border-color:${rarity.color}"><span>Trang bị mới (${rarity.name})</span>
+          <b style="color:${rarity.color}">${item.name}</b></p>`);
+      });
+    }
+    if (s.victory && s.towerComplete) highlights.push('<p class="highlight unlock"><b>Bạn đã chinh phục toàn bộ tháp của phiên bản này!</b></p>');
+    else if (s.victory && s.firstClear) highlights.push(`<p class="highlight unlock"><b>Đã mở khóa Tầng ${s.nextFloor}.</b></p>`);
+
+    const extras = [];
     const bookNames = Object.entries(s.books ?? {}).filter(([, n]) => n > 0)
       .map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`);
-    if (s.victory && bookNames.length > 0) rows.push(`<li>Sách EXP quân bóng: <b class="exp">${bookNames.join(', ')}</b></li>`);
+    if (s.victory && bookNames.length > 0) extras.push(`<p>Sách EXP quân bóng: <b class="exp">${bookNames.join(', ')}</b></p>`);
+    if ((s.shadowLevelUps ?? []).length > 0) {
+      extras.push(`<p>Quân bóng lên cấp: ${s.shadowLevelUps.map((x) => `${x.name} (Lv ${x.level})`).join(', ')}</p>`);
+    }
 
-    const up = s.levelUp;
-    const levelNote = up && up.levelsGained > 0
-      ? `<p class="level-up">LÊN CẤP! ${up.from} → ${up.to}  (+${up.statPointsGained} điểm chỉ số, +${up.skillPointsGained} điểm kỹ năng)</p>`
-      : '';
-
-    const shadowNote = (s.shadowLevelUps ?? []).length > 0
-      ? `<p class="level-up">Quân bóng lên cấp: ${s.shadowLevelUps.map((x) => `${x.name} (Lv ${x.level})`).join(', ')}</p>`
-      : '';
-
-    let note = '';
-    if (s.victory && s.towerComplete) note = '<p class="result-note">Bạn đã chinh phục toàn bộ tháp của phiên bản này!</p>';
-    else if (s.victory && s.firstClear) note = `<p class="result-note">Đã mở khóa Tầng ${s.nextFloor}.</p>`;
-
+    const button = (action, label, primary) =>
+      `<button class="menu-btn${primary ? ' primary' : ''}" data-action="${action}">${label}</button>`;
     const buttons = s.victory
-      ? `<button class="menu-btn" data-action="tower">${s.towerComplete ? 'Về tháp' : 'Tiếp tục'}</button>
-         <button class="menu-btn" data-action="retry">Chơi lại tầng này</button>`
-      : `<button class="menu-btn" data-action="retry">Thử lại</button>
-         <button class="menu-btn" data-action="tower">Về tháp</button>`;
+      ? button('tower', s.towerComplete ? 'Về tháp' : 'Tiếp tục', true) + button('retry', 'Chơi lại tầng này')
+      : button('retry', 'Thử lại', true) + button('tower', 'Về tháp');
 
     return `
-      <h2 class="result-title ${titleClass}">${title}</h2>
-      <p class="result-floor">Tầng ${s.floor}: ${s.floorName}</p>
-      <ul class="result-list">${rows.join('')}</ul>
-      ${levelNote}
-      ${shadowNote}
-      ${note}
-      <div class="result-buttons">${buttons}</div>
+      <div class="result-card ${s.victory ? 'victory' : 'defeat'}">
+        <h2 class="result-title ${s.victory ? 'victory' : 'defeat'}">${title}</h2>
+        <p class="result-floor">Tầng ${s.floor}: ${s.floorName}</p>
+        <ul class="loot">${tiles.join('')}</ul>
+        ${highlights.join('')}
+        <div class="result-extras">${extras.join('')}</div>
+        <div class="result-buttons">${buttons}</div>
+      </div>
     `;
   }
 

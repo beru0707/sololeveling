@@ -11,6 +11,7 @@
   --hp: #d6334a;
   --mp: #3b82f6;
   --exp: #8b5cf6;
+  --display: "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
