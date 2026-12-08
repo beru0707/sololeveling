@@ -158,6 +158,7 @@ test('Animation: vẽ đúng ô của khung hiện tại trong bảng, đúng ch
 
 test('Animation: lật khi nhìn trái, nháy trắng vẽ cùng ô; bỏ bảng thì quay về sprite đơn', () => {
   const { player, sheet } = walkPlayer();
+  player.walkTime = 0.2; // đang đi
   player.setWalkSheet(sheet, { width: 1464, height: 1920 });
   player.facing = { x: -1, y: 0 };
   player.hitFlash = 0.1;
@@ -182,4 +183,26 @@ test('Animation: né và lướt cũng phát animation; chết thì không đổ
   p2.startForcedMove({ x: 1, y: 0 }, 100, 0.3);
   p2.update(1 / 60, { x: 0, y: 0 }, false, BOUNDS);
   assert.ok(p2.walkTime > 0);
+});
+
+test('Đứng yên dùng ảnh đơn gốc; đi thì dùng bảng; không có ảnh đơn thì đứng yên bằng khung idle', () => {
+  const { player } = walkPlayer();
+  const idle = recordingCtx();
+  player.render(idle.ctx);
+  const d = idle.calls.find((c) => c[0] === 'drawImage');
+  assert.equal(d.length, 6, 'ảnh đơn: drawImage 5 tham số');
+  assert.equal(d[1].width, 233);
+  assert.equal(d[5], PLAYER_SPRITE.height);
+
+  player.walkTime = 0.2;
+  const moving = recordingCtx();
+  player.render(moving.ctx);
+  assert.equal(moving.calls.find((c) => c[0] === 'drawImage').length, 10, 'bảng: drawImage 9 tham số');
+
+  player.walkTime = 0;
+  player.setSprite(null);
+  const noSingle = recordingCtx();
+  player.render(noSingle.ctx);
+  const f = noSingle.calls.find((c) => c[0] === 'drawImage');
+  assert.equal(f[2], (PLAYER_WALK.idleFrame % PLAYER_WALK.cols) * 366);
 });

@@ -31,7 +31,7 @@ export class Player extends Entity {
     this.walk = image ? { image, flash } : null;
   }
 
-  /** Khung hình hiện tại: đứng yên dùng khung idle, đang di chuyển thì phát vòng lặp. */
+  /** Khung hình hiện tại: đang di chuyển thì phát vòng lặp; idleFrame chỉ dùng khi không có ảnh đơn để đứng yên. */
   get walkFrame() {
     if (this.walkTime <= 0) return PLAYER_WALK.idleFrame;
     return Math.floor(this.walkTime * PLAYER_WALK.fps) % PLAYER_WALK.frames;
@@ -147,7 +147,9 @@ export class Player extends Entity {
 
     ctx.shadowColor = 'rgba(122, 92, 255, 0.6)';
     ctx.shadowBlur = this.sprite ? 6 : 16; // Sprite: quầng nhẹ để viền vẫn sắc nét
-    if (this.walk) this.renderWalk(ctx);
+    // Đứng yên: ảnh đơn nhân vật gốc. Đang di chuyển: bảng đi bộ. Thiếu ảnh nào thì dùng cái còn lại.
+    const walking = this.walkTime > 0;
+    if (this.walk && (walking || !this.sprite)) this.renderWalk(ctx);
     else if (this.sprite) this.renderSprite(ctx);
     else this.renderFallbackBody(ctx);
     ctx.restore();
