@@ -21,6 +21,10 @@ export const PLAYER_WALK = {
   anchorX: 0.378,
 };
 
+// Vùng đầu của ảnh đơn nhân vật dùng cho chân dung trên HUD.
+// x, size tính theo chiều rộng ảnh; y theo chiều cao ảnh.
+export const PLAYER_PORTRAIT = { x: 0.11, y: 0, size: 0.66 };
+
 // Cách vẽ sprite người chơi (pixel trên canvas, ảnh gốc 233x320).
 // anchorX: vị trí bàn chân theo chiều ngang của ảnh (0..1); chân nằm lệch trái thân ảnh vì lưỡi dao đỏ vươn sang phải.
 export const PLAYER_SPRITE = {
