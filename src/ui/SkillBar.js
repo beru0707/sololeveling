@@ -8,7 +8,7 @@ import { SKILL_ICONS } from './skillIcons.js';
 const SLOT_SIZE = 52;
 const SLOT_GAP = 14;
 /** Khoảng cách từ đáy màn hình tới mép trên các ô (chừa chỗ cho tên kỹ năng 2 dòng). */
-export const SKILL_BAR_TOP_OFFSET = 82;
+export const SKILL_BAR_TOP_OFFSET = 88;
 
 const FONT = '"Trebuchet MS", sans-serif';
 

@@ -26,8 +26,9 @@ html, body {
 
 #game-root {
   position: relative;
-  width: min(100vw, calc(100vh * 16 / 9));
-  aspect-ratio: 16 / 9;
+  /* Cao tối đa theo 16:9; rộng theo cửa sổ (tới 2.4:1) để không còn viền đen hai bên */
+  width: min(100vw, calc(100vh * 2.4));
+  height: min(100vh, calc(100vw * 9 / 16));
   margin: 0 auto;
   top: 50%;
   transform: translateY(-50%);
