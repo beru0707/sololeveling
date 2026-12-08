@@ -14,20 +14,21 @@ export const SHADOW_EXP = { base: 30, growth: 1.25 };
  * Đặc quyền (dữ liệu, không viết điều kiện riêng trong code):
  *   canEquip: mang trang bị; canUseBooks: dùng sách EXP; levelCapBonus: được vượt cấp chủ nhân
  *   bằng ngần này cấp (chỉ khi dùng sách / viễn chinh); commandSize: số quân dẫn theo khi viễn chinh
- *   (0 = không được làm chỉ huy).
+ *   (0 = không được làm chỉ huy); survivesDeath: gục trong trận vẫn còn trong kho để hồi phục
+ *   (không có cờ này thì gục là bị loại khỏi kho).
  */
 export const SHADOW_RANKS = {
   normal: { name: 'Thường', color: '#b9b5cf', multiplier: 1 },
   elite: { name: 'Tinh anh', color: '#6fd3a0', multiplier: 1.12 },
   knight: { name: 'Hiệp sĩ', color: '#4da3ff', multiplier: 1.25 },
   elite_knight: { name: 'Hiệp sĩ tinh anh', color: '#7a8bff', multiplier: 1.4 },
-  general: { name: 'Tướng', color: '#b36bff', multiplier: 1.6 },
+  general: { name: 'Tướng', color: '#b36bff', multiplier: 1.6, survivesDeath: true },
   marshal: {
-    name: 'Nguyên soái', color: '#ffb84d', multiplier: 1.85,
+    name: 'Nguyên soái', color: '#ffb84d', multiplier: 1.85, survivesDeath: true,
     canEquip: true, canUseBooks: true, levelCapBonus: 2, commandSize: 3,
   },
   grand_marshal: {
-    name: 'Đại nguyên soái', color: '#ff5d8a', multiplier: 2.2,
+    name: 'Đại nguyên soái', color: '#ff5d8a', multiplier: 2.2, survivesDeath: true,
     canEquip: true, canUseBooks: true, levelCapBonus: 4, commandSize: 5,
   },
 };

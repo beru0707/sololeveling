@@ -545,7 +545,7 @@ test('BattleScene: quân bóng chiến đấu giúp, quái gục thì người c
   assert.equal(scene.rewards.kills, 1);
 });
 
-test('BattleScene: quân bóng gục không cho thưởng cho quái, không để lại xác, vẫn ở trong đội', () => {
+test('BattleScene: quân bóng gục không cho thưởng cho quái, không để lại xác; lính thường bị loại khỏi kho', () => {
   const env = makeGame();
   env.game.shadows.recruit(GOBLIN_CORPSE);
   const scene = new BattleScene(env.game);
@@ -557,7 +557,8 @@ test('BattleScene: quân bóng gục không cho thưởng cho quái, không đ�
   assert.ok(soldier.isDead);
   assert.equal(scene.rewards.kills, 0);
   assert.equal(scene.corpses.length, 0);
-  assert.equal(env.game.shadows.size, 1);
+  assert.equal(env.game.shadows.size, 0, 'lính thường gục là mất khỏi kho');
+  assert.equal(env.game.shadows.isInSquad(soldier.id), false);
 });
 
 test('BattleScene: thắng tầng thì quân bóng lên cấp (không vượt cấp chủ nhân) và báo ở màn kết quả', () => {
@@ -1421,4 +1422,92 @@ test('Save v3 -> hiện tại: quân cũ giữ đúng cấp bậc của bảng c
   }).load();
   assert.equal(ok, true);
   assert.deepEqual(state.shadows.army.map((r) => state.shadows.getRankId(r)), ['marshal', 'grand_marshal', 'general']);
+});
+
+// ---- Quân bóng gục và Arise thế chỗ ----
+
+/** Quân bóng đang chiến đấu bị hạ ngay bằng một đòn của quái. */
+function killSoldier(scene, soldier) {
+  scene.combat.dealDamage(new Monster('goblin', 1, 800, 100), soldier, { multiplier: 1000 });
+  assert.ok(soldier.isDead);
+}
+
+test('Quân bóng gục: bậc thấp bị loại khỏi kho, Tướng trở lên vẫn ở trong kho', () => {
+  const shadows = new ShadowSystem();
+  const goblin = shadows.recruit(GOBLIN_CORPSE, 99);
+  const general = shadows.recruit({ ...ORC_WARLORD, rank: 'general' }, 99);
+  const marshal = shadows.recruit(ORC_WARLORD, 99);
+  const grand = shadows.recruit(SOVEREIGN, 99);
+  assert.equal(shadows.handleDeath(goblin.id), 'lost');
+  assert.equal(shadows.get(goblin.id), null);
+  for (const record of [general, marshal, grand]) {
+    assert.equal(shadows.handleDeath(record.id), 'kept');
+    assert.ok(shadows.get(record.id), 'vẫn ở trong kho');
+  }
+  assert.equal(shadows.handleDeath('khong-co'), null);
+});
+
+test('Arise khi trong đội có lính gục: lính thường gục nhường chỗ, quân mới ra trận', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  scene.exit();
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  killSoldier(scene, scene.shadows[0]);
+  assert.equal(env.game.shadows.size, 0);
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(env.game.shadows.size, 1);
+  assert.equal(scene.shadows.filter((s) => !s.isDead).length, 1, 'quân mới xuất hiện đánh');
+});
+
+test('Arise khi đội đầy ô Tướng: quân mới thế chỗ Tướng đã gục, Tướng cũ về kho', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  const old = env.game.shadows.recruit({ ...ORC_WARLORD, rank: 'general' }); // cấp 1: chỉ 1 ô Tướng
+  scene.exit();
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  killSoldier(scene, scene.shadows[0]);
+  assert.deepEqual(scene.fallen, [old.id]);
+  assert.ok(env.game.shadows.get(old.id), 'Tướng gục vẫn ở trong kho');
+
+  // Xác boss cho bậc Tướng (rng = 0 rơi đầu bảng rankRoll)
+  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'orc_warlord', name: 'Gruum', maxHp: 320, atk: 20, def: 6, life: 12, lifeMax: 12, attempt: 0, consumed: false });
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  const fresh = env.game.shadows.army.find((r) => r.id !== old.id);
+  assert.ok(fresh, 'có quân mới');
+  assert.equal(env.game.shadows.isInSquad(fresh.id), true);
+  assert.equal(env.game.shadows.isInSquad(old.id), false, 'Tướng cũ rời đội');
+  assert.ok(env.game.shadows.get(old.id), 'nhưng còn trong kho để hồi phục');
+  assert.deepEqual(scene.fallen, []);
+  assert.equal(scene.shadows.filter((s) => !s.isDead).length, 1);
+});
+
+test('Arise khi đội đầy và không có quân gục: về kho; kho đầy: báo và không tốn MP', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  env.game.shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
+  scene.exit();
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  scene.corpses.push({ x: scene.player.x + 20, y: scene.player.y, sourceId: 'orc_warlord', name: 'Gruum', maxHp: 320, atk: 20, def: 6, life: 12, lifeMax: 12, attempt: 0, consumed: false });
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(env.game.shadows.size, 2);
+  assert.equal(env.game.shadows.getSquad().length, 1, 'ô Tướng đã đầy nên quân mới về kho');
+
+  env.game.shadows.storageSize = env.game.shadows.size; // kho đầy
+  scene.player.mp = 50;
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT + 2);
+  assert.equal(env.game.shadows.size, 2, 'không Arise thêm');
+  assert.ok(scene.player.mp >= 49, 'bị từ chối nên không tốn MP');
 });

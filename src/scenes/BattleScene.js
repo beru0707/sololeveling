@@ -57,6 +57,7 @@ export class BattleScene {
     this.player = null;
     this.monsters = [];
     this.shadows = []; // Quân bóng đang chiến đấu (ShadowSoldier)
+    this.fallen = [];
     this.corpses = []; // Xác bóng có thể Arise
     this.boss = null;
     this.encounter = null;
@@ -112,6 +113,7 @@ export class BattleScene {
   spawnShadows() {
     const { shadows } = this.game;
     const squad = shadows.getSquad(this.formation);
+    this.fallen = []; // id quân bậc cao đã gục trong trận: còn trong đội, chờ được thế chỗ khi Arise
     this.shadows = squad.map((record, index) => {
       const row = Math.floor(index / 6);
       const inRow = Math.min(6, squad.length - row * 6);
@@ -131,6 +133,7 @@ export class BattleScene {
     this.player = null;
     this.monsters = [];
     this.shadows = [];
+    this.fallen = [];
     this.corpses = [];
     this.boss = null;
     this.effects.clear();
@@ -144,8 +147,14 @@ export class BattleScene {
     this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
-      // Quân bóng gục: tan biến, nhưng vẫn thuộc đội và trở lại ở trận sau
+      // Quân bóng gục: bậc thấp bị loại khỏi kho; bậc cao (survivesDeath) ở lại kho, trở lại trận sau
+      // hoặc bị quân Arise mới thế chỗ
       this.effects.addRing(target.x, target.y, 30, '#8b5cf6', 0.4);
+      if (this.game.shadows.handleDeath(target.id) === 'lost') {
+        this.effects.addText(target.x, target.y - target.radius - 14, `${target.name} đã tan biến`, { color: '#8f88b5', size: 13, life: 1.4 });
+      } else if (this.game.shadows.isInSquad(target.id, this.formation)) {
+        this.fallen.push(target.id);
+      }
       return;
     }
 
@@ -194,7 +203,7 @@ export class BattleScene {
   tryArise(corpse) {
     const { shadows } = this.game;
     if (!shadows.hasRoom) {
-      this.effects.addText(corpse.x, corpse.y, `Kho quân bóng đã đầy (${shadows.size}/${shadows.storageSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
+      this.effects.addText(corpse.x, corpse.y, `Kho quân bóng đã đầy, không thể Arise (${shadows.size}/${shadows.storageSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
       return false;
     }
 
@@ -216,13 +225,17 @@ export class BattleScene {
     }
 
     corpse.consumed = true;
-    const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) });
+    const level = this.game.progression.level;
+    const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) }, level);
     const stats = shadows.getCombatStats(record);
-    const inSquad = shadows.isInSquad(record.id, this.formation);
-    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y)); // Đội đầy thì về kho
+    // Đội đầy mà có quân đã gục cùng nhóm cấp bậc thì quân mới thế chỗ; không thì về kho
+    const { joined: inSquad, replaced } = shadows.addToSquadReplacing(record.id, this.fallen, level, this.formation);
+    if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
+    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y));
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
     this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
-    if (!inSquad) this.effects.addText(corpse.x, corpse.y + 18, 'Đội hình đầy: đã cất vào kho', { color: '#e8c35a', size: 13, life: 1.6 });
+    if (replaced) this.effects.addText(corpse.x, corpse.y + 18, `Thế chỗ ${shadows.get(replaced)?.name ?? 'quân đã gục'}, quân cũ về kho hồi phục`, { color: '#e8c35a', size: 13, life: 1.8 });
+    else if (!inSquad) this.effects.addText(corpse.x, corpse.y + 18, 'Đội hình đầy: đã cất vào kho', { color: '#e8c35a', size: 13, life: 1.6 });
     return true;
   }
 

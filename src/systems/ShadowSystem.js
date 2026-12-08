@@ -155,6 +155,35 @@ export class ShadowSystem {
     return record;
   }
 
+  /**
+   * Quân bóng gục trong trận. Bậc có `survivesDeath` (Tướng trở lên) vẫn ở trong kho để hồi phục;
+   * các bậc thấp bị loại khỏi kho (và khỏi mọi đội hình) vĩnh viễn.
+   * @returns {'lost'|'kept'|null} null nếu không có quân này
+   */
+  handleDeath(id) {
+    const record = this.get(id);
+    if (!record) return null;
+    if (this.getRank(record).survivesDeath) return 'kept';
+    return this.dismiss(id) ? 'lost' : null;
+  }
+
+  /**
+   * Đưa quân mới vào đội hình; hết ô thì thế chỗ một quân đã gục cùng nhóm cấp bậc (quân bị thế
+   * chỗ rời đội nhưng vẫn ở trong kho). Thử lần lượt từng quân gục, ưu tiên quân gục sớm nhất.
+   * @returns {{joined:boolean, replaced:string|null}} replaced là id quân đã bị thế chỗ
+   */
+  addToSquadReplacing(id, fallenIds, masterLevel = 1, formation = 'normal') {
+    if (this.isInSquad(id, formation) || this.addToSquad(id, masterLevel, formation)) return { joined: true, replaced: null };
+    for (const fallenId of fallenIds) {
+      const index = this.squads[formation].indexOf(fallenId);
+      if (index === -1) continue;
+      this.squads[formation].splice(index, 1);
+      if (this.addToSquad(id, masterLevel, formation)) return { joined: true, replaced: fallenId };
+      this.squads[formation].splice(index, 0, fallenId); // Khác nhóm cấp bậc: trả lại chỗ cũ
+    }
+    return { joined: false, replaced: null };
+  }
+
   /** Giải tán một quân bóng (kèm trang bị trở về túi đồ). Không giải tán được quân đang viễn chinh. */
   dismiss(id) {
     const index = this.army.findIndex((record) => record.id === id);
