@@ -22,7 +22,9 @@ export class BossAISystem {
    *   onImpact?: (boss, pattern)=>void
    * }} [hooks] Scene dùng các hook này để hiện hiệu ứng và sinh quái
    */
-  constructor(combat, { rng = Math.random, onPhaseChange = () => {}, onSummon = () => {}, onImpact = () => {} } = {}) {
+  constructor(combat, { rng = Math.random, onPhaseChange = () => {}, onSummon = () => {}, onImpact = () => {}, onShield = () => {}, onHazard = () => {} } = {}) {
+    this.onShield = onShield;
+    this.onHazard = onHazard;
     this.combat = combat;
     this.rng = rng;
     this.onPhaseChange = onPhaseChange;
@@ -103,6 +105,7 @@ export class BossAISystem {
     let candidates = boss.phase.patterns
       .map((id) => boss.patterns[id])
       .filter((pattern) => (boss.patternCooldowns[pattern.id] ?? 0) <= 0
+        && !(pattern.type === 'shield' && boss.shielded)
         && dist >= pattern.minDist && dist <= pattern.maxDist);
     if (candidates.length === 0) return null;
     // Tránh lặp lại chiêu vừa dùng khi còn lựa chọn khác
@@ -172,6 +175,14 @@ export class BossAISystem {
       }
       case 'summon':
         this.onSummon(boss, pattern.minions);
+        this.startRecover(boss, pattern);
+        break;
+      case 'shield':
+        this.onShield(boss, pattern);
+        this.startRecover(boss, pattern);
+        break;
+      case 'hazard':
+        this.onHazard(boss, pattern, player);
         this.startRecover(boss, pattern);
         break;
       default:

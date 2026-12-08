@@ -353,4 +353,15 @@ button:focus-visible { outline: 2px solid #ffd84d; outline-offset: 2px; }
 .bag-item .ok { color: #6fd08c; }
 .item-name small { display: block; }
 
+/* Màn thử thách và đặt tên quân bóng */
+.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 880px; flex: 1; min-height: 0; overflow-y: auto; }
+.mode-card { display: flex; flex-direction: column; gap: 8px; }
+.mode-card h3 { font-family: var(--display); font-size: 1.2rem; }
+.mode-card .menu-btn { margin-top: auto; min-width: 0; font-size: 0.95rem; padding: 10px; }
+.board { padding-left: 18px; }
+.board small { color: var(--text-dim); margin-left: 6px; }
+.footer-nav { flex-wrap: wrap; justify-content: flex-end; }
+.rename-row { display: flex; gap: 6px; margin: 4px 0; }
+.rename-row input { flex: 1; min-width: 0; padding: 4px 8px; background: var(--bg-0); color: var(--text); border: 1px solid rgba(122, 92, 255, 0.6); border-radius: 4px; font: inherit; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

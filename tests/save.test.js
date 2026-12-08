@@ -1,3 +1,4 @@
+import { ModeSystem } from '../src/systems/ModeSystem.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -34,6 +35,7 @@ function freshState() {
     equipment: new EquipmentSystem(inventory),
     shadows,
     expedition: new ExpeditionSystem(shadows),
+    modes: new ModeSystem(),
   };
 }
 
@@ -66,6 +68,7 @@ function dataOf(state) {
     equipment: state.equipment.toData(),
     shadows: state.shadows.toData(),
     expedition: state.expedition.toData(),
+    modes: state.modes.toData(),
   };
 }
 
@@ -261,7 +264,7 @@ function makeMenuGame(storage) {
     getState() {
       return {
         tower: this.tower, progression: this.progression, inventory: this.inventory,
-        equipment: this.equipment, shadows: this.shadows, expedition: this.expedition,
+        equipment: this.equipment, shadows: this.shadows, expedition: this.expedition, modes: this.modes,
       };
     },
   };

@@ -6,6 +6,8 @@ import { BattleScene } from './scenes/BattleScene.js';
 import { ResultScene } from './scenes/ResultScene.js';
 import { InventoryScene } from './scenes/InventoryScene.js';
 import { ShadowScene } from './scenes/ShadowScene.js';
+import { ChallengeScene } from './scenes/ChallengeScene.js';
+import { ModeBattleScene } from './scenes/ModeBattleScene.js';
 
 const canvas = document.getElementById('game-canvas');
 const uiLayer = document.getElementById('ui-layer');
@@ -17,6 +19,8 @@ game.scenes.register('battle', (g) => new BattleScene(g));
 game.scenes.register('result', (g) => new ResultScene(g));
 game.scenes.register('inventory', (g) => new InventoryScene(g));
 game.scenes.register('shadows', (g) => new ShadowScene(g));
+game.scenes.register('challenge', (g) => new ChallengeScene(g));
+game.scenes.register('challenge_battle', (g) => new ModeBattleScene(g));
 
 // Tải ảnh trước; ảnh lỗi không chặn game (đã có hình dự phòng)
 game.assets.loadImages(ASSET_MANIFEST).then(() => {

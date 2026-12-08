@@ -8,6 +8,9 @@
 //   charge   - lao thẳng theo hướng đã khóa (speed, duration)
 //   teleport - biến mất, hiện ra sau lưng người chơi rồi nổ (strikeDelay, radius)
 //   summon   - gọi quái hỗ trợ (minions: { type, count })
+//   shield   - gọi vệ binh; boss không nhận sát thương khi còn vệ binh (minions)
+//   hazard   - biến đổi sàn đấu: vùng cảnh báo rồi bốc cháy (count, radius, delay, duration)
+// dodgeChance (tùy chọn): tỉ lệ boss né đòn khi đang di chuyển (không né lúc gồng / hồi chiêu).
 // minDist/maxDist: khoảng cách tới người chơi để chiêu được chọn. cooldown: hồi chiêu riêng (giây).
 // Lưu ý: người chơi cận chiến luôn đứng sát boss, nên chiêu nào đặt minDist lớn sẽ gần như không bao giờ xuất hiện.
 
@@ -68,6 +71,50 @@ export const BOSSES = {
         id: 'summon_knights', type: 'summon', windup: 1, recover: 0.6, cooldown: 20,
         minDist: 0, maxDist: 9999, minions: { type: 'shadow_knight', count: 2 },
       },
+    },
+  },
+  // ---- Boss săn (chỉ xuất hiện ở chế độ Săn Boss) ----
+  wraith_duelist: {
+    id: 'wraith_duelist', name: 'Kiếm Hồn Sylas', color: '#2f7f8f',
+    hp: 900, atk: 28, def: 7, expReward: 160, goldReward: 110,
+    speed: 135, radius: 22, knockbackResist: 0.2, dodgeChance: 0.5,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.7, patterns: ['thrust', 'blink'] },
+      { id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.25, attackDelay: 0.45, announce: 'Sylas tăng tốc!', patterns: ['thrust', 'blink', 'lunge'] },
+    ],
+    patterns: {
+      thrust: { id: 'thrust', type: 'melee', range: 44, windup: 0.42, recover: 0.55, damageMultiplier: 1, knockback: 180, minDist: 0, maxDist: 110 },
+      blink: { id: 'blink', type: 'teleport', windup: 0.5, strikeDelay: 0.35, recover: 0.7, radius: 70, damageMultiplier: 1.2, knockback: 260, minDist: 0, maxDist: 700, cooldown: 3.5 },
+      lunge: { id: 'lunge', type: 'charge', windup: 0.55, recover: 0.8, speed: 560, duration: 0.45, damageMultiplier: 1.4, knockback: 300, minDist: 0, maxDist: 700, cooldown: 4 },
+    },
+  },
+  iron_colossus: {
+    id: 'iron_colossus', name: 'Cự Thần Sắt Morgath', color: '#5a6270',
+    hp: 1300, atk: 32, def: 11, expReward: 220, goldReward: 160,
+    speed: 55, radius: 40, knockbackResist: 0,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.9, patterns: ['smash', 'quake', 'bulwark'] },
+      { id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.2, attackDelay: 0.7, announce: 'Morgath dựng lá chắn!', patterns: ['smash', 'quake', 'bulwark'] },
+    ],
+    patterns: {
+      smash: { id: 'smash', type: 'melee', range: 56, windup: 0.7, recover: 0.7, damageMultiplier: 1.2, knockback: 340, minDist: 0, maxDist: 140 },
+      quake: { id: 'quake', type: 'aoe', radius: 160, windup: 1.1, recover: 0.9, damageMultiplier: 1.5, knockback: 420, minDist: 0, maxDist: 220, cooldown: 4 },
+      bulwark: { id: 'bulwark', type: 'shield', windup: 0.9, recover: 0.6, cooldown: 18, minDist: 0, maxDist: 9999, minions: { type: 'skeleton', count: 3 } },
+    },
+  },
+  abyss_titan: {
+    id: 'abyss_titan', name: 'Vực Chủ Nhazul', color: '#6e1f4f',
+    hp: 1900, atk: 36, def: 10, expReward: 320, goldReward: 240,
+    speed: 70, radius: 46, knockbackResist: 0,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.8, patterns: ['maw', 'rift', 'collapse'] },
+      { id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.3, attackDelay: 0.55, announce: 'Sàn đấu đang sụp đổ!', patterns: ['maw', 'rift', 'collapse', 'rush'] },
+    ],
+    patterns: {
+      maw: { id: 'maw', type: 'melee', range: 58, windup: 0.55, recover: 0.55, damageMultiplier: 1.1, knockback: 300, minDist: 0, maxDist: 150 },
+      rift: { id: 'rift', type: 'hazard', windup: 0.7, recover: 0.5, cooldown: 7, count: 5, radius: 62, delay: 1.1, duration: 4, damageMultiplier: 0.7, minDist: 0, maxDist: 9999 },
+      collapse: { id: 'collapse', type: 'aoe', radius: 170, windup: 1.1, recover: 0.8, damageMultiplier: 1.5, knockback: 440, minDist: 0, maxDist: 230, cooldown: 5 },
+      rush: { id: 'rush', type: 'charge', windup: 0.75, recover: 0.9, speed: 430, duration: 0.6, damageMultiplier: 1.5, knockback: 340, minDist: 0, maxDist: 700, cooldown: 6 },
     },
   },
 };

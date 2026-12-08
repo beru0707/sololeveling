@@ -1,6 +1,6 @@
 // Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
 //
-// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition }.
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition, modes }.
 // Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
 // (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
 //
@@ -12,6 +12,7 @@ import { InventorySystem } from './InventorySystem.js';
 import { EquipmentSystem } from './EquipmentSystem.js';
 import { ShadowSystem } from './ShadowSystem.js';
 import { ExpeditionSystem } from './ExpeditionSystem.js';
+import { ModeSystem } from './ModeSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
 export const SAVE_VERSION = 4;
@@ -44,6 +45,16 @@ const MIGRATIONS = {
       ...data,
       shadows: { ...data.shadows, army, squad: army.map((record) => record?.id).filter(Boolean), books: {} },
       expedition: { active: null },
+    };
+  },
+  // v3 -> v4: hai đội hình, vật phẩm tiến hóa, kỷ lục các chế độ thử thách
+  3: (data) => {
+    const { squad, ...shadows } = data.shadows ?? {};
+    const ids = Array.isArray(squad) ? squad : [];
+    return {
+      ...data,
+      shadows: data.shadows && { ...shadows, squads: { normal: ids, large: ids }, items: {} },
+      modes: {},
     };
   },
 };
@@ -79,6 +90,7 @@ export class SaveSystem {
       equipment: state.equipment.toData(),
       shadows: state.shadows.toData(),
       expedition: state.expedition.toData(),
+      modes: state.modes.toData(),
     };
   }
 
@@ -153,6 +165,7 @@ export class SaveSystem {
       equipment,
       shadows,
       expedition: ExpeditionSystem.fromData(data.expedition, shadows),
+      modes: ModeSystem.fromData(data.modes),
     };
   }
 

@@ -11,7 +11,7 @@ import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
 import { Monster } from '../src/entities/Monster.js';
 import { Player } from '../src/entities/Player.js';
 import {
-  MAX_SHADOW_STORAGE, MAX_SQUAD, SHADOW_SOURCES, SHADOW_ROLES, SHADOW_RANKS,
+  MAX_SHADOW_STORAGE, SQUAD_RULES, SHADOW_SOURCES, SHADOW_ROLES, SHADOW_RANKS,
 } from '../src/data/shadowData.js';
 import { MONSTERS } from '../src/data/monsterData.js';
 import { BOSSES } from '../src/data/bossData.js';
@@ -37,8 +37,13 @@ test('Dữ liệu: mọi nguồn Arise có vai trò, cấp bậc hợp lệ và 
   }
   // Đủ bốn vai trò theo thiết kế
   assert.deepEqual(Object.keys(SHADOW_ROLES).sort(), ['assassin', 'damage_dealer', 'mage', 'tank']);
-  assert.equal(MAX_SQUAD, 3);
-  assert.ok(MAX_SHADOW_STORAGE > MAX_SQUAD, 'kho lớn hơn đội hình');
+  // Mỗi cấp bậc thuộc đúng một nhóm của mỗi đội hình; kho đủ chứa đội lớn nhất
+  for (const [key, rule] of Object.entries(SQUAD_RULES)) {
+    const ranks = rule.groups.flatMap((group) => group.ranks);
+    assert.deepEqual([...ranks].sort(), Object.keys(SHADOW_RANKS).sort(), key);
+    const max = rule.groups.reduce((sum, group) => sum + group.unlockLevels.length, 0);
+    assert.ok(MAX_SHADOW_STORAGE > max, `${key}: kho lớn hơn đội hình`);
+  }
 });
 
 // ---- ShadowSystem ----
@@ -150,7 +155,7 @@ test('fromData: làm sạch dữ liệu sai, cắt theo sức chứa, ném lỗi
   assert.deepEqual(loaded.army[0].base, { maxHp: 1, atk: 1, def: 1_000_000 });
   assert.equal(loaded.army[0].level, 1);
   assert.deepEqual(loaded.army[1].base, { maxHp: 1, atk: 1, def: 0 });
-  assert.equal(loaded.army[2].name, 'Bóng goblin');
+  assert.equal(loaded.army[2].name, 'Bóng Goblin');
   assert.equal(new Set(loaded.army.map((r) => r.id)).size, 3, 'id không trùng');
 
   assert.equal(ShadowSystem.fromData({}).size, 0);

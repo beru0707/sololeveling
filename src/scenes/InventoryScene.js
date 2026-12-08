@@ -174,7 +174,7 @@ export class InventoryScene {
     return `
       <div class="status-box">
         <h3>Quân bóng</h3>
-        <p>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội hình: <b class="exp">${shadows.squad.length}/${shadows.squadSize}</b></p>
+        <p>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội thường: <b class="exp">${shadows.squad.length}/${shadows.getCapacity('normal', this.game.progression.level)}</b></p>
         <button class="menu-btn small" data-action="shadows">Mở kho quân bóng (V)</button>
       </div>`;
   }

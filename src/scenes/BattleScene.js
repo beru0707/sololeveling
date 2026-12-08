@@ -37,7 +37,11 @@ export class BattleScene {
     this.bounds = { get width() { return game.width; }, height: game.height };
 
     this.effects = new EffectSystem();
-    this.combat = new CombatSystem({ onEvent: (event) => this.handleCombatEvent(event) });
+    this.combat = new CombatSystem({
+      onEvent: (event) => this.handleCombatEvent(event),
+      onDodge: (target) => this.effects.addText(target.x, target.y - target.radius, 'Né!', { color: '#8fd8ff', size: 15 }),
+    });
+    this.formation = 'normal'; // Đội hình quân bóng dùng cho trận này
     this.skills = new SkillSystem(this.combat, this.effects);
     this.ai = new EnemyAISystem(this.combat);
     this.bossAI = new BossAISystem(this.combat, {
@@ -107,13 +111,15 @@ export class BattleScene {
   /** Triệu quân bóng trong đội hình ra đứng quanh người chơi (hồi đầy máu mỗi trận). */
   spawnShadows() {
     const { shadows } = this.game;
-    const squad = shadows.getSquad();
+    const squad = shadows.getSquad(this.formation);
     this.shadows = squad.map((record, index) => {
-      const offsetX = (index - (squad.length - 1) / 2) * 50;
+      const row = Math.floor(index / 6);
+      const inRow = Math.min(6, squad.length - row * 6);
+      const offsetX = ((index % 6) - (inRow - 1) / 2) * 50;
       const soldier = new ShadowSoldier(
         shadows.getCombatStats(record),
         clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
-        clamp(this.player.y + 36, 20, this.bounds.height - 20),
+        clamp(this.player.y + 36 - row * 70, 20, this.bounds.height - 20),
       );
       soldier.clampTo(this.bounds);
       this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
@@ -212,7 +218,7 @@ export class BattleScene {
     corpse.consumed = true;
     const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) });
     const stats = shadows.getCombatStats(record);
-    const inSquad = shadows.isInSquad(record.id);
+    const inSquad = shadows.isInSquad(record.id, this.formation);
     if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y)); // Đội đầy thì về kho
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
     this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
@@ -268,7 +274,7 @@ export class BattleScene {
   update(deltaTime) {
     const { input } = this.game;
     if (input.wasPressed('Escape')) {
-      this.game.scenes.change('tower'); // Bỏ tầng: không nhận phần thưởng
+      this.abandon();
       return;
     }
 
@@ -308,6 +314,11 @@ export class BattleScene {
     this.monsters = this.monsters.filter((monster) => !monster.removable);
     this.shadows = this.shadows.filter((shadow) => !shadow.removable);
     this.effects.update(deltaTime);
+  }
+
+  /** Bỏ tầng: không nhận phần thưởng. */
+  abandon() {
+    this.game.scenes.change('tower');
   }
 
   updateMonsters(deltaTime) {
@@ -404,7 +415,7 @@ export class BattleScene {
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     summary.equipment.forEach((itemId) => inventory.add(itemId));
     this.game.shadows.addBooks(summary.books); // Sách EXP cho quân bóng (rỗng khi thua)
-    summary.shadowLevelUps = summary.victory ? this.game.shadows.levelUpAfterVictory(progression.level) : [];
+    summary.shadowLevelUps = summary.victory ? this.game.shadows.levelUpAfterVictory(progression.level, this.formation) : [];
     this.game.save();
     this.game.scenes.change('result', { summary });
   }
@@ -418,9 +429,10 @@ export class BattleScene {
     this.renderCorpses(ctx);
 
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
-    [this.player, ...this.shadows, ...this.monsters]
-      .sort((a, b) => a.y - b.y)
-      .forEach((entity) => entity.render(ctx));
+    // Quân bóng vẽ trước, người chơi và địch vẽ sau: đại quân đông cũng không che mất boss
+    for (const layer of [[...this.shadows], [this.player, ...this.monsters]]) {
+      layer.sort((a, b) => a.y - b.y).forEach((entity) => entity.render(ctx));
+    }
     this.effects.render(ctx);
 
     const alive = this.monsters.filter((monster) => !monster.isDead);
@@ -428,7 +440,12 @@ export class BattleScene {
     const ariseUnlocked = progression.isSkillUnlocked(ARISE_SKILL_ID);
     renderHUD(ctx, {
       shadowStatus: ariseUnlocked || shadows.size > 0
-        ? { alive: this.shadows.filter((shadow) => !shadow.isDead).length, total: shadows.getSquad().length, max: shadows.squadSize, stored: shadows.size }
+        ? {
+          alive: this.shadows.filter((shadow) => !shadow.isDead).length,
+          total: shadows.getSquad(this.formation).length,
+          max: shadows.getCapacity(this.formation, progression.level),
+          stored: shadows.size,
+        }
         : null,
       progress: { level: progression.level, exp: progression.exp, expToNext: progression.expToNext },
       isSkillUnlocked: (skillId) => progression.isSkillUnlocked(skillId),
@@ -448,6 +465,10 @@ export class BattleScene {
 
     if (this.state === 'victory') renderCenterMessage(ctx, width, this.bounds.height, 'CHIẾN THẮNG', '');
     else if (this.state === 'defeat') renderCenterMessage(ctx, width, this.bounds.height, 'BẠN ĐÃ GỤC', '');
+  }
+
+  hudProgress(alive) {
+    return { floor: this.floor, monstersLeft: this.encounter.remaining + alive.filter((monster) => !monster.isBoss).length };
   }
 
   /** Xác bóng: vòng tím nhấp nháy dưới đất, hiện gợi ý phím R khi người chơi đủ gần. */

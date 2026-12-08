@@ -11,6 +11,7 @@ import { InventorySystem } from '../systems/InventorySystem.js';
 import { EquipmentSystem } from '../systems/EquipmentSystem.js';
 import { ShadowSystem } from '../systems/ShadowSystem.js';
 import { ExpeditionSystem } from '../systems/ExpeditionSystem.js';
+import { ModeSystem } from '../systems/ModeSystem.js';
 import { SaveSystem } from '../systems/SaveSystem.js';
 
 export const GAME_WIDTH = 960;
@@ -29,6 +30,7 @@ function createFreshState() {
     equipment: new EquipmentSystem(inventory),
     shadows,
     expedition: new ExpeditionSystem(shadows), // Viễn chinh của Nguyên soái
+    modes: new ModeSystem(), // Kỷ lục các chế độ thử thách
   };
 }
 
@@ -61,18 +63,19 @@ export class Game {
 
   /** Các hệ thống cần lưu. */
   getState() {
-    const { tower, progression, inventory, equipment, shadows, expedition } = this;
-    return { tower, progression, inventory, equipment, shadows, expedition };
+    const { tower, progression, inventory, equipment, shadows, expedition, modes } = this;
+    return { tower, progression, inventory, equipment, shadows, expedition, modes };
   }
 
   /** Thay toàn bộ trạng thái (khi khởi động hoặc tải save). Scene tạo sau đó sẽ đọc trạng thái mới. */
-  applyState({ tower, progression, inventory, equipment, shadows, expedition }) {
+  applyState({ tower, progression, inventory, equipment, shadows, expedition, modes }) {
     this.tower = tower;
     this.progression = progression;
     this.inventory = inventory;
     this.equipment = equipment;
     this.shadows = shadows;
     this.expedition = expedition;
+    this.modes = modes;
   }
 
   /** Lưu tiến trình hiện tại. Trả về false nếu không lưu được (không ném lỗi). */
