@@ -4,13 +4,11 @@
 import { STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
 import { SLOTS, SLOT_NAMES, RARITIES } from '../data/equipmentData.js';
 import { SKILLS } from '../data/skillData.js';
-import { SHADOW_ROLES, SHADOW_SOURCES } from '../data/shadowData.js';
 
 export class InventoryScene {
   constructor(game) {
     this.game = game;
     this.panel = null;
-    this.confirmDismiss = null; // id quân bóng đang chờ xác nhận giải tán
   }
 
   enter() {
@@ -30,26 +28,23 @@ export class InventoryScene {
     this.panel = null;
   }
 
-  handleAction({ action, stat, skill, item, slot, shadow }) {
+  handleAction({ action, stat, skill, item, slot }) {
     const { progression, equipment, shadows, scenes } = this.game;
     if (action === 'stat') progression.allocateStat(stat);
     else if (action === 'unlock') progression.unlockSkill(skill);
-    else if (action === 'equip') equipment.equip(item);
-    else if (action === 'unequip') equipment.unequip(slot);
-    else if (action === 'dismiss') {
-      // Giải tán không hoàn tác được: bấm lần hai mới thực hiện
-      if (this.confirmDismiss !== shadow) {
-        this.confirmDismiss = shadow;
-        this.refresh();
-        return;
-      }
-      shadows.dismiss(shadow);
+    else if (action === 'equip') {
+      // Món đang do quân bóng mang thì không mặc được; phải tháo ở Kho quân bóng trước
+      if (shadows.getGearOwner(item)) return;
+      equipment.equip(item);
     }
-    else if (action === 'back') {
+    else if (action === 'unequip') equipment.unequip(slot);
+    else if (action === 'shadows') {
+      scenes.change('shadows');
+      return;
+    } else if (action === 'back') {
       scenes.change('tower');
       return;
     }
-    this.confirmDismiss = null;
     this.game.save(); // Mọi thay đổi chỉ số / kỹ năng / trang bị đều được lưu ngay
     this.refresh();
   }
@@ -130,8 +125,11 @@ export class InventoryScene {
     const items = this.game.inventory.list();
     const rows = items.map((item) => {
       const worn = equipment.isEquipped(item.id);
+      const owner = this.game.shadows.getGearOwner(item.id);
       const button = worn
         ? '<small class="ok">Đang mặc</small>'
+        : owner
+          ? `<small>${owner.name} đang mang</small>`
         : `<button class="menu-btn small" data-action="equip" data-item="${item.id}">Mặc</button>`;
       return `<li>${this.itemLabel(item)}${button}</li>`;
     });
@@ -144,18 +142,11 @@ export class InventoryScene {
 
   shadowsHtml() {
     const { shadows } = this.game;
-    const rows = shadows.army.map((record) => {
-      const stats = shadows.getCombatStats(record);
-      const role = SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
-      const label = this.confirmDismiss === record.id ? 'Bấm lần nữa' : 'Giải tán';
-      return `<li><span class="item-name" style="color:${role.color}">${record.name}
-        <small>${stats.roleName}, ${stats.rankName}, Lv ${stats.level} - HP ${stats.maxHp}, ATK ${stats.atk}, DEF ${stats.def}</small></span>
-        <button class="menu-btn small" data-action="dismiss" data-shadow="${record.id}">${label}</button></li>`;
-    });
     return `
       <div class="status-box">
-        <h3>Quân bóng (${shadows.size}/${shadows.maxSize})</h3>
-        <ul class="stat-list">${rows.join('') || '<li><small>Chưa có. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
+        <h3>Quân bóng</h3>
+        <p>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội hình: <b class="exp">${shadows.squad.length}/${shadows.squadSize}</b></p>
+        <button class="menu-btn small" data-action="shadows">Mở kho quân bóng (V)</button>
       </div>`;
   }
 
@@ -173,7 +164,8 @@ export class InventoryScene {
 
   update() {
     const { input, scenes } = this.game;
-    if (input.wasPressed('Escape') || input.wasPressed('KeyC')) scenes.change('tower');
+    if (input.wasPressed('KeyV')) scenes.change('shadows');
+    else if (input.wasPressed('Escape') || input.wasPressed('KeyC')) scenes.change('tower');
   }
 
   render(ctx) {

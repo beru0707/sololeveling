@@ -27,6 +27,7 @@ export class TowerScene {
         <span data-role="profile"></span>
         <span>
           <button class="menu-btn small" data-action="character">Nhân vật (C)</button>
+          <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>
           <button class="menu-btn small" data-action="menu">Về menu</button>
         </span>
       </div>
@@ -53,6 +54,8 @@ export class TowerScene {
       this.startBattle();
     } else if (action === 'character') {
       this.game.scenes.change('inventory');
+    } else if (action === 'shadows') {
+      this.game.scenes.change('shadows');
     } else if (action === 'menu') {
       this.game.scenes.change('menu');
     }
@@ -116,6 +119,7 @@ export class TowerScene {
     const { input } = this.game;
     if (input.wasPressed('Enter')) this.startBattle();
     else if (input.wasPressed('KeyC')) this.game.scenes.change('inventory');
+    else if (input.wasPressed('KeyV')) this.game.scenes.change('shadows');
     else if (input.wasPressed('Escape')) this.game.scenes.change('menu');
   }
 

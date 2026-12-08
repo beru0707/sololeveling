@@ -16,6 +16,8 @@ export class ShadowSoldier extends Entity {
     this.level = stats.level;
     this.role = stats.role;
     this.color = stats.color;
+    this.rankColor = stats.rankColor ?? stats.color;
+    this.rankTier = stats.rankTier ?? 0;
     this.ranged = stats.ranged;
 
     this.atk = stats.atk;
@@ -74,6 +76,29 @@ export class ShadowSoldier extends Entity {
     ctx.fill();
     ctx.stroke();
     ctx.shadowBlur = 0;
+
+    // Cấp bậc: từ Hiệp sĩ trở lên có vòng ngoài màu cấp bậc; Tướng trở lên thêm vương miện nhỏ
+    if (this.rankTier >= 2) {
+      ctx.strokeStyle = this.rankColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y + bob, this.radius + 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (this.rankTier >= 4) {
+      const top = this.y + bob - this.radius - 3;
+      ctx.fillStyle = this.rankColor;
+      ctx.beginPath();
+      ctx.moveTo(this.x - 7, top);
+      ctx.lineTo(this.x - 7, top - 6);
+      ctx.lineTo(this.x - 3.5, top - 2);
+      ctx.lineTo(this.x, top - 8);
+      ctx.lineTo(this.x + 3.5, top - 2);
+      ctx.lineTo(this.x + 7, top - 6);
+      ctx.lineTo(this.x + 7, top);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Mắt tím phát sáng nhìn về hướng đang quay
     ctx.fillStyle = '#d9b8ff';

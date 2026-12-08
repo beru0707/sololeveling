@@ -1,17 +1,61 @@
 // Dữ liệu quân bóng (Shadow Army). Quái nào Arise được và thành vai trò gì nằm hết ở đây;
 // ShadowSystem / ShadowSoldier chỉ đọc dữ liệu, không có điều kiện riêng cho từng loại quái.
 
-export const MAX_SHADOW_ARMY = 3; // Đội hình ban đầu
+export const MAX_SHADOW_STORAGE = 30; // Kho chứa: tổng số quân bóng sở hữu
+export const MAX_SQUAD = 3; // Đội hình ra trận cùng người chơi
 export const CORPSE_LIFETIME = 7; // Xác bóng tồn tại bao lâu (giây) để người chơi kịp Arise
 export const SHADOW_POWER = 0.7; // Quân bóng yếu hơn bản gốc; mạnh dần nhờ lên cấp
 export const SHADOW_LEVEL_GROWTH = 0.08; // Mỗi cấp tăng 8% HP / ATK / DEF so với chỉ số gốc
 
-/** Cấp bậc, quyết định hệ số chỉ số. */
+/** EXP cần để lên cấp kế của quân bóng: base * growth^(level-1). */
+export const SHADOW_EXP = { base: 30, growth: 1.25 };
+
+/**
+ * Cấp bậc, từ thấp đến cao (thứ tự trong bảng là thứ tự xếp hạng). multiplier: hệ số chỉ số.
+ * Đặc quyền (dữ liệu, không viết điều kiện riêng trong code):
+ *   canEquip: mang trang bị; canUseBooks: dùng sách EXP; levelCapBonus: được vượt cấp chủ nhân
+ *   bằng ngần này cấp (chỉ khi dùng sách / viễn chinh); commandSize: số quân dẫn theo khi viễn chinh
+ *   (0 = không được làm chỉ huy).
+ */
 export const SHADOW_RANKS = {
-  soldier: { name: 'Binh sĩ', multiplier: 1 },
-  elite: { name: 'Tinh nhuệ', multiplier: 1.1 },
-  knight: { name: 'Hiệp sĩ', multiplier: 1.2 },
-  marshal: { name: 'Thống lĩnh', multiplier: 1.3 },
+  normal: { name: 'Thường', color: '#b9b5cf', multiplier: 1 },
+  elite: { name: 'Tinh anh', color: '#6fd3a0', multiplier: 1.12 },
+  knight: { name: 'Hiệp sĩ', color: '#4da3ff', multiplier: 1.25 },
+  elite_knight: { name: 'Hiệp sĩ tinh anh', color: '#7a8bff', multiplier: 1.4 },
+  general: { name: 'Tướng', color: '#b36bff', multiplier: 1.6 },
+  marshal: {
+    name: 'Nguyên soái', color: '#ffb84d', multiplier: 1.85,
+    canEquip: true, canUseBooks: true, levelCapBonus: 2, commandSize: 3,
+  },
+  grand_marshal: {
+    name: 'Đại nguyên soái', color: '#ff5d8a', multiplier: 2.2,
+    canEquip: true, canUseBooks: true, levelCapBonus: 4, commandSize: 5,
+  },
+};
+
+/** Sách kinh nghiệm: chỉ Nguyên soái trở lên dùng được. exp là EXP quân bóng nhận được. */
+export const SHADOW_EXP_BOOKS = {
+  small: { id: 'small', name: 'Sách EXP nhỏ', exp: 80 },
+  medium: { id: 'medium', name: 'Sách EXP vừa', exp: 250 },
+  large: { id: 'large', name: 'Sách EXP lớn', exp: 800 },
+};
+
+/**
+ * Viễn chinh: Nguyên soái / Đại nguyên soái dẫn quân đi dọn tầng đã qua mà không cần người chơi.
+ * Thời gian chạy thật (kể cả khi đóng game). Sức mạnh quân đội so với độ khó tầng quyết định tỉ lệ thắng.
+ */
+export const EXPEDITION = {
+  baseDuration: 60, // giây
+  durationPerFloor: 20,
+  goldRatio: 0.6, // Vàng nhận = vàng thưởng tầng * tỉ lệ
+  expRatio: 0.8, // EXP mỗi quân tham gia = EXP thưởng tầng * tỉ lệ
+  bookRatio: 0.5, // Số sách = sách thưởng tầng * tỉ lệ (làm tròn lên, tối thiểu 1 loại có sách)
+  chanceBase: 0.1,
+  chancePerPower: 0.55, // chance = base + perPower * (sức mạnh quân / sức mạnh yêu cầu)
+  chanceMin: 0.05,
+  chanceMax: 0.95,
+  difficultyMonsters: 3, // Độ khó tầng = (số quái trung bình) * sức mạnh quái trung bình ...
+  difficultyBossWeight: 1.5, // ... + boss * hệ số này
 };
 
 /**
@@ -38,13 +82,16 @@ export const SHADOW_ROLES = {
   },
 };
 
-/** Quái / boss có thể Arise: khóa là typeId của Monster hoặc Boss. ariseChance 0..1. */
+/**
+ * Quái / boss có thể Arise: khóa là typeId của Monster hoặc Boss. ariseChance 0..1.
+ * corpseLife (tùy chọn): thời gian xác tồn tại, mặc định CORPSE_LIFETIME. Boss có xác lâu hơn.
+ */
 export const SHADOW_SOURCES = {
-  goblin: { role: 'damage_dealer', rank: 'soldier', ariseChance: 0.7 },
-  wolf: { role: 'assassin', rank: 'soldier', ariseChance: 0.7 },
-  skeleton: { role: 'mage', rank: 'soldier', ariseChance: 0.65 },
-  orc: { role: 'tank', rank: 'elite', ariseChance: 0.5 },
-  shadow_knight: { role: 'damage_dealer', rank: 'knight', ariseChance: 0.4 },
-  orc_warlord: { role: 'tank', rank: 'marshal', ariseChance: 0.3 },
-  shadow_sovereign: { role: 'mage', rank: 'marshal', ariseChance: 0.2 },
+  goblin: { role: 'damage_dealer', rank: 'normal', ariseChance: 0.7 },
+  wolf: { role: 'assassin', rank: 'elite', ariseChance: 0.65 },
+  skeleton: { role: 'mage', rank: 'knight', ariseChance: 0.6 },
+  orc: { role: 'tank', rank: 'elite_knight', ariseChance: 0.5 },
+  shadow_knight: { role: 'damage_dealer', rank: 'general', ariseChance: 0.4 },
+  orc_warlord: { role: 'tank', rank: 'marshal', ariseChance: 0.45, corpseLife: 12 },
+  shadow_sovereign: { role: 'mage', rank: 'grand_marshal', ariseChance: 0.3, corpseLife: 12 },
 };

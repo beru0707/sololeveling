@@ -10,6 +10,7 @@ import { ProgressionSystem } from '../systems/ProgressionSystem.js';
 import { InventorySystem } from '../systems/InventorySystem.js';
 import { EquipmentSystem } from '../systems/EquipmentSystem.js';
 import { ShadowSystem } from '../systems/ShadowSystem.js';
+import { ExpeditionSystem } from '../systems/ExpeditionSystem.js';
 import { SaveSystem } from '../systems/SaveSystem.js';
 
 export const GAME_WIDTH = 960;
@@ -19,12 +20,14 @@ const MAX_RENDER_SCALE = 3; // Trần độ phân giải canvas (so với 960x54
 /** Trạng thái một lượt chơi mới. */
 function createFreshState() {
   const inventory = new InventorySystem();
+  const shadows = new ShadowSystem(); // Quân bóng đã thu phục (Shadow Army)
   return {
     tower: new TowerSystem(),
     progression: new ProgressionSystem(), // Cấp độ, EXP, vàng, điểm chỉ số, kỹ năng đã mở
     inventory,
     equipment: new EquipmentSystem(inventory),
-    shadows: new ShadowSystem(), // Quân bóng đã thu phục (Shadow Army)
+    shadows,
+    expedition: new ExpeditionSystem(shadows), // Viễn chinh của Nguyên soái
   };
 }
 
@@ -57,17 +60,18 @@ export class Game {
 
   /** Các hệ thống cần lưu. */
   getState() {
-    const { tower, progression, inventory, equipment, shadows } = this;
-    return { tower, progression, inventory, equipment, shadows };
+    const { tower, progression, inventory, equipment, shadows, expedition } = this;
+    return { tower, progression, inventory, equipment, shadows, expedition };
   }
 
   /** Thay toàn bộ trạng thái (khi tải save hoặc bắt đầu mới). Scene tạo sau đó sẽ đọc trạng thái mới. */
-  applyState({ tower, progression, inventory, equipment, shadows }) {
+  applyState({ tower, progression, inventory, equipment, shadows, expedition }) {
     this.tower = tower;
     this.progression = progression;
     this.inventory = inventory;
     this.equipment = equipment;
     this.shadows = shadows;
+    this.expedition = expedition;
   }
 
   /** Bắt đầu lượt chơi mới (không tự xóa save cũ; SaveSystem.clear() lo việc đó). */

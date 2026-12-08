@@ -11,6 +11,8 @@ import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
 import { InventorySystem } from '../src/systems/InventorySystem.js';
 import { EquipmentSystem } from '../src/systems/EquipmentSystem.js';
 import { ShadowSystem } from '../src/systems/ShadowSystem.js';
+import { ExpeditionSystem } from '../src/systems/ExpeditionSystem.js';
+import { ShadowScene } from '../src/scenes/ShadowScene.js';
 
 const DT = 1 / 60;
 
@@ -32,6 +34,7 @@ function makeGame() {
   const axis = { x: 0, y: 0 };
   const changes = [];
   const inventory = new InventorySystem();
+  const shadows = new ShadowSystem();
   const saves = { count: 0 };
   const game = {
     width: 960,
@@ -40,7 +43,8 @@ function makeGame() {
     progression: new ProgressionSystem(),
     inventory,
     equipment: new EquipmentSystem(inventory),
-    shadows: new ShadowSystem(),
+    shadows,
+    expedition: new ExpeditionSystem(shadows),
     save: () => { saves.count += 1; return true; },
     input: {
       isDown: (c) => keys.has(c),
@@ -462,8 +466,9 @@ test('BattleScene: Arise thất bại vẫn tốn MP và mất xác, nhưng khô
   assert.equal(scene.corpses.length, 0);
 });
 
-test('BattleScene: đội đã đầy thì Arise bị từ chối, không tốn MP, xác còn nguyên', () => {
+test('BattleScene: kho đã đầy thì Arise bị từ chối, không tốn MP, xác còn nguyên', () => {
   const { env, scene } = ariseSetup({ rng: () => 0 });
+  env.game.shadows = new ShadowSystem({ rng: () => 0, storageSize: 3 });
   for (let i = 0; i < 3; i += 1) env.game.shadows.recruit(GOBLIN_CORPSE);
   scene.enter({ floor: 1 });
   scene.state = 'playing';
@@ -591,29 +596,6 @@ test('BattleScene: vẽ được khi có xác bóng, quân bóng và HUD quân b
   assert.doesNotThrow(() => scene.render(fakeCtx()));
 });
 
-test('InventoryScene: hiện quân bóng, giải tán cần bấm hai lần, rồi mở lại chỗ trong đội', () => {
-  installFakeDocument();
-  const env = makeGame();
-  env.game.uiLayer = { appendChild() {} };
-  const record = env.game.shadows.recruit(GOBLIN_CORPSE);
-  const scene = new InventoryScene(env.game);
-  scene.enter();
-  assert.match(scene.panel.innerHTML, /Quân bóng \(1\/3\)/);
-  assert.match(scene.panel.innerHTML, /Bóng Goblin/);
-
-  const before = env.saves.count;
-  scene.handleAction({ action: 'dismiss', shadow: record.id });
-  assert.equal(env.game.shadows.size, 1, 'lần bấm đầu chỉ hỏi lại');
-  assert.match(scene.panel.innerHTML, /Bấm lần nữa/);
-  assert.equal(env.saves.count, before, 'chưa lưu vì chưa đổi gì');
-
-  scene.handleAction({ action: 'dismiss', shadow: record.id });
-  assert.equal(env.game.shadows.size, 0);
-  assert.equal(env.saves.count, before + 1);
-  assert.match(scene.panel.innerHTML, /Quân bóng \(0\/3\)/);
-  assert.match(scene.panel.innerHTML, /Arise/); // Hướng dẫn khi đội trống
-});
-
 test('InventoryScene: kỹ năng Arise xuất hiện trong danh sách mở khóa, giá 2 điểm', () => {
   installFakeDocument();
   const env = makeGame();
@@ -637,4 +619,643 @@ test('ResultScene: hiển thị quân bóng lên cấp', () => {
   const scene = new ResultScene(env.game);
   scene.enter({ summary });
   assert.match(scene.panel.innerHTML, /Quân bóng lên cấp: Bóng Goblin \(Lv 2\)/);
+});
+
+// ======================================================================
+// Quân bóng mở rộng: 7 cấp bậc, kho/đội hình, sách EXP, trang bị, viễn chinh
+// ======================================================================
+
+import { Boss } from '../src/entities/Boss.js';
+import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
+import { SaveSystem, SAVE_KEY } from '../src/systems/SaveSystem.js';
+import {
+  SHADOW_RANKS, SHADOW_SOURCES, SHADOW_EXP_BOOKS, EXPEDITION, CORPSE_LIFETIME,
+} from '../src/data/shadowData.js';
+import { TOWER_FLOORS } from '../src/data/towerData.js';
+
+const ORC_WARLORD = { sourceId: 'orc_warlord', name: 'Tướng Orc Gruum', maxHp: 320, atk: 20, def: 6 };
+const SOVEREIGN = { sourceId: 'shadow_sovereign', name: 'Veyrath', maxHp: 720, atk: 26, def: 9 };
+
+/** Đồng hồ giả (mili giây) cho viễn chinh. */
+function fakeClock(start = 1_000_000) {
+  const clock = { t: start, now: () => clock.t, advance(seconds) { clock.t += seconds * 1000; } };
+  return clock;
+}
+
+function stateOf({ tower, progression, inventory, equipment, shadows, expedition }) {
+  return { tower, progression, inventory, equipment, shadows, expedition };
+}
+
+/** Trạng thái có Nguyên soái + vài quân, đã vượt tầng 1..3, có đồ trong túi. */
+function armyEnv({ rng = () => 0 } = {}) {
+  const env = makeGame();
+  const clock = fakeClock();
+  env.game.shadows = new ShadowSystem({ rng });
+  env.game.expedition = new ExpeditionSystem(env.game.shadows, { rng, now: clock.now });
+  env.game.tower.highestCleared = 3;
+  env.game.tower.highestUnlocked = 4;
+  env.game.uiLayer = { appendChild() {} };
+  env.clock = clock;
+  return env;
+}
+
+test('Cấp bậc: đúng 7 bậc theo thứ tự, hệ số tăng dần, đặc quyền chỉ từ Nguyên soái', () => {
+  assert.deepEqual(
+    Object.values(SHADOW_RANKS).map((r) => r.name),
+    ['Thường', 'Tinh anh', 'Hiệp sĩ', 'Hiệp sĩ tinh anh', 'Tướng', 'Nguyên soái', 'Đại nguyên soái'],
+  );
+  const multipliers = Object.values(SHADOW_RANKS).map((r) => r.multiplier);
+  assert.deepEqual([...multipliers].sort((a, b) => a - b), multipliers);
+  for (const [id, rank] of Object.entries(SHADOW_RANKS)) {
+    const privileged = id === 'marshal' || id === 'grand_marshal';
+    assert.equal(Boolean(rank.canEquip), privileged, `${id} canEquip`);
+    assert.equal(Boolean(rank.canUseBooks), privileged, `${id} canUseBooks`);
+    assert.equal((rank.commandSize ?? 0) > 0, privileged, `${id} commandSize`);
+  }
+  assert.ok(SHADOW_RANKS.grand_marshal.commandSize > SHADOW_RANKS.marshal.commandSize);
+  // Mỗi cấp bậc đều thu phục được từ ít nhất một loại quái / boss
+  const reachable = new Set(Object.values(SHADOW_SOURCES).map((s) => s.rank));
+  assert.deepEqual([...reachable].sort(), Object.keys(SHADOW_RANKS).sort());
+});
+
+test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra Nguyên soái / Đại nguyên soái', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  scene.enter({ floor: 5 });
+  scene.state = 'playing';
+  scene.player.mp = 80;
+  const { boss } = scene;
+  assert.ok(boss && boss.isBoss);
+  boss.invincibleTime = 0;
+  scene.combat.dealDamage(scene.player, boss, { multiplier: 10000 });
+  assert.ok(boss.isDead);
+  const corpse = scene.corpses.find((c) => c.sourceId === 'orc_warlord');
+  assert.ok(corpse, 'boss để lại xác bóng');
+  assert.ok(corpse.life > CORPSE_LIFETIME, 'xác boss tồn tại lâu hơn quái thường');
+
+  corpse.x = scene.player.x + 20;
+  corpse.y = scene.player.y;
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  const record = env.game.shadows.army[0];
+  assert.equal(record.sourceId, 'orc_warlord');
+  assert.equal(env.game.shadows.getRank(record).name, 'Nguyên soái');
+  assert.equal(env.game.shadows.getCombatStats(record).rankName, 'Nguyên soái');
+});
+
+test('Kho và đội hình: kho chứa nhiều, đội hình tối đa 3, quân thừa nằm trong kho', () => {
+  const shadows = new ShadowSystem();
+  const records = [];
+  for (let i = 0; i < 5; i += 1) records.push(shadows.recruit(GOBLIN_CORPSE));
+  assert.equal(shadows.size, 5);
+  assert.deepEqual(shadows.squad, records.slice(0, 3).map((r) => r.id));
+  assert.equal(shadows.addToSquad(records[3].id), false, 'đội đầy');
+  assert.equal(shadows.removeFromSquad(records[0].id), true);
+  assert.equal(shadows.addToSquad(records[3].id), true);
+  assert.equal(shadows.addToSquad(records[3].id), false, 'đã trong đội');
+  assert.equal(shadows.getSquad().length, 3);
+  assert.equal(shadows.addToSquad('khong-co'), false);
+  // Giải tán quân trong đội thì đội hình cũng bỏ id đó
+  shadows.dismiss(records[1].id);
+  assert.ok(!shadows.squad.includes(records[1].id));
+});
+
+test('Kho: kho đầy từ chối thu nạp; quân đang viễn chinh không ra trận, không giải tán được', () => {
+  const shadows = new ShadowSystem({ storageSize: 2 });
+  const a = shadows.recruit(GOBLIN_CORPSE);
+  shadows.recruit(GOBLIN_CORPSE);
+  assert.equal(shadows.recruit(GOBLIN_CORPSE), null);
+  shadows.lock([a.id]);
+  assert.ok(!shadows.isInSquad(a.id), 'rời đội hình khi bị khóa');
+  assert.equal(shadows.getSquad().length, 1);
+  assert.equal(shadows.dismiss(a.id), false);
+  assert.equal(shadows.addToSquad(a.id), false);
+  shadows.unlock([a.id]);
+  assert.equal(shadows.addToSquad(a.id), true);
+});
+
+test('BattleScene: chỉ quân trong đội hình ra trận; Arise khi đội đầy thì cất vào kho', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  const { shadows } = env.game;
+  for (let i = 0; i < 3; i += 1) shadows.recruit(GOBLIN_CORPSE); // đội đầy
+  shadows.recruit(GOBLIN_CORPSE); // quân thứ 4 nằm kho
+  scene.enter({ floor: 1 });
+  assert.equal(scene.shadows.length, 3);
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(shadows.size, 5, 'thu phục thêm vào kho');
+  assert.equal(scene.shadows.length, 3, 'không thêm vào trận khi đội đầy');
+  assert.equal(shadows.squad.length, 3);
+});
+
+test('EXP và sách: quân thường không dùng được sách; Nguyên soái dùng được và vượt cấp chủ tới trần', () => {
+  const shadows = new ShadowSystem();
+  shadows.addBooks({ small: 3, large: 1, khong_co: 5 });
+  assert.deepEqual(shadows.books, { small: 3, medium: 0, large: 1 });
+  const normal = shadows.recruit(GOBLIN_CORPSE);
+  const marshal = shadows.recruit(ORC_WARLORD);
+
+  assert.deepEqual(shadows.useBook(normal.id, 'small', 10), { ok: false, reason: 'rank' });
+  assert.equal(shadows.books.small, 3, 'không tốn sách khi từ chối');
+  assert.deepEqual(shadows.useBook(marshal.id, 'medium', 10), { ok: false, reason: 'empty' });
+  assert.deepEqual(shadows.useBook(marshal.id, 'khong_co', 10), { ok: false, reason: 'invalid' });
+
+  const need = shadows.expToNext(1);
+  assert.ok(SHADOW_EXP_BOOKS.large.exp > need);
+  const result = shadows.useBook(marshal.id, 'large', 2);
+  assert.equal(result.ok, true);
+  assert.ok(result.levelsGained >= 1);
+  // Cấp chủ nhân 2, Nguyên soái được +2 => trần 4, không bao giờ vượt
+  for (let i = 0; i < 3; i += 1) shadows.addExp(marshal.id, 100000, 2);
+  assert.equal(marshal.level, 4);
+  assert.equal(marshal.exp, 0);
+  assert.deepEqual(shadows.useBook(marshal.id, 'small', 2), { ok: false, reason: 'cap' });
+  assert.equal(shadows.books.small, 3);
+  // Quân cấp thấp (không đặc quyền) bị chặn ở cấp chủ nhân khi nhận EXP
+  shadows.addExp(normal.id, 100000, 2);
+  assert.equal(normal.level, 2);
+});
+
+test('Trang bị: chỉ Nguyên soái trở lên mặc được; một món một chủ; chỉ số cộng vào', () => {
+  const env = armyEnv();
+  const { shadows, inventory, equipment } = env.game;
+  const normal = shadows.recruit(GOBLIN_CORPSE);
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const grand = shadows.recruit(SOVEREIGN);
+  ['ironfang_blade', 'leather_armor', 'warden_helm'].forEach((id) => inventory.add(id));
+  const ctx = { inventory, equipment };
+
+  assert.deepEqual(shadows.equipGear(normal.id, 'leather_armor', ctx), { ok: false, reason: 'rank' });
+  assert.deepEqual(shadows.equipGear(marshal.id, 'shade_ring', ctx), { ok: false, reason: 'missing' });
+  assert.deepEqual(shadows.equipGear(marshal.id, 'khong_co', ctx), { ok: false, reason: 'invalid' });
+
+  const before = shadows.getCombatStats(marshal);
+  assert.equal(shadows.equipGear(marshal.id, 'ironfang_blade', ctx).ok, true);
+  const after = shadows.getCombatStats(marshal);
+  assert.equal(after.atk, before.atk + 8);
+  assert.ok(after.crit > before.crit);
+  assert.equal(shadows.getGearOwner('ironfang_blade').id, marshal.id);
+
+  // Một món một chủ; người chơi đang mặc cũng chặn
+  assert.deepEqual(shadows.equipGear(grand.id, 'ironfang_blade', ctx), { ok: false, reason: 'taken' });
+  equipment.equip('leather_armor');
+  assert.deepEqual(shadows.equipGear(grand.id, 'leather_armor', ctx), { ok: false, reason: 'player' });
+
+  // Thay món cùng ô; tháo đồ
+  inventory.add('monarch_dagger');
+  assert.equal(shadows.equipGear(marshal.id, 'monarch_dagger', ctx).ok, true);
+  assert.equal(marshal.gear.weapon, 'monarch_dagger');
+  assert.equal(shadows.getGearOwner('ironfang_blade'), null);
+  assert.equal(shadows.unequipGear(marshal.id, 'weapon'), true);
+  assert.equal(shadows.unequipGear(marshal.id, 'weapon'), false);
+  assert.deepEqual(marshal.gear, {});
+});
+
+test('Trang bị: giải tán trả đồ; tải save làm sạch đồ trùng / không có trong túi / sai cấp bậc', () => {
+  const env = armyEnv();
+  const { shadows, inventory, equipment } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  inventory.add('ironfang_blade');
+  shadows.equipGear(marshal.id, 'ironfang_blade', { inventory, equipment });
+  shadows.dismiss(marshal.id);
+  assert.equal(shadows.getGearOwner('ironfang_blade'), null);
+
+  const dirty = ShadowSystem.fromData({
+    army: [
+      { id: 'shadow-1', sourceId: 'orc_warlord', base: {}, gear: { weapon: 'ironfang_blade', armor: 'khong_co', helmet: 'ironfang_blade' } },
+      { id: 'shadow-2', sourceId: 'shadow_sovereign', base: {}, gear: { weapon: 'ironfang_blade', accessory: 'shade_ring', armor: 'leather_armor' } },
+      { id: 'shadow-3', sourceId: 'goblin', base: {}, gear: { armor: 'warden_helm' } },
+    ],
+  });
+  const inv = new InventorySystem();
+  inv.add('ironfang_blade');
+  inv.add('leather_armor');
+  const eq = new EquipmentSystem(inv);
+  eq.equip('leather_armor'); // Người chơi mặc: được ưu tiên
+  dirty.reconcileGear({ inventory: inv, equipment: eq });
+  assert.deepEqual(dirty.army[0].gear, { weapon: 'ironfang_blade' }, 'sai ô và đồ lạ bị gỡ');
+  assert.deepEqual(dirty.army[1].gear, {}, 'đồ trùng, không có trong túi, người chơi đang mặc');
+  assert.deepEqual(dirty.army[2].gear, {}, 'quân thường không mang đồ');
+});
+
+test('Viễn chinh: điều kiện xuất quân (chỉ huy, số quân, tầng đã qua, đang bận)', () => {
+  const env = armyEnv();
+  const { shadows, expedition, tower } = env.game;
+  const goblin = shadows.recruit(GOBLIN_CORPSE);
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const grand = shadows.recruit(SOVEREIGN);
+  const fillers = Array.from({ length: 6 }, () => shadows.recruit(GOBLIN_CORPSE).id);
+
+  assert.deepEqual(expedition.validate(1, goblin.id, [], tower), { ok: false, reason: 'commander' });
+  assert.deepEqual(expedition.validate(1, 'khong-co', [], tower), { ok: false, reason: 'commander' });
+  assert.deepEqual(expedition.validate(4, marshal.id, [], tower), { ok: false, reason: 'floor' }, 'chưa qua tầng 4');
+  assert.deepEqual(expedition.validate(99, marshal.id, [], tower), { ok: false, reason: 'floor' });
+  // Nguyên soái dẫn tối đa 3, Đại nguyên soái tối đa 5
+  assert.deepEqual(expedition.validate(1, marshal.id, fillers.slice(0, 4), tower), { ok: false, reason: 'members' });
+  assert.deepEqual(expedition.validate(1, marshal.id, [fillers[0], fillers[0]], tower), { ok: false, reason: 'members' });
+  assert.deepEqual(expedition.validate(1, marshal.id, [marshal.id], tower), { ok: false, reason: 'members' });
+  assert.deepEqual(expedition.validate(1, marshal.id, ['khong-co'], tower), { ok: false, reason: 'members' });
+  assert.equal(expedition.validate(1, marshal.id, fillers.slice(0, 3), tower).ok, true);
+  assert.equal(expedition.validate(1, grand.id, fillers.slice(0, 5), tower).ok, true);
+  assert.equal(expedition.validate(1, marshal.id, [], tower).ok, true, 'đi một mình cũng được');
+
+  assert.equal(expedition.dispatch(1, marshal.id, fillers.slice(0, 2), tower).ok, true);
+  assert.deepEqual(expedition.validate(1, grand.id, [], tower), { ok: false, reason: 'active' });
+  assert.deepEqual(expedition.dispatch(1, grand.id, [], tower), { ok: false, reason: 'active' });
+});
+
+test('Viễn chinh: xuất quân khóa quân, đếm giờ thật, nhận thưởng khi xong rồi trả quân về đội hình', () => {
+  const env = armyEnv({ rng: () => 0 });
+  const { shadows, expedition, tower, progression } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD); // vào đội hình
+  const a = shadows.recruit(GOBLIN_CORPSE);
+  shadows.recruit(GOBLIN_CORPSE);
+  assert.equal(shadows.squad.length, 3);
+
+  assert.equal(expedition.dispatch(2, marshal.id, [a.id], tower).ok, true);
+  assert.equal(shadows.isBusy(marshal.id) && shadows.isBusy(a.id), true);
+  assert.equal(shadows.squad.length, 1, 'quân đi viễn chinh rời đội hình');
+  assert.equal(shadows.getSquad().length, 1);
+
+  const duration = EXPEDITION.baseDuration + EXPEDITION.durationPerFloor * 2;
+  assert.equal(expedition.getStatus().remaining, duration);
+  assert.equal(expedition.claim({ progression }), null, 'chưa xong thì chưa nhận được');
+  env.clock.advance(duration - 1);
+  assert.equal(expedition.getStatus().ready, false);
+  env.clock.advance(2);
+  assert.equal(expedition.getStatus().ready, true);
+
+  progression.level = 5; // Quân thường chỉ nhận EXP khi chưa chạm trần cấp chủ nhân
+  const goldBefore = progression.gold;
+  const result = expedition.claim({ progression });
+  const floor = TOWER_FLOORS[1];
+  assert.equal(result.success, true);
+  assert.equal(result.gold, Math.round(floor.goldReward * EXPEDITION.goldRatio));
+  assert.equal(progression.gold, goldBefore + result.gold);
+  assert.equal(result.exp, Math.round(floor.expReward * EXPEDITION.expRatio));
+  assert.equal(result.books.small, 1);
+  assert.equal(shadows.books.small, 1);
+  assert.equal(progression.exp, 0, 'nhân vật chính không nhận EXP vì không có mặt');
+  assert.ok(marshal.level >= 1 && a.exp + a.level > 1, 'quân tham gia nhận EXP');
+
+  assert.equal(expedition.getStatus(), null);
+  assert.equal(shadows.isBusy(marshal.id), false);
+  assert.equal(shadows.isInSquad(marshal.id), true, 'về lại đội hình');
+  assert.equal(expedition.claim({ progression }), null, 'không nhận hai lần');
+});
+
+test('Viễn chinh: thất bại không có thưởng nhưng quân vẫn về an toàn', () => {
+  const env = armyEnv({ rng: () => 0.9999 });
+  const { shadows, expedition, tower, progression } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  expedition.dispatch(3, marshal.id, [], tower);
+  env.clock.advance(10_000);
+  const result = expedition.claim({ progression });
+  assert.equal(result.success, false);
+  assert.equal(result.gold, 0);
+  assert.deepEqual(result.books, {});
+  assert.equal(progression.gold, 0);
+  assert.equal(marshal.exp, 0);
+  assert.equal(shadows.size, 1);
+  assert.equal(shadows.isBusy(marshal.id), false);
+});
+
+test('Viễn chinh: tỉ lệ thắng tăng theo sức mạnh quân và giảm theo độ khó tầng', () => {
+  const env = armyEnv();
+  const { shadows, expedition } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const grunt = shadows.recruit(GOBLIN_CORPSE);
+  const alone = expedition.getChance(1, [marshal.id]);
+  const withGrunt = expedition.getChance(1, [marshal.id, grunt.id]);
+  assert.ok(withGrunt > alone);
+  assert.ok(expedition.getChance(1, [marshal.id]) >= expedition.getChance(3, [marshal.id]));
+  assert.ok(expedition.getRequirement(10) > expedition.getRequirement(5));
+  assert.ok(expedition.getRequirement(5) > expedition.getRequirement(1));
+  for (let floor = 1; floor <= 10; floor += 1) {
+    const chance = expedition.getChance(floor, [marshal.id]);
+    assert.ok(chance >= EXPEDITION.chanceMin && chance <= EXPEDITION.chanceMax);
+  }
+  assert.equal(expedition.getChance(1, []), EXPEDITION.chanceBase > EXPEDITION.chanceMin ? EXPEDITION.chanceBase : EXPEDITION.chanceMin);
+  // Trang bị làm tăng sức mạnh
+  env.game.inventory.add('monarch_dagger');
+  const base = expedition.getPartyPower([marshal.id]);
+  shadows.equipGear(marshal.id, 'monarch_dagger', { inventory: env.game.inventory, equipment: env.game.equipment });
+  assert.ok(expedition.getPartyPower([marshal.id]) > base);
+});
+
+test('Viễn chinh: lưu rồi tải tiếp tục đúng giờ; dữ liệu hỏng thì bỏ, không phạt', () => {
+  const env = armyEnv();
+  const { shadows, expedition, tower } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const grunt = shadows.recruit(GOBLIN_CORPSE);
+  expedition.dispatch(1, marshal.id, [grunt.id], tower);
+  env.clock.advance(30);
+
+  const data = JSON.parse(JSON.stringify({ shadows: shadows.toData(), expedition: expedition.toData() }));
+  const loadedShadows = ShadowSystem.fromData(data.shadows);
+  const loaded = ExpeditionSystem.fromData(data.expedition, loadedShadows, { now: env.clock.now });
+  assert.equal(loaded.getStatus().remaining, expedition.getStatus().remaining);
+  assert.equal(loadedShadows.isBusy(marshal.id), true, 'khóa lại quân sau khi tải');
+  assert.equal(loadedShadows.getSquad().length, 0);
+
+  // Đồng hồ máy bị lùi: giờ bắt đầu ở tương lai bị kéo về hiện tại, không đếm sai thành vô tận
+  const future = ExpeditionSystem.fromData(
+    { active: { ...data.expedition.active, startedAt: env.clock.t + 10_000_000 } },
+    ShadowSystem.fromData(data.shadows),
+    { now: env.clock.now },
+  );
+  assert.equal(future.getStatus().remaining, future.active.duration);
+
+  const bad = [
+    { active: { ...data.expedition.active, commanderId: 'khong-co' } },
+    { active: { ...data.expedition.active, floor: 99 } },
+    { active: { ...data.expedition.active, commanderId: grunt.id } }, // quân thường không chỉ huy được
+    { active: 'rac' },
+    {},
+  ];
+  for (const entry of bad) {
+    const fresh = ShadowSystem.fromData(data.shadows);
+    const result = ExpeditionSystem.fromData(entry, fresh, { now: env.clock.now });
+    assert.equal(result.active, null);
+    assert.equal(fresh.busy.size, 0);
+  }
+  assert.throws(() => ExpeditionSystem.fromData(null, shadows));
+});
+
+test('Save v3: khứ hồi giữ kho, đội hình, sách, EXP, trang bị quân bóng và viễn chinh', () => {
+  const env = armyEnv();
+  const { shadows, expedition, tower, inventory, equipment } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const grunt = shadows.recruit(GOBLIN_CORPSE);
+  for (let i = 0; i < 4; i += 1) shadows.recruit(GOBLIN_CORPSE);
+  inventory.add('ironfang_blade');
+  shadows.equipGear(marshal.id, 'ironfang_blade', { inventory, equipment });
+  shadows.addBooks({ small: 2, large: 1 });
+  shadows.addExp(marshal.id, 20, 5);
+  expedition.dispatch(1, marshal.id, [grunt.id], tower);
+
+  const store = new Map();
+  const saves = new SaveSystem({
+    getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k),
+  });
+  assert.equal(saves.save(stateOf(env.game)), true);
+  const { ok, state } = saves.load();
+  assert.equal(ok, true);
+  assert.equal(state.shadows.size, 6);
+  assert.deepEqual(state.shadows.books, shadows.books);
+  assert.equal(state.shadows.get(marshal.id).gear.weapon, 'ironfang_blade');
+  assert.equal(state.shadows.get(marshal.id).exp, marshal.exp);
+  assert.deepEqual(state.shadows.squad, shadows.squad);
+  assert.equal(state.expedition.getStatus().commanderId, marshal.id);
+  assert.equal(state.shadows.isBusy(grunt.id), true);
+  assert.ok(JSON.parse(store.get(SAVE_KEY)).expedition);
+});
+
+test('Save v2 -> v3: quân cũ vào đội hình, sách 0, không có viễn chinh', () => {
+  const env = armyEnv();
+  const { shadows } = env.game;
+  shadows.recruit(ORC_WARLORD);
+  shadows.recruit(GOBLIN_CORPSE);
+  const saves = new SaveSystem({ getItem: () => null, setItem() {}, removeItem() {} });
+  const v3 = saves.serialize(stateOf(env.game));
+  const v2 = {
+    ...v3, version: 2,
+    shadows: { army: v3.shadows.army.map(({ exp, gear, ...rest }) => rest) }, // định dạng v2: không exp / gear / squad / books
+  };
+  delete v2.expedition;
+  const store = new Map([[SAVE_KEY, JSON.stringify(v2)]]);
+  const { ok, state } = new SaveSystem({
+    getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k),
+  }).load();
+  assert.equal(ok, true);
+  assert.equal(state.shadows.size, 2);
+  assert.equal(state.shadows.squad.length, 2);
+  assert.deepEqual(state.shadows.books, { small: 0, medium: 0, large: 0 });
+  assert.equal(state.expedition.active, null);
+  assert.equal(state.shadows.army[0].exp, 0);
+  assert.deepEqual(state.shadows.army[0].gear, {});
+});
+
+test('TowerSystem: thắng nhận sách EXP theo bảng tầng, thua không nhận; sách vào kho sau trận', () => {
+  const tower = env2().game.tower;
+  assert.deepEqual(tower.resolveBattle({ floor: 1, victory: true }).books, { small: 1 });
+  assert.deepEqual(tower.resolveBattle({ floor: 1, victory: false }).books, {});
+  assert.deepEqual(tower.resolveBattle({ floor: 5, victory: true }).books, { medium: 1 });
+  const env = makeGame();
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'victory';
+  scene.stateTimer = 0;
+  scene.encounter.queue.length = 0;
+  scene.update(DT);
+  assert.equal(env.game.shadows.books.small, 1);
+  assert.deepEqual(env.changes[0].params.summary.books, { small: 1 });
+});
+
+function env2() {
+  return makeGame();
+}
+
+test('ResultScene: hiển thị sách EXP nhận được', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const summary = env.game.tower.resolveBattle({ floor: 5, victory: true });
+  summary.levelUp = env.game.progression.applyRewards({ exp: summary.exp, gold: summary.gold });
+  const scene = new ResultScene(env.game);
+  scene.enter({ summary });
+  assert.match(scene.panel.innerHTML, /Sách EXP vừa x1/);
+});
+
+test('ShadowSoldier: vẽ được ở mọi cấp bậc (vòng cấp bậc, vương miện)', () => {
+  const shadows = new ShadowSystem();
+  const ctx = fakeCtx();
+  for (const sourceId of Object.keys(SHADOW_SOURCES)) {
+    const record = shadows.recruit({ sourceId, name: sourceId, maxHp: 50, atk: 10, def: 2 });
+    const soldier = new ShadowSoldier(shadows.getCombatStats(record), 100, 100);
+    assert.doesNotThrow(() => soldier.render(ctx));
+    assert.equal(soldier.rankTier, Object.keys(SHADOW_RANKS).indexOf(SHADOW_SOURCES[sourceId].rank));
+  }
+});
+
+// ---- ShadowScene ----
+
+function shadowSceneEnv() {
+  installFakeDocument();
+  const env = armyEnv({ rng: () => 0 });
+  const scene = new ShadowScene(env.game);
+  env.scene = scene;
+  return env;
+}
+
+test('ShadowScene: liệt kê kho theo cấp bậc giảm dần, hiện đội hình và đặc quyền', () => {
+  const env = shadowSceneEnv();
+  const { shadows } = env.game;
+  shadows.recruit(GOBLIN_CORPSE);
+  shadows.recruit(SOVEREIGN);
+  shadows.recruit({ sourceId: 'orc', name: 'Orc', maxHp: 110, atk: 24, def: 5 });
+  env.scene.enter();
+  const html = env.scene.panel.innerHTML;
+  assert.match(html, /Kho quân bóng \(3\/30\)/);
+  assert.ok(html.indexOf('Bóng Veyrath') < html.indexOf('Bóng Orc') && html.indexOf('Bóng Orc') < html.indexOf('Bóng Goblin'));
+  assert.match(html, /Đại nguyên soái/);
+  assert.equal(env.scene.selectedId, shadows.army[1].id, 'chọn sẵn quân cấp cao nhất');
+  assert.match(html, /mang trang bị, dùng sách EXP, chỉ huy viễn chinh \(dẫn tối đa 5 quân\)/);
+  assert.match(html, /Trang bị/);
+  assert.match(html, /Sách kinh nghiệm/);
+});
+
+test('ShadowScene: quân thường không có mục trang bị / sách, ghi rõ chưa có đặc quyền', () => {
+  const env = shadowSceneEnv();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  env.scene.enter();
+  const html = env.scene.panel.innerHTML;
+  assert.doesNotMatch(html, /Sách kinh nghiệm/);
+  assert.doesNotMatch(html, /<h3>Trang bị<\/h3>/);
+  assert.match(html, /chưa có \(Nguyên soái trở lên mới có\)/);
+});
+
+test('ShadowScene: vào / rút khỏi đội hình, đội đầy thì nút vào đội bị khóa, mỗi thao tác tự lưu', () => {
+  const env = shadowSceneEnv();
+  const { shadows } = env.game;
+  const ids = Array.from({ length: 4 }, () => shadows.recruit(GOBLIN_CORPSE).id);
+  env.scene.enter();
+  env.scene.handleAction({ action: 'select', shadow: ids[3] });
+  assert.match(env.scene.panel.innerHTML, /data-action="squad_add"[^>]*disabled/);
+  const saves = env.saves.count;
+  env.scene.handleAction({ action: 'squad_remove', shadow: ids[0] });
+  assert.equal(shadows.squad.length, 2);
+  assert.equal(env.saves.count, saves + 1);
+  env.scene.handleAction({ action: 'squad_add', shadow: ids[3] });
+  assert.ok(shadows.isInSquad(ids[3]));
+  env.scene.handleAction({ action: 'squad_add', shadow: ids[0] });
+  assert.match(env.scene.panel.innerHTML, /Đội hình đã đầy/);
+});
+
+test('ShadowScene: giải tán cần bấm hai lần; chọn quân khác huỷ xác nhận', () => {
+  const env = shadowSceneEnv();
+  const { shadows } = env.game;
+  const a = shadows.recruit(GOBLIN_CORPSE);
+  const b = shadows.recruit(GOBLIN_CORPSE);
+  env.scene.enter();
+  env.scene.handleAction({ action: 'dismiss', shadow: a.id });
+  assert.equal(shadows.size, 2);
+  assert.match(env.scene.panel.innerHTML, /Bấm lần nữa/);
+  env.scene.handleAction({ action: 'select', shadow: b.id });
+  env.scene.handleAction({ action: 'dismiss', shadow: a.id });
+  assert.equal(shadows.size, 2, 'xác nhận đã bị hủy');
+  env.scene.handleAction({ action: 'dismiss', shadow: a.id });
+  assert.equal(shadows.size, 1);
+  assert.equal(shadows.get(a.id), null);
+});
+
+test('ShadowScene: Nguyên soái mặc đồ và dùng sách EXP qua giao diện', () => {
+  const env = shadowSceneEnv();
+  const { shadows, inventory } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  inventory.add('ironfang_blade');
+  shadows.addBooks({ medium: 1 });
+  env.scene.enter();
+  assert.match(env.scene.panel.innerHTML, /Mặc Lưỡi Nanh Sắt/);
+
+  env.scene.handleAction({ action: 'equip', item: 'ironfang_blade' });
+  assert.equal(marshal.gear.weapon, 'ironfang_blade');
+  assert.match(env.scene.panel.innerHTML, /data-action="unequip" data-slot="weapon"/);
+
+  env.scene.handleAction({ action: 'book', book: 'medium' });
+  assert.equal(shadows.books.medium, 0);
+  assert.ok(marshal.level > 1 || marshal.exp > 0);
+  env.scene.handleAction({ action: 'book', book: 'medium' });
+  assert.match(env.scene.panel.innerHTML, /Hết sách/);
+
+  env.scene.handleAction({ action: 'unequip', slot: 'weapon' });
+  assert.deepEqual(marshal.gear, {});
+});
+
+test('ShadowScene: đồ quân bóng đang mang không mặc được ở màn Nhân vật', () => {
+  installFakeDocument();
+  const env = armyEnv();
+  const { shadows, inventory, equipment } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  inventory.add('ironfang_blade');
+  shadows.equipGear(marshal.id, 'ironfang_blade', { inventory, equipment });
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /Bóng Tướng Orc Gruum đang mang/);
+  scene.handleAction({ action: 'equip', item: 'ironfang_blade' });
+  assert.equal(equipment.isEquipped('ironfang_blade'), false);
+  scene.handleAction({ action: 'shadows' });
+  assert.deepEqual(env.changes.at(-1), { name: 'shadows', params: undefined });
+});
+
+test('ShadowScene: viễn chinh qua giao diện - chọn chỉ huy, quân, tầng, xuất quân, đếm giờ, nhận thưởng', () => {
+  const env = shadowSceneEnv();
+  const { shadows, progression } = env.game;
+  const marshal = shadows.recruit(ORC_WARLORD);
+  const a = shadows.recruit(GOBLIN_CORPSE);
+  env.scene.enter();
+  let html = env.scene.panel.innerHTML;
+  assert.match(html, /Viễn chinh/);
+  assert.match(html, /data-action="commander"/);
+  assert.doesNotMatch(html, /data-action="dispatch"/, 'chưa chọn chỉ huy thì chưa xuất quân được');
+
+  env.scene.handleAction({ action: 'commander', shadow: marshal.id });
+  env.scene.handleAction({ action: 'member', shadow: a.id });
+  env.scene.handleAction({ action: 'floor', floor: '2' });
+  html = env.scene.panel.innerHTML;
+  assert.match(html, /Quân đi cùng \(1\/3\)/);
+  assert.match(html, /Tầng 2: tỉ lệ thắng/);
+  assert.match(html, /data-action="dispatch"/);
+
+  env.scene.handleAction({ action: 'dispatch' });
+  html = env.scene.panel.innerHTML;
+  assert.match(html, /Viễn chinh đang diễn ra/);
+  assert.match(html, /Còn 1:40/);
+  assert.match(html, /data-action="claim" disabled/);
+  assert.match(html, /Bóng Tướng Orc Gruum \[Viễn chinh\]|\[Viễn chinh\]/);
+  env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
+  env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
+  assert.equal(shadows.size, 2, 'đang viễn chinh thì không giải tán được');
+
+  // Đồng hồ chạy: màn tự vẽ lại khi số giây đổi
+  env.clock.advance(5);
+  env.scene.update(DT);
+  assert.match(env.scene.panel.innerHTML, /Còn 1:35/);
+  env.clock.advance(1000);
+  env.scene.update(DT);
+  assert.match(env.scene.panel.innerHTML, /Đã về tới nơi/);
+
+  env.scene.handleAction({ action: 'claim' });
+  assert.match(env.scene.panel.innerHTML, /Thắng tầng 2!/);
+  assert.ok(progression.gold > 0);
+  assert.equal(env.game.expedition.active, null);
+  assert.doesNotMatch(env.scene.panel.innerHTML, /Viễn chinh đang diễn ra/);
+});
+
+test('ShadowScene: chưa có chỉ huy thì chỉ hiện gợi ý; Esc / V về tháp; vẽ nền không lỗi', () => {
+  const env = shadowSceneEnv();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  env.scene.enter();
+  assert.match(env.scene.panel.innerHTML, /Thu phục được Nguyên soái hoặc Đại nguyên soái/);
+  assert.doesNotThrow(() => env.scene.render(fakeCtx()));
+  env.game.width = 960;
+  env.pressed.add('KeyV');
+  env.game.input = { wasPressed: (c) => env.pressed.has(c) };
+  env.scene.update(DT);
+  assert.deepEqual(env.changes.at(-1), { name: 'tower', params: undefined });
+  env.scene.exit();
+  assert.equal(env.scene.panel, null);
+});
+
+test('ShadowScene: kho trống và chưa vượt tầng nào vẫn dựng được', () => {
+  const env = shadowSceneEnv();
+  env.game.tower.highestCleared = 0;
+  env.scene.enter();
+  assert.match(env.scene.panel.innerHTML, /Kho trống/);
+  assert.equal(env.scene.selectedId, null);
+  env.scene.handleAction({ action: 'squad_add', shadow: 'x' });
+  env.scene.handleAction({ action: 'equip', item: 'ironfang_blade' });
 });

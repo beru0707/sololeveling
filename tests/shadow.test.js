@@ -11,7 +11,7 @@ import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
 import { Monster } from '../src/entities/Monster.js';
 import { Player } from '../src/entities/Player.js';
 import {
-  MAX_SHADOW_ARMY, SHADOW_SOURCES, SHADOW_ROLES, SHADOW_RANKS,
+  MAX_SHADOW_STORAGE, MAX_SQUAD, SHADOW_SOURCES, SHADOW_ROLES, SHADOW_RANKS,
 } from '../src/data/shadowData.js';
 import { MONSTERS } from '../src/data/monsterData.js';
 import { BOSSES } from '../src/data/bossData.js';
@@ -37,7 +37,8 @@ test('Dữ liệu: mọi nguồn Arise có vai trò, cấp bậc hợp lệ và 
   }
   // Đủ bốn vai trò theo thiết kế
   assert.deepEqual(Object.keys(SHADOW_ROLES).sort(), ['assassin', 'damage_dealer', 'mage', 'tank']);
-  assert.equal(MAX_SHADOW_ARMY, 3);
+  assert.equal(MAX_SQUAD, 3);
+  assert.ok(MAX_SHADOW_STORAGE > MAX_SQUAD, 'kho lớn hơn đội hình');
 });
 
 // ---- ShadowSystem ----
@@ -52,8 +53,8 @@ test('recruit: chỉ số = gốc x vai trò x cấp bậc x SHADOW_POWER, ghi �
   assert.equal(shadows.size, 1);
 });
 
-test('đội hình tối đa 3: đầy thì không thu nạp thêm; loại quái lạ bị từ chối', () => {
-  const shadows = new ShadowSystem();
+test('kho đầy thì không thu nạp thêm; loại quái lạ bị từ chối', () => {
+  const shadows = new ShadowSystem({ storageSize: 3 });
   for (let i = 0; i < 3; i += 1) assert.ok(shadows.recruit(GOBLIN));
   assert.equal(shadows.hasRoom, false);
   assert.equal(shadows.recruit(GOBLIN), null);
@@ -111,6 +112,7 @@ test('dismiss: giải tán đúng quân bóng, mở lại chỗ trong đội', (
   assert.equal(shadows.dismiss(a.id), true);
   assert.equal(shadows.dismiss(a.id), false);
   assert.equal(shadows.size, 2);
+  assert.equal(shadows.squad.length, 2);
   assert.equal(shadows.hasRoom, true);
   const again = shadows.recruit(GOBLIN);
   assert.notEqual(again.id, a.id, 'id không được dùng lại');
@@ -142,7 +144,7 @@ test('fromData: làm sạch dữ liệu sai, cắt theo sức chứa, ném lỗi
       { sourceId: 'goblin', name: 123, level: 1, base: { maxHp: 20, atk: 5, def: 0 } },
       { sourceId: 'goblin', level: 1, base: { maxHp: 20, atk: 5, def: 0 } }, // vượt sức chứa
     ],
-  });
+  }, { storageSize: 3 });
   assert.equal(loaded.size, 3);
   assert.deepEqual(loaded.army.map((r) => r.sourceId), ['orc', 'wolf', 'goblin']);
   assert.deepEqual(loaded.army[0].base, { maxHp: 1, atk: 1, def: 1_000_000 });

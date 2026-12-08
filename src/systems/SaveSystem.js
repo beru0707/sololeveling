@@ -1,24 +1,35 @@
 // Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
 //
-// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows }.
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition }.
 // Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
 // (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
 //
-// "state" là { tower, progression, inventory, equipment, shadows } lấy từ Game.getState().
+// "state" là { tower, progression, inventory, equipment, shadows, expedition } lấy từ Game.getState().
 
 import { TowerSystem } from './TowerSystem.js';
 import { ProgressionSystem } from './ProgressionSystem.js';
 import { InventorySystem } from './InventorySystem.js';
 import { EquipmentSystem } from './EquipmentSystem.js';
 import { ShadowSystem } from './ShadowSystem.js';
+import { ExpeditionSystem } from './ExpeditionSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
 const MIGRATIONS = {
   // v1 -> v2: thêm quân bóng (save cũ bắt đầu với đội hình trống)
   1: (data) => ({ ...data, shadows: { army: [] } }),
+  // v2 -> v3: kho + đội hình + sách EXP + trang bị quân bóng, viễn chinh.
+  // Quân cũ (tối đa 3) vào đội hình như trước; mọi trường mới có mặc định an toàn.
+  2: (data) => {
+    const army = Array.isArray(data.shadows?.army) ? data.shadows.army : [];
+    return {
+      ...data,
+      shadows: { ...data.shadows, army, squad: army.map((record) => record?.id).filter(Boolean), books: {} },
+      expedition: { active: null },
+    };
+  },
 };
 
 /** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */
@@ -51,6 +62,7 @@ export class SaveSystem {
       inventory: state.inventory.toData(),
       equipment: state.equipment.toData(),
       shadows: state.shadows.toData(),
+      expedition: state.expedition.toData(),
     };
   }
 
@@ -115,12 +127,16 @@ export class SaveSystem {
   /** Dựng các hệ thống mới từ dữ liệu; ném lỗi nếu thiếu phần bắt buộc. */
   deserialize(data) {
     const inventory = InventorySystem.fromData(data.inventory);
+    const equipment = EquipmentSystem.fromData(data.equipment, inventory);
+    const shadows = ShadowSystem.fromData(data.shadows);
+    shadows.reconcileGear({ inventory, equipment }); // Món đồ trùng / không có trong túi bị gỡ khỏi quân bóng
     return {
       tower: TowerSystem.fromData(data.tower),
       progression: ProgressionSystem.fromData(data.progression),
       inventory,
-      equipment: EquipmentSystem.fromData(data.equipment, inventory),
-      shadows: ShadowSystem.fromData(data.shadows),
+      equipment,
+      shadows,
+      expedition: ExpeditionSystem.fromData(data.expedition, shadows),
     };
   }
 

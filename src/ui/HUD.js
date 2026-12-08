@@ -27,7 +27,7 @@ export function renderHUD(ctx, info) {
     ctx.fillStyle = '#b36bff';
     ctx.font = '12px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`Quân bóng: ${shadowStatus.alive}/${shadowStatus.total} (tối đa ${shadowStatus.max})`, 16, 78);
+    ctx.fillText(`Quân bóng: ${shadowStatus.alive}/${shadowStatus.total} (đội ${shadowStatus.max}, kho ${shadowStatus.stored ?? shadowStatus.total})`, 16, 78);
     ctx.restore();
   }
 

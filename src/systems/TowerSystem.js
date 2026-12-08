@@ -104,6 +104,7 @@ export class TowerSystem {
       exp: 0,
       gold: 0,
       equipment: [],
+      books: {},
       firstClear: false,
       nextFloor: floor,
       towerComplete: false,
@@ -120,6 +121,7 @@ export class TowerSystem {
     summary.floorGold = data.goldReward;
     summary.exp = killExp + data.expReward;
     summary.gold = killGold + data.goldReward;
+    summary.books = { ...(data.bookReward ?? {}) };
 
     const equipmentId = data.equipmentReward;
     if (equipmentId && !this.claimedEquipment.has(equipmentId)) {

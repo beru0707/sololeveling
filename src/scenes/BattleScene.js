@@ -15,7 +15,7 @@ import { BossAISystem } from '../systems/BossAISystem.js';
 import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
-import { CORPSE_LIFETIME } from '../data/shadowData.js';
+import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
 import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
@@ -104,8 +104,9 @@ export class BattleScene {
   /** Triệu quân bóng trong đội hình ra đứng quanh người chơi (hồi đầy máu mỗi trận). */
   spawnShadows() {
     const { shadows } = this.game;
-    this.shadows = shadows.army.map((record, index) => {
-      const offsetX = (index - (shadows.size - 1) / 2) * 50;
+    const squad = shadows.getSquad();
+    this.shadows = squad.map((record, index) => {
+      const offsetX = (index - (squad.length - 1) / 2) * 50;
       const soldier = new ShadowSoldier(
         shadows.getCombatStats(record),
         clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
@@ -162,7 +163,7 @@ export class BattleScene {
       maxHp: monster.maxHp,
       atk: monster.atk,
       def: monster.def,
-      life: CORPSE_LIFETIME,
+      life: SHADOW_SOURCES[monster.typeId].corpseLife ?? CORPSE_LIFETIME,
       consumed: false,
     });
   }
@@ -183,7 +184,7 @@ export class BattleScene {
   tryArise(corpse) {
     const { shadows } = this.game;
     if (!shadows.hasRoom) {
-      this.effects.addText(corpse.x, corpse.y, `Đội hình đã đầy (${shadows.size}/${shadows.maxSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
+      this.effects.addText(corpse.x, corpse.y, `Kho quân bóng đã đầy (${shadows.size}/${shadows.storageSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
       return false;
     }
 
@@ -195,10 +196,12 @@ export class BattleScene {
     }
 
     const record = shadows.recruit(corpse);
-    const soldier = new ShadowSoldier(shadows.getCombatStats(record), corpse.x, corpse.y);
-    this.shadows.push(soldier);
-    this.effects.addRing(corpse.x, corpse.y, 90, '#b36bff', 0.7);
-    this.effects.addText(corpse.x, corpse.y, `ARISE! ${soldier.name}`, { color: '#d9b8ff', size: 18, life: 1.6 });
+    const stats = shadows.getCombatStats(record);
+    const inSquad = shadows.isInSquad(record.id);
+    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y)); // Đội đầy thì về kho
+    this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
+    this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
+    if (!inSquad) this.effects.addText(corpse.x, corpse.y + 18, 'Đội hình đầy: đã cất vào kho', { color: '#e8c35a', size: 13, life: 1.6 });
     return true;
   }
 
@@ -383,6 +386,7 @@ export class BattleScene {
     const { progression, inventory } = this.game;
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     summary.equipment.forEach((itemId) => inventory.add(itemId));
+    this.game.shadows.addBooks(summary.books); // Sách EXP cho quân bóng (rỗng khi thua)
     summary.shadowLevelUps = summary.victory ? this.game.shadows.levelUpAfterVictory(progression.level) : [];
     this.game.save();
     this.game.scenes.change('result', { summary });
@@ -407,7 +411,7 @@ export class BattleScene {
     const ariseUnlocked = progression.isSkillUnlocked(ARISE_SKILL_ID);
     renderHUD(ctx, {
       shadowStatus: ariseUnlocked || shadows.size > 0
-        ? { alive: this.shadows.filter((shadow) => !shadow.isDead).length, total: shadows.size, max: shadows.maxSize }
+        ? { alive: this.shadows.filter((shadow) => !shadow.isDead).length, total: shadows.getSquad().length, max: shadows.squadSize, stored: shadows.size }
         : null,
       progress: { level: progression.level, exp: progression.exp, expToNext: progression.expToNext },
       isSkillUnlocked: (skillId) => progression.isSkillUnlocked(skillId),

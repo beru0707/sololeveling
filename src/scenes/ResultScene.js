@@ -2,6 +2,7 @@
 // Nhận `summary` từ TowerSystem.resolveBattle(); không tự tính toán gì.
 
 import { EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
 
 export class ResultScene {
   constructor(game) {
@@ -43,6 +44,10 @@ export class ResultScene {
       rows.push(`<li>EXP giữ lại: <b class="exp">${s.exp}</b> (một nửa số đã kiếm)</li>`);
       rows.push(`<li>Vàng giữ lại: <b class="gold">${s.gold}</b></li>`);
     }
+
+    const bookNames = Object.entries(s.books ?? {}).filter(([, n]) => n > 0)
+      .map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`);
+    if (s.victory && bookNames.length > 0) rows.push(`<li>Sách EXP quân bóng: <b class="exp">${bookNames.join(', ')}</b></li>`);
 
     const up = s.levelUp;
     const levelNote = up && up.levelsGained > 0

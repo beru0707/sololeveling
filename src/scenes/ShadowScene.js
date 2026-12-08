@@ -1,0 +1,345 @@
+// Màn Kho quân bóng: kho chứa, đội hình ra trận, trang bị và sách EXP (Nguyên soái trở lên), viễn chinh.
+// Giao diện HTML/CSS; mọi thay đổi dữ liệu đi qua ShadowSystem / ExpeditionSystem rồi tự lưu.
+
+import { SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS } from '../data/shadowData.js';
+import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+
+const REASONS = {
+  rank: 'Cấp bậc chưa đủ (cần Nguyên soái trở lên).',
+  missing: 'Món đồ không có trong túi.',
+  player: 'Nhân vật chính đang mặc món này.',
+  taken: 'Quân bóng khác đang mang món này.',
+  empty: 'Hết sách.',
+  cap: 'Đã đạt cấp tối đa.',
+  invalid: 'Thao tác không hợp lệ.',
+  active: 'Đang có một cuộc viễn chinh.',
+  floor: 'Chỉ viễn chinh được tầng đã vượt qua.',
+  commander: 'Chỉ huy không hợp lệ.',
+  members: 'Danh sách quân đi cùng không hợp lệ.',
+};
+
+export function formatTime(seconds) {
+  const total = Math.ceil(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export class ShadowScene {
+  constructor(game) {
+    this.game = game;
+    this.panel = null;
+    this.selectedId = null;
+    this.confirmDismiss = null; // id đang chờ xác nhận giải tán
+    this.commanderId = null; // Chỉ huy đang chọn để xuất quân
+    this.memberIds = []; // Quân đi cùng đang chọn
+    this.floor = 1; // Tầng viễn chinh đang chọn
+    this.message = '';
+    this.shownSeconds = null; // Giây còn lại đang hiển thị, để chỉ vẽ lại khi đổi
+  }
+
+  enter() {
+    const panel = document.createElement('div');
+    panel.className = 'status-panel';
+    panel.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-action]');
+      if (target && !target.disabled) this.handleAction(target.dataset);
+    });
+    this.game.uiLayer.appendChild(panel);
+    this.panel = panel;
+    const first = this.sortedArmy()[0];
+    this.selectedId = first ? first.id : null;
+    this.floor = Math.max(1, Math.min(this.game.tower.highestCleared, this.floor));
+    this.refresh();
+  }
+
+  exit() {
+    this.panel?.remove();
+    this.panel = null;
+  }
+
+  /** Kho sắp theo cấp bậc giảm dần, rồi cấp độ giảm dần. */
+  sortedArmy() {
+    const { shadows } = this.game;
+    return [...shadows.army].sort((a, b) =>
+      shadows.getRankOrder(b) - shadows.getRankOrder(a) || b.level - a.level);
+  }
+
+  handleAction({ action, shadow, item, slot, book, floor }) {
+    const { shadows, equipment, inventory, progression, expedition, tower, scenes } = this.game;
+    this.message = '';
+    let changed = true;
+
+    if (action === 'back') {
+      scenes.change('tower');
+      return;
+    }
+    if (action === 'select') {
+      this.selectedId = shadow;
+      this.confirmDismiss = null;
+      changed = false;
+    } else if (action === 'squad_add') {
+      if (!shadows.addToSquad(shadow)) this.message = `Đội hình đã đầy (${shadows.squadSize}).`;
+    } else if (action === 'squad_remove') {
+      shadows.removeFromSquad(shadow);
+    } else if (action === 'dismiss') {
+      // Giải tán không hoàn tác được: bấm lần hai mới thực hiện
+      if (this.confirmDismiss !== shadow) {
+        this.confirmDismiss = shadow;
+        this.refresh();
+        return;
+      }
+      if (shadows.dismiss(shadow)) {
+        if (this.commanderId === shadow) this.commanderId = null;
+        this.memberIds = this.memberIds.filter((id) => id !== shadow);
+        if (this.selectedId === shadow) this.selectedId = this.sortedArmy()[0]?.id ?? null;
+      } else {
+        this.message = 'Không giải tán được quân đang viễn chinh.';
+      }
+    } else if (action === 'equip') {
+      const result = shadows.equipGear(this.selectedId, item, { inventory, equipment });
+      if (!result.ok) this.message = REASONS[result.reason];
+    } else if (action === 'unequip') {
+      shadows.unequipGear(this.selectedId, slot);
+    } else if (action === 'book') {
+      const result = shadows.useBook(this.selectedId, book, progression.level);
+      if (!result.ok) this.message = REASONS[result.reason];
+      else this.message = result.levelsGained > 0 ? `Lên cấp ${result.level}!` : `+${SHADOW_EXP_BOOKS[book].exp} EXP`;
+    } else if (action === 'commander') {
+      this.commanderId = this.commanderId === shadow ? null : shadow;
+      this.memberIds = [];
+      changed = false;
+    } else if (action === 'member') {
+      this.memberIds = this.memberIds.includes(shadow)
+        ? this.memberIds.filter((id) => id !== shadow)
+        : [...this.memberIds, shadow];
+      changed = false;
+    } else if (action === 'floor') {
+      this.floor = Number(floor);
+      changed = false;
+    } else if (action === 'dispatch') {
+      const result = expedition.dispatch(this.floor, this.commanderId, this.memberIds, tower);
+      if (!result.ok) this.message = REASONS[result.reason];
+      else {
+        this.commanderId = null;
+        this.memberIds = [];
+        this.message = 'Đã xuất quân!';
+      }
+    } else if (action === 'claim') {
+      const result = expedition.claim({ progression });
+      if (!result) this.message = 'Chưa về tới nơi.';
+      else this.message = this.describeClaim(result);
+    }
+
+    if (changed) this.game.save();
+    this.confirmDismiss = null; // Lần bấm Giải tán đầu tiên đã return ở trên
+    this.refresh();
+  }
+
+  describeClaim(result) {
+    if (!result.success) return `Viễn chinh tầng ${result.floor} thất bại (tỉ lệ thắng ${Math.round(result.chance * 100)}%). Quân đã trở về an toàn.`;
+    const books = Object.entries(result.books).map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`).join(', ');
+    const ups = result.levelUps.map((x) => `${x.name} Lv ${x.level}`).join(', ');
+    return `Thắng tầng ${result.floor}! +${result.gold} vàng, +${result.exp} EXP mỗi quân${books ? `, ${books}` : ''}${ups ? `. Lên cấp: ${ups}` : ''}.`;
+  }
+
+  // ---------- Vẽ giao diện ----------
+
+  refresh() {
+    const { shadows, progression } = this.game;
+    this.shownSeconds = this.game.expedition.getStatus()?.remaining ?? null;
+    const message = this.message ? `<p class="level-up">${this.message}</p>` : '';
+    this.panel.innerHTML = `
+      <h2 class="panel-title">KHO QUÂN BÓNG</h2>
+      ${message}
+      <div class="status-layout">
+        <section class="status-col">
+          ${this.storageHtml()}
+        </section>
+        <section class="status-col">
+          ${this.detailHtml()}
+          ${this.expeditionHtml()}
+        </section>
+      </div>
+      <div class="tower-footer">
+        <span>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội hình: <b class="exp">${shadows.squad.length}/${shadows.squadSize}</b>   Vàng: <b class="gold">${progression.gold}</b></span>
+        <button class="menu-btn small" data-action="back">Quay lại tháp</button>
+      </div>
+    `;
+  }
+
+  tag(text, color) {
+    return `<small style="color:${color}">[${text}]</small>`;
+  }
+
+  storageHtml() {
+    const { shadows } = this.game;
+    const rows = this.sortedArmy().map((record) => {
+      const rank = shadows.getRank(record);
+      const role = SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
+      const selected = record.id === this.selectedId ? ' style="outline:1px solid var(--accent-glow)"' : '';
+      const marks = [
+        shadows.isBusy(record.id) ? this.tag('Viễn chinh', '#e8c35a') : '',
+        shadows.isInSquad(record.id) ? this.tag('Đội hình', '#6fd08c') : '',
+      ].join(' ');
+      return `<li${selected}><span class="item-name" style="color:${rank.color}">${record.name} ${marks}
+        <small>${rank.name} - ${role.name} - Lv ${record.level}</small></span>
+        <button class="menu-btn small" data-action="select" data-shadow="${record.id}">Chọn</button></li>`;
+    });
+    const books = Object.values(SHADOW_EXP_BOOKS)
+      .map((book) => `${book.name}: <b class="exp">${shadows.books[book.id]}</b>`).join(' | ');
+    return `
+      <div class="status-box">
+        <h3>Kho quân bóng (${shadows.size}/${shadows.storageSize})</h3>
+        <p class="exp-line">Đội hình ra trận: ${shadows.squad.length}/${shadows.squadSize}. Sách EXP: ${books}</p>
+        <ul class="stat-list">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
+      </div>`;
+  }
+
+  detailHtml() {
+    const { shadows } = this.game;
+    const record = this.selectedId ? shadows.get(this.selectedId) : null;
+    if (!record) return '<div class="status-box"><h3>Chi tiết</h3><p>Chọn một quân bóng trong kho.</p></div>';
+
+    const stats = shadows.getCombatStats(record);
+    const rank = shadows.getRank(record);
+    const busy = shadows.isBusy(record.id);
+    const inSquad = shadows.isInSquad(record.id);
+    const squadButton = inSquad
+      ? `<button class="menu-btn small" data-action="squad_remove" data-shadow="${record.id}">Rút khỏi đội</button>`
+      : `<button class="menu-btn small" data-action="squad_add" data-shadow="${record.id}" ${busy || !shadows.squadHasRoom ? 'disabled' : ''}>Vào đội hình</button>`;
+    const dismissLabel = this.confirmDismiss === record.id ? 'Bấm lần nữa' : 'Giải tán';
+    const privileges = [
+      rank.canEquip ? 'mang trang bị' : null,
+      rank.canUseBooks ? 'dùng sách EXP' : null,
+      rank.commandSize ? `chỉ huy viễn chinh (dẫn tối đa ${rank.commandSize} quân)` : null,
+    ].filter(Boolean);
+
+    return `
+      <div class="status-box">
+        <h3 style="color:${rank.color}">${record.name} - ${rank.name}</h3>
+        <p>${stats.roleName}, Lv ${stats.level}${stats.level < this.game.progression.level + (rank.levelCapBonus ?? 0) ? `, EXP ${stats.exp}/${stats.expToNext}` : ' (tối đa)'}</p>
+        <p>HP ${stats.maxHp}, ATK ${stats.atk}, DEF ${stats.def}, Chí mạng ${(stats.crit * 100).toFixed(0)}%</p>
+        <p class="bonus-line">Đặc quyền: ${privileges.length ? privileges.join(', ') : 'chưa có (Nguyên soái trở lên mới có)'}</p>
+        <p>${squadButton}
+        <button class="menu-btn small" data-action="dismiss" data-shadow="${record.id}" ${busy ? 'disabled' : ''}>${dismissLabel}</button></p>
+        ${rank.canEquip ? this.gearHtml(record) : ''}
+        ${rank.canUseBooks ? this.booksHtml() : ''}
+      </div>`;
+  }
+
+  gearHtml(record) {
+    const { shadows, inventory, equipment } = this.game;
+    const rows = SLOTS.map((slot) => {
+      const worn = record.gear[slot] ? EQUIPMENT[record.gear[slot]] : null;
+      const options = inventory.list(slot)
+        .filter((item) => item.id !== record.gear[slot])
+        .map((item) => {
+          const owner = shadows.getGearOwner(item.id);
+          const blocked = equipment.isEquipped(item.id) ? 'Nhân vật đang mặc' : owner ? `${owner.name} đang mang` : '';
+          return blocked
+            ? `<small>${item.name} (${blocked})</small>`
+            : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}</button>`;
+        });
+      const current = worn
+        ? `<span style="color:${RARITIES[worn.rarity].color}">${worn.name}</span> <small>${this.itemStats(worn)}</small>
+           <button class="menu-btn small" data-action="unequip" data-slot="${slot}">Tháo</button>`
+        : '<small>(trống)</small>';
+      return `<li><span>${SLOT_NAMES[slot]}</span>${current}</li>${options.length ? `<li><small></small><span>${options.join(' ')}</span></li>` : ''}`;
+    });
+    return `<h3>Trang bị</h3><ul class="stat-list">${rows.join('')}</ul>`;
+  }
+
+  itemStats(item) {
+    const parts = [];
+    if (item.atk) parts.push(`ATK +${item.atk}`);
+    if (item.def) parts.push(`DEF +${item.def}`);
+    if (item.hp) parts.push(`HP +${item.hp}`);
+    if (item.crit) parts.push(`Chí mạng +${Math.round(item.crit * 100)}%`);
+    return parts.join(', ');
+  }
+
+  booksHtml() {
+    const { shadows } = this.game;
+    const rows = Object.values(SHADOW_EXP_BOOKS).map((book) => `<li><span>${book.name} <small>(+${book.exp} EXP)</small></span>
+      <b class="exp">${shadows.books[book.id]}</b>
+      <button class="menu-btn small" data-action="book" data-book="${book.id}" ${shadows.books[book.id] > 0 ? '' : 'disabled'}>Dùng</button></li>`);
+    return `<h3>Sách kinh nghiệm</h3><ul class="stat-list">${rows.join('')}</ul>`;
+  }
+
+  expeditionHtml() {
+    const { shadows, expedition, tower } = this.game;
+    const status = expedition.getStatus();
+    const commanders = shadows.army.filter((r) => expedition.canCommand(r));
+    if (!status && commanders.length === 0) {
+      return `<div class="status-box"><h3>Viễn chinh</h3>
+        <p><small>Thu phục được Nguyên soái hoặc Đại nguyên soái (từ boss) để dẫn quân đi chinh chiến mà không cần nhân vật.</small></p></div>`;
+    }
+    if (status) return this.activeExpeditionHtml(status);
+
+    const cleared = tower.highestCleared;
+    const commander = this.commanderId ? shadows.get(this.commanderId) : null;
+    const commanderButtons = commanders.map((r) => `<button class="menu-btn small" data-action="commander" data-shadow="${r.id}" ${shadows.isBusy(r.id) ? 'disabled' : ''}>${r.id === this.commanderId ? '✔ ' : ''}${r.name}</button>`).join(' ');
+    let membersHtml = '';
+    let preview = '';
+    if (commander) {
+      const limit = expedition.getCommandSize(commander);
+      const candidates = this.sortedArmy().filter((r) => r.id !== commander.id && !shadows.isBusy(r.id));
+      membersHtml = `<p>Quân đi cùng (${this.memberIds.length}/${limit}):</p>
+        <ul class="stat-list">${candidates.map((r) => {
+          const on = this.memberIds.includes(r.id);
+          const full = !on && this.memberIds.length >= limit;
+          return `<li><span style="color:${shadows.getRank(r).color}">${r.name} <small>Lv ${r.level}</small></span>
+            <button class="menu-btn small" data-action="member" data-shadow="${r.id}" ${full ? 'disabled' : ''}>${on ? 'Bỏ' : 'Chọn'}</button></li>`;
+        }).join('') || '<li><small>Không còn quân nào khác.</small></li>'}</ul>`;
+      if (cleared >= 1) {
+        const ids = [commander.id, ...this.memberIds];
+        const chance = Math.round(expedition.getChance(this.floor, ids) * 100);
+        preview = `<p>Tầng ${this.floor}: tỉ lệ thắng <b class="exp">${chance}%</b>, mất ${formatTime(expedition.getDuration(this.floor))}.
+          Sức mạnh ${Math.round(expedition.getPartyPower(ids))} / yêu cầu ${Math.round(expedition.getRequirement(this.floor))}.</p>
+          <button class="menu-btn small" data-action="dispatch">Xuất quân</button>`;
+      }
+    }
+    const floorButtons = Array.from({ length: cleared }, (_, i) => i + 1)
+      .map((f) => `<button class="menu-btn small" data-action="floor" data-floor="${f}">${f === this.floor ? '✔ ' : ''}Tầng ${f}</button>`).join(' ');
+    return `
+      <div class="status-box">
+        <h3>Viễn chinh</h3>
+        <p><small>Chỉ huy là Nguyên soái / Đại nguyên soái; quân tham gia rời đội hình cho tới khi về. Thắng: vàng, EXP quân, sách EXP.</small></p>
+        <p>Chỉ huy: ${commanderButtons}</p>
+        ${cleared >= 1 ? `<p>Tầng: ${floorButtons}</p>` : '<p><small>Cần vượt qua ít nhất 1 tầng.</small></p>'}
+        ${membersHtml}
+        ${preview}
+      </div>`;
+  }
+
+  activeExpeditionHtml(status) {
+    const { shadows } = this.game;
+    const names = [status.commanderId, ...status.memberIds].map((id) => shadows.get(id)?.name).filter(Boolean).join(', ');
+    return `
+      <div class="status-box">
+        <h3>Viễn chinh đang diễn ra</h3>
+        <p>Tầng ${status.floor}: ${names}</p>
+        <p data-role="eta">${status.ready ? 'Đã về tới nơi!' : `Còn ${formatTime(status.remaining)}`}</p>
+        <button class="menu-btn small" data-action="claim" ${status.ready ? '' : 'disabled'}>Nhận thưởng</button>
+      </div>`;
+  }
+
+  update() {
+    const { input, scenes, expedition } = this.game;
+    if (input.wasPressed('Escape') || input.wasPressed('KeyV')) {
+      scenes.change('tower');
+      return;
+    }
+    // Đồng hồ đếm ngược: chỉ vẽ lại khi số giây hiển thị đổi
+    const status = expedition.getStatus();
+    if (status && this.shownSeconds !== null && Math.ceil(status.remaining) !== Math.ceil(this.shownSeconds)) this.refresh();
+  }
+
+  render(ctx) {
+    const { width, height } = this.game;
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, '#120d26');
+    gradient.addColorStop(1, '#07060d');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+  }
+}
