@@ -79,6 +79,7 @@ export class BattleScene {
       progression.getCombatStats(equipment.getBonus()),
     );
     this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
+    this.player.setWalkSheet(this.game.assets?.getImage('player_walk'), this.game.assets?.getFlash('player_walk'));
     this.monsters = [];
     this.corpses = [];
     this.spawnShadows();

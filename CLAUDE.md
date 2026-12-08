@@ -13,6 +13,7 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 ## Quy tắc bất di bất dịch
 
 1. **Giữ nguyên đồ họa gốc của nhân vật** (Sung Jin-Woo chibi, ảnh gốc 2048x2048 do người dùng cung cấp): không vẽ lại, đổi kiểu hay thay bằng hình khác. `assets/sprites/player.png` là bản cắt (x 351..1841, toàn chiều cao) của ảnh gốc, thu nhỏ còn 466x640 bằng alpha nhân sẵn để không viền trắng; tỉ lệ 233:320 nên `PLAYER_SPRITE.anchorX` vẫn đúng. Nếu cần đổi độ phân giải, làm lại từ ảnh gốc, giữ đúng vùng cắt và tỉ lệ. Trang bị chỉ đổi chỉ số, không đổi hình nhân vật.
+   - **Hai ảnh người dùng cung cấp (2026-12-08)**: ảnh đơn 2048x2048 và bảng sprite 4x4 (4096x4096, 16 khung đi bộ, cùng nhân vật). `assets/sprites/player.png` nay là 745x1024 (cùng vùng cắt x 351..1841, tỉ lệ 233:320) dùng cho menu, màn Nhân vật và dự phòng; `assets/sprites/player_walk.png` là bảng 4x4 khung 366x480 đã cắt chung một hộp (bàn chân thẳng hàng, alpha nhân sẵn). Thông số animation ở `PLAYER_WALK` trong `assetManifest.js` (fps 16, khung đứng yên `idleFrame` 4, `height` 81, `anchorX` 0.378). Bảng chỉ có một hướng nhìn nên lật ngang khi quay trái.
    - Độ nét: `Game.resize()` đặt canvas theo kích thước hiển thị và devicePixelRatio (tọa độ game vẫn 960x540), `Game.render` bật `imageSmoothingQuality = 'high'`. Đừng quay lại canvas cố định 960x540 vì CSS phóng to sẽ làm nhòe.
 2. Tách data khỏi logic, UI khỏi gameplay. Mỗi hệ thống một việc (Player không tự tính sát thương, lên cấp, lưu game).
 3. Không viết điều kiện riêng cho từng tầng/kỹ năng trong code; thêm vào bảng dữ liệu trong `src/data/`.
@@ -111,6 +112,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 
 ## Việc tiếp theo
 
+0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
 1. Chơi thử trên trình duyệt thật: cảm giác Arise (boss 3 lần thử, xác 12 s), tỉ lệ rơi bậc hiếm, giao diện Kho quân bóng (nhiều quân, cuộn danh sách), cân bằng (`SHADOW_POWER`, tỉ lệ Arise, hệ số bậc, công thức viễn chinh, lượng sách EXP).
 2. Kỹ năng riêng cho quân bóng (hiện chỉ có đòn đánh thường); thăng bậc / hợp nhất quân; hồi sinh giữa trận.
 3. Hình quân bóng riêng đẹp hơn (hiện vẽ bằng code); hỏi người dùng trước nếu cần ảnh.
@@ -126,3 +128,4 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - **2026-12-08 (Phase 6: Arise boss)**: Người dùng yêu cầu bậc hiếm (Tướng / Nguyên soái / Đại nguyên soái) chỉ ra khi Arise boss tầng, boss được thử tối đa 3 lần khi thất bại, xác suất cân bằng. Làm: `rankRoll`, `ariseAttempts`, `attemptBonus` trong `SHADOW_SOURCES`; `record.rank`; quái thường đổi về bậc thấp; save v4 + migration. 181 test pass. Chưa thử trên trình duyệt thật.
 - **2026-12-08 (làm đẹp giao diện)**: Theo bản góp ý của người dùng. Menu 2 cột (nhân vật gốc trước cổng bóng, bụi mana, nút chính theo save, dải phím ở chân); Tháp có tên và trạng thái từng tầng, thẻ chi tiết chia khối, thanh trạng thái có báo điểm chưa dùng; sàn đấu mới (`ui/Arena.js`), vệt sáng dưới chân, cảnh báo đòn có viền xung (đổi vàng khi >= 75% tiến độ), HUD bo góc + chỉ báo né, thanh kỹ năng có biểu tượng theo `effect.type`; màn Nhân vật và Kết quả bố cục lại. Không đổi chỉ số hay logic chiến đấu, không đổi sprite. 173 test pass, đã chụp kiểm tra bằng Chromium headless ở 960x540 và 1280x720; chưa chơi thử bằng tay. Còn lại: quái vẫn là hình tròn (cần hình riêng), lớp UI HTML chưa tự phóng theo cửa sổ lớn.
 - **2026-12-08 (một tiến trình)**: Người dùng yêu cầu bỏ xóa / tạo tiến trình mới. Gỡ hai nút ở menu, `Game.newGame()` và `SaveSystem.clear()`; sửa test tương ứng.
+- **2026-12-08 (animation đi bộ)**: Người dùng gửi bảng sprite 4x4 và ảnh đơn, chọn dùng cả hai. Cắt 16 khung chung hộp, `Player.setWalkSheet/walkFrame/renderWalk`, phát khi di chuyển / né / lướt, đứng yên dùng `idleFrame`; ảnh đơn độ phân giải cao cho menu và thẻ nhân vật ở màn Nhân vật (`heroHtml`). 187 test pass, đã chụp kiểm tra Chromium (menu, màn Nhân vật, trận đang đi bộ) không lỗi console.

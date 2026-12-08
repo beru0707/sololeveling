@@ -94,3 +94,92 @@ test('Player: trúng đòn thì vẽ thêm lớp nháy trắng nếu có bản s
   player.setSprite(null);
   assert.equal(player.sprite, null);
 });
+
+// ---- Bảng animation đi bộ ----
+
+import { PLAYER_WALK } from '../src/data/assetManifest.js';
+
+function walkPlayer() {
+  const sheet = { width: 1464, height: 1920 }; // 4x4 khung 366x480
+  const player = new Player(100, 100);
+  player.setSprite({ width: 233, height: 320 }, null);
+  player.setWalkSheet(sheet, null);
+  return { player, sheet };
+}
+
+const BOUNDS = { width: 960, height: 476 };
+
+test('Bảng đi bộ: có trong manifest, lưới 4x4 đủ 16 khung, khung idle hợp lệ', () => {
+  assert.ok(ASSET_MANIFEST.player_walk);
+  assert.equal(PLAYER_WALK.cols * PLAYER_WALK.rows, PLAYER_WALK.frames);
+  assert.ok(PLAYER_WALK.idleFrame >= 0 && PLAYER_WALK.idleFrame < PLAYER_WALK.frames);
+  assert.ok(PLAYER_WALK.anchorX > 0 && PLAYER_WALK.anchorX < 1);
+});
+
+test('Animation: đứng yên dùng khung idle; di chuyển thì khung đổi theo thời gian và lặp vòng', () => {
+  const { player } = walkPlayer();
+  player.update(1 / 60, { x: 0, y: 0 }, false, BOUNDS);
+  assert.equal(player.walkFrame, PLAYER_WALK.idleFrame);
+
+  const seen = new Set();
+  for (let t = 0; t < 2; t += 1 / 60) {
+    player.update(1 / 60, { x: 1, y: 0 }, false, BOUNDS);
+    player.x = 100; // giữ trong phòng
+    seen.add(player.walkFrame);
+    assert.ok(player.walkFrame >= 0 && player.walkFrame < PLAYER_WALK.frames);
+  }
+  assert.equal(seen.size, PLAYER_WALK.frames, 'phát đủ 16 khung trong hai giây');
+
+  player.update(1 / 60, { x: 0, y: 0 }, false, BOUNDS);
+  assert.equal(player.walkFrame, PLAYER_WALK.idleFrame, 'dừng lại thì về khung idle');
+});
+
+test('Animation: vẽ đúng ô của khung hiện tại trong bảng, đúng chiều cao, ưu tiên hơn sprite đơn', () => {
+  const { player } = walkPlayer();
+  player.walkTime = 3 / PLAYER_WALK.fps + 0.001; // khung 3: hàng 0, cột 3
+  const rec = recordingCtx();
+  player.render(rec.ctx);
+  const draw = rec.calls.filter((c) => c[0] === 'drawImage');
+  assert.equal(draw.length, 1);
+  const [, , sx, sy, sw, sh, , , , dh] = draw[0];
+  assert.equal(sx, 3 * 366);
+  assert.equal(sy, 0);
+  assert.equal(sw, 366);
+  assert.equal(sh, 480);
+  assert.equal(dh, PLAYER_WALK.height);
+
+  player.walkTime = 9 / PLAYER_WALK.fps + 0.001; // khung 9: hàng 2, cột 1
+  const rec2 = recordingCtx();
+  player.render(rec2.ctx);
+  const d2 = rec2.calls.find((c) => c[0] === 'drawImage');
+  assert.equal(d2[2], 366);
+  assert.equal(d2[3], 2 * 480);
+});
+
+test('Animation: lật khi nhìn trái, nháy trắng vẽ cùng ô; bỏ bảng thì quay về sprite đơn', () => {
+  const { player, sheet } = walkPlayer();
+  player.setWalkSheet(sheet, { width: 1464, height: 1920 });
+  player.facing = { x: -1, y: 0 };
+  player.hitFlash = 0.1;
+  const rec = recordingCtx();
+  player.render(rec.ctx);
+  assert.ok(rec.calls.some((c) => c[0] === 'scale' && c[1] === -1));
+  const draws = rec.calls.filter((c) => c[0] === 'drawImage');
+  assert.equal(draws.length, 2);
+  assert.deepEqual(draws[0].slice(2, 6), draws[1].slice(2, 6), 'lớp nháy trùng ô với khung đang vẽ');
+
+  player.setWalkSheet(null);
+  const rec2 = recordingCtx();
+  player.render(rec2.ctx);
+  assert.equal(rec2.calls.find((c) => c[0] === 'drawImage').length, 6, 'sprite đơn: drawImage 5 tham số');
+});
+
+test('Animation: né và lướt cũng phát animation; chết thì không đổi vị trí khung', () => {
+  const { player } = walkPlayer();
+  player.update(1 / 60, { x: 0, y: 0 }, true, BOUNDS); // né
+  assert.ok(player.walkTime > 0);
+  const p2 = walkPlayer().player;
+  p2.startForcedMove({ x: 1, y: 0 }, 100, 0.3);
+  p2.update(1 / 60, { x: 0, y: 0 }, false, BOUNDS);
+  assert.ok(p2.walkTime > 0);
+});

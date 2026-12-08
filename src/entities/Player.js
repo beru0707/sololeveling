@@ -3,7 +3,7 @@
 
 import { Entity } from './Entity.js';
 import { PLAYER_BASE, DODGE } from '../data/playerData.js';
-import { PLAYER_SPRITE } from '../data/assetManifest.js';
+import { PLAYER_SPRITE, PLAYER_WALK } from '../data/assetManifest.js';
 import { drawGroundGlow } from '../ui/groundGlow.js';
 import { normalize } from '../utils/MathUtils.js';
 
@@ -22,6 +22,19 @@ export class Player extends Entity {
     this.dodgeDirection = { x: 1, y: 0 };
     this.forcedMove = null; // { x, y, speed, time } do kỹ năng Lướt / Đột kích bóng
     this.sprite = null; // { image, flash } nếu có ảnh; không có thì vẽ hình tròn dự phòng
+    this.walk = null; // { image, flash } bảng animation đi bộ (ưu tiên hơn sprite đơn)
+    this.walkTime = 0; // Giây đã đi liên tục, để chọn khung hình
+  }
+
+  /** Gắn bảng animation đi bộ (từ AssetManager). Truyền null để quay về sprite đơn. */
+  setWalkSheet(image, flash = null) {
+    this.walk = image ? { image, flash } : null;
+  }
+
+  /** Khung hình hiện tại: đứng yên dùng khung idle, đang di chuyển thì phát vòng lặp. */
+  get walkFrame() {
+    if (this.walkTime <= 0) return PLAYER_WALK.idleFrame;
+    return Math.floor(this.walkTime * PLAYER_WALK.fps) % PLAYER_WALK.frames;
   }
 
   /** Gắn ảnh nhân vật (từ AssetManager). Truyền null để dùng hình vẽ dự phòng. */
@@ -91,6 +104,10 @@ export class Player extends Entity {
       this.dodgeDirection = isMoving ? dir : { ...this.facing };
     }
 
+    // Animation đi bộ chạy khi đang di chuyển (kể cả né / lướt); đứng yên thì về khung idle
+    const moving = isMoving || this.isDodging || Boolean(this.forcedMove);
+    this.walkTime = moving ? this.walkTime + deltaTime : 0;
+
     if (this.forcedMove) {
       const move = this.forcedMove;
       const step = Math.min(deltaTime, move.time);
@@ -130,7 +147,8 @@ export class Player extends Entity {
 
     ctx.shadowColor = 'rgba(122, 92, 255, 0.6)';
     ctx.shadowBlur = this.sprite ? 6 : 16; // Sprite: quầng nhẹ để viền vẫn sắc nét
-    if (this.sprite) this.renderSprite(ctx);
+    if (this.walk) this.renderWalk(ctx);
+    else if (this.sprite) this.renderSprite(ctx);
     else this.renderFallbackBody(ctx);
     ctx.restore();
   }
@@ -152,6 +170,29 @@ export class Player extends Entity {
       ctx.shadowBlur = 0;
       ctx.globalAlpha *= 0.8;
       ctx.drawImage(flash, left, top, width, height);
+    }
+  }
+
+  /** Vẽ một khung của bảng đi bộ; cách đặt chân, lật hướng và nháy trắng giống renderSprite. */
+  renderWalk(ctx) {
+    const { image, flash } = this.walk;
+    const frameW = image.width / PLAYER_WALK.cols;
+    const frameH = image.height / PLAYER_WALK.rows;
+    const frame = this.walkFrame;
+    const sx = (frame % PLAYER_WALK.cols) * frameW;
+    const sy = Math.floor(frame / PLAYER_WALK.cols) * frameH;
+    const height = PLAYER_WALK.height;
+    const width = (frameW / frameH) * height;
+
+    ctx.translate(this.x, this.y + this.radius);
+    if (this.facing.x < 0) ctx.scale(-1, 1);
+    const left = -width * PLAYER_WALK.anchorX;
+    const top = -height;
+    ctx.drawImage(image, sx, sy, frameW, frameH, left, top, width, height);
+    if (this.hitFlash > 0 && flash) {
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha *= 0.8;
+      ctx.drawImage(flash, sx, sy, frameW, frameH, left, top, width, height);
     }
   }
 

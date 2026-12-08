@@ -61,6 +61,7 @@ export class InventoryScene {
       <h2 class="panel-title">NHÂN VẬT</h2>
       <div class="status-layout">
         <section class="status-col">
+          ${this.heroHtml(progression)}
           ${this.statusHtml(progression, stats)}
           ${this.skillsHtml(progression)}
         </section>
@@ -76,6 +77,18 @@ export class InventoryScene {
       </div>
     `;
     columns().forEach((col, i) => { col.scrollTop = scrolls[i] ?? 0; });
+  }
+
+  /** Thẻ nhân vật: ảnh gốc (không chỉnh sửa) kèm tên và cấp. */
+  heroHtml(progression) {
+    return `
+      <div class="status-box hero-card">
+        <img class="hero-portrait" src="assets/sprites/player.png" alt="Sung Jin-Woo">
+        <div>
+          <h3>Sung Jin-Woo</h3>
+          <p class="exp-line">Cấp ${progression.level}   EXP ${progression.exp} / ${progression.expToNext}</p>
+        </div>
+      </div>`;
   }
 
   statusHtml(progression, stats) {
