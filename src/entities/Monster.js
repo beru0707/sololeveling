@@ -5,7 +5,6 @@
 import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
-import { drawGroundGlow } from '../ui/groundGlow.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
 
 const DEATH_FADE_TIME = 0.6;
@@ -110,8 +109,7 @@ export class Monster extends Entity {
     const progress = this.telegraphProgress;
     if (progress > 0) this.renderTelegraph(ctx, progress);
 
-    // Vệt sáng đỏ rồi bóng đổ dưới chân để tách quái khỏi sàn
-    drawGroundGlow(ctx, this.x, this.y + this.radius, this.radius * 2, '224, 71, 91');
+    // Bóng đổ dưới chân
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);

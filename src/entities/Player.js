@@ -4,7 +4,6 @@
 import { Entity } from './Entity.js';
 import { PLAYER_BASE, DODGE } from '../data/playerData.js';
 import { PLAYER_SPRITE, PLAYER_WALK } from '../data/assetManifest.js';
-import { drawGroundGlow } from '../ui/groundGlow.js';
 import { normalize } from '../utils/MathUtils.js';
 
 const PLAYER_HIT_INVINCIBILITY = 0.7; // Bất tử ngắn sau khi bị đánh để không bị "combo chết"
@@ -136,8 +135,7 @@ export class Player extends Entity {
 
   render(ctx) {
     ctx.save();
-    // Vệt sáng tím và bóng dưới chân
-    drawGroundGlow(ctx, this.x, this.y + this.radius, 38, '122, 92, 255', 0.45);
+    // Bóng đổ dưới chân
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
