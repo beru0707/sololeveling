@@ -7,7 +7,7 @@ File này là bộ nhớ giữa các phiên làm việc. **Đầu mỗi phiên: 
 Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas + JavaScript ES Modules thuần, không framework, không thư viện ngoài. Chạy thẳng trên trình duyệt, triển khai được trên GitHub Pages / Netlify.
 
 - Giao diện chữ: **tiếng Việt**.
-- Điều khiển (bàn phím, ưu tiên desktop): WASD/mũi tên di chuyển, Space né, J đánh thường, K/L/U/I kỹ năng, Esc thoát trận, C mở màn Nhân vật (ở tháp).
+- Điều khiển (bàn phím, ưu tiên desktop): WASD/mũi tên di chuyển, Space né, J đánh thường, K/L/U/I kỹ năng, R Arise (thu phục xác quái), Esc thoát trận, C mở màn Nhân vật (ở tháp).
 - Chạy thử: `npm run dev` (http://localhost:8080). Test: `npm test` (node --test, không cần cài gói nào).
 
 ## Quy tắc bất di bất dịch
@@ -17,7 +17,7 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 2. Tách data khỏi logic, UI khỏi gameplay. Mỗi hệ thống một việc (Player không tự tính sát thương, lên cấp, lưu game).
 3. Không viết điều kiện riêng cho từng tầng/kỹ năng trong code; thêm vào bảng dữ liệu trong `src/data/`.
 4. Sau mỗi phase: chạy `npm test`, sửa lỗi, xác nhận tính năng cũ còn chạy, rồi báo cáo.
-5. Phase 5 (Save) đã xong nên Shadow Army (Phase 6) được phép làm; mọi hệ thống mới có dữ liệu cần lưu phải thêm `toData()/fromData()` và nối vào `SaveSystem` (xem mục Phase 5).
+5. Phase 5 (Save) đã xong; Shadow Army (Phase 6) đang làm dở; mọi hệ thống mới có dữ liệu cần lưu phải thêm `toData()/fromData()` và nối vào `SaveSystem` (xem mục Phase 5).
 6. Chỉ tạo file khi hệ thống tương ứng được triển khai.
 
 ## Kiến trúc hiện tại
@@ -27,18 +27,19 @@ src/
   main.js                  đăng ký scene, tải ảnh, chạy game
   core/      Game, GameLoop, SceneManager, InputManager, AssetManager
   scenes/    MenuScene, TowerScene, BattleScene, ResultScene, InventoryScene (màn Nhân vật)
-  entities/  Entity, Player, Monster, Boss
+  entities/  Entity, Player, Monster, Boss, ShadowSoldier
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
-             TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem
+             TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
+             ShadowSystem, ShadowAISystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, assetManifest
+             progressionData, equipmentData, shadowData, assetManifest
   ui/        HUD, HealthBar, SkillBar (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
 ```
 
-Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()` / `game.newGame()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
+Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()` / `game.newGame()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
 
 Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> Tháp.
 
@@ -53,7 +54,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 | 3 | Tháp 10 tầng, boss tầng 5 và 10, phần thưởng | Xong |
 | 4 | Progression: EXP, cấp, chỉ số, túi đồ, trang bị | **Xong (cần chơi thử trên trình duyệt)** |
 | 5 | Save system (Save/Load/Continue/Reset, version) | **Xong (cần thử trên trình duyệt thật)** |
-| 6 | Shadow Army | Chưa làm |
+| 6 | Shadow Army | **Đang làm: Arise + quân bóng cơ bản đã xong (cần chơi thử trên trình duyệt)** |
 | 7 | Polish (animation, âm thanh, VFX, hiệu năng) | Chưa làm |
 
 ## Phase 4: những gì đã làm
@@ -89,17 +90,28 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - Quái tăng HP x1.12 và ATK x1.08 mỗi tầng; chưa biết người chơi có theo kịp không. Cần chơi thử các tầng 5, 8, 10 rồi chỉnh `progressionData.js`, `equipmentData.js`, `monsterData.js`.
 - Trang bị tầng chỉ nhận ở lần thắng đầu; chưa có chỗ bán/vàng chưa có công dụng.
 
-## Việc tiếp theo (Phase 6: Shadow Army)
+## Phase 6 (một phần): Arise và quân bóng (đã làm)
 
-1. Cơ chế Arise: sau khi quái chết có cơ hội hiện lựa chọn, tốn MP, thành công thì quái thành quân bóng (không áp dụng cho quái triệu hồi của boss; cân nhắc boss có tỉ lệ riêng).
-2. `src/entities/ShadowSoldier.js` + `src/systems/ShadowSystem.js` + `src/data/shadowData.js`: Level, Rank, HP, ATK, DEF, Skill, AI; vai trò Tank / Damage Dealer / Assassin / Mage; đội hình tối đa 3.
-3. Quân bóng chiến đấu trong BattleScene cạnh người chơi (AI đơn giản: bám theo, tấn công quái gần nhất), có thanh HP nhỏ, lên cấp sau trận.
-4. Thêm `ShadowSystem.toData()/fromData()` và nối vào `SaveSystem.serialize/deserialize`, tăng `SAVE_VERSION` lên 2 kèm `MIGRATIONS[1]` (save cũ thì Shadow Army rỗng). Cập nhật `Game.getState/applyState/createFreshState`.
-5. UI quản lý đội hình (màn Nhân vật hoặc màn mới), test cho Arise (tỉ lệ, MP), đội hình tối đa, lên cấp, save/load.
-6. Vẫn giữ nguyên sprite nhân vật chính; quân bóng cần hình riêng (vẽ bằng code hoặc ảnh người dùng cung cấp, hỏi trước nếu cần ảnh).
+- Kỹ năng **Arise** (phím R, 25 MP, hồi 1.5 s, mở khóa bằng **2 điểm kỹ năng**: sửa ở `SKILL_UNLOCK_COST` trong `progressionData.js`).
+  - Quái thường/boss gục để lại "xác bóng" tím tồn tại 7 s (`CORPSE_LIFETIME`); quái boss triệu hồi (`summoned`) không để lại xác.
+  - Đứng trong 130 px của xác và bấm R: tung xúc xắc theo `ariseChance` của loại quái (`SHADOW_SOURCES` trong `shadowData.js`: goblin .7, wolf .7, skeleton .65, orc .5, shadow_knight .4, orc_warlord .3, shadow_sovereign .2). Xác chỉ dùng một lần kể cả khi thất bại.
+  - Đội đầy (3) thì từ chối, không tốn MP. Hạ con quái cuối vẫn có thời gian chờ (`ARISE_GRACE` 4.5 s) để Arise; hết xác thì rút còn 0.8 s.
+- `ShadowSystem` (đội hình, recruit/dismiss, chỉ số theo cấp, lên cấp +1 sau mỗi trận thắng, tối đa bằng cấp chủ), `ShadowSoldier` (entity đồng minh, vẽ bằng code), `ShadowAISystem` (đánh quái gần nhất, pháp sư giữ khoảng cách, về đội hình khi hết quái). Vai trò Tank / Damage Dealer / Assassin / Mage, hạng soldier/elite/knight/marshal (`shadowData.js`).
+- Quái (`EnemyAISystem`) nay nhắm mục tiêu gần nhất giữa người chơi và quân bóng; boss (`BossAISystem`) vẫn chỉ nhắm người chơi. Quân bóng đầy máu mỗi trận, gục không mất khỏi đội.
+- Save: `SAVE_VERSION = 2`, `MIGRATIONS[1]` thêm `shadows: {army: []}` cho save cũ. `ShadowSystem.toData()/fromData()`.
+- UI: dòng trạng thái quân bóng trong HUD, gợi ý "[R] Arise ..." cạnh xác, màn kết quả báo quân bóng lên cấp, màn Nhân vật có mục "Quân bóng (n/3)" và nút Giải tán (bấm hai lần).
+- Test: `tests/shadow.test.js` mới, thêm test BattleScene/Inventory/Result trong `tests/flow.test.js` và test migration trong `tests/save.test.js`. Tổng 147 test pass.
+
+## Việc tiếp theo (còn lại của Phase 6)
+
+1. Chơi thử trên trình duyệt thật: cảm giác Arise (tầm 130 px, thời gian xác 7 s, MP 25), cân bằng tỉ lệ, sức mạnh quân bóng (`SHADOW_POWER` 0.7).
+2. Kỹ năng riêng cho quân bóng (hiện chỉ có đòn đánh thường), chọn đội hình khi quá 3 quân (hiện phải Giải tán mới thêm được), hồi sinh/hồi phục giữa trận.
+3. Hình quân bóng riêng đẹp hơn (hiện vẽ bằng code); hỏi người dùng trước nếu cần ảnh.
+4. Cân nhắc boss có tỉ lệ Arise riêng và hiệu ứng Arise đặc biệt (Phase 7 polish).
 
 ## Nhật ký phiên
 
 - **2026-12-07 (Phase 4)**: Đọc repo (Phase 1-3 xong, 68 test pass). Thêm ProgressionSystem, InventorySystem, EquipmentSystem, dữ liệu tiến trình và trang bị, màn Nhân vật, EXP/cấp trong HUD, khóa kỹ năng, hiển thị lên cấp/trang bị ở màn kết quả. 86 test pass. Sprite nhân vật không đổi. Chưa chạy được trên trình duyệt thật trong phiên này (môi trường không có trình duyệt), nên phần giao diện mới chỉ được kiểm bằng test với DOM/canvas giả.
 - **2026-12-07 (sửa độ nét sprite)**: Người dùng báo nhân vật mờ so với ảnh gốc. Nguyên nhân: sprite cũ chỉ 233x320 (bản thu nhỏ của ảnh gốc), canvas cố định 960x540 bị CSS phóng to, quầng tím shadowBlur 16 làm nhòe viền. Đã tạo lại `player.png` 466x640 từ ảnh gốc (cùng hình, cùng vùng cắt), canvas theo độ phân giải thật, quầng sáng sprite giảm còn blur 6. Kích thước vẽ trong game (78px) chưa đổi; nếu vẫn thấy nhỏ/mờ, thử tăng `PLAYER_SPRITE.height`.
 - **2026-12-07 (Phase 5)**: Thêm SaveSystem (version, kiểm tra lỗi, sao lưu save hỏng), toData/fromData cho 4 hệ thống, Game.getState/applyState/newGame/save, tự lưu sau trận và sau thao tác ở màn Nhân vật, menu Tiếp tục / Bắt đầu mới / Xóa tiến trình (xác nhận hai lần). 103 test pass, smoke test Game thật với localStorage giả pass. Chưa thử trên trình duyệt thật. Việc kế tiếp: Phase 6 Shadow Army (xem mục trên).
+- **2026-12-08 (Phase 6: Arise)**: Người dùng yêu cầu "thêm skill arise cho Sung Jin-Woo". Thêm kỹ năng Arise (R), xác bóng, ShadowSystem/ShadowSoldier/ShadowAISystem/shadowData, quái nhắm cả quân bóng, save v2 + migration, mục Quân bóng ở màn Nhân vật, HUD/kết quả. 147 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật. Việc kế tiếp: xem mục "Việc tiếp theo (còn lại của Phase 6)".

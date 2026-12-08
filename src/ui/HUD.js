@@ -13,7 +13,7 @@ export const HUD_STRIP_HEIGHT = 64;
 export function renderHUD(ctx, info) {
   const {
     player, skills, rewards, floor, monstersLeft, boss, width, height,
-    progress = null, isSkillUnlocked = () => true,
+    progress = null, isSkillUnlocked = () => true, shadowStatus = null,
   } = info;
 
   // Thanh HP / MP góc trên bên trái
@@ -21,6 +21,14 @@ export function renderHUD(ctx, info) {
   drawBar(ctx, 16, 34, 220, 12, player.mp / player.stats.maxMp, '#3b82f6', `MP ${Math.floor(player.mp)}/${player.stats.maxMp}`);
   if (progress) {
     drawBar(ctx, 16, 50, 220, 12, progress.exp / progress.expToNext, '#8b5cf6', `Lv ${progress.level}   EXP ${progress.exp}/${progress.expToNext}`);
+  }
+  if (shadowStatus) {
+    ctx.save();
+    ctx.fillStyle = '#b36bff';
+    ctx.font = '12px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Quân bóng: ${shadowStatus.alive}/${shadowStatus.total} (tối đa ${shadowStatus.max})`, 16, 78);
+    ctx.restore();
   }
 
   // Thông tin tầng và phần thưởng góc trên bên phải
@@ -54,7 +62,7 @@ export function renderHUD(ctx, info) {
   ctx.textAlign = 'left';
   ctx.fillText('WASD / Mũi tên: di chuyển', 16, stripTop + 22);
   ctx.fillText('Space: né   J: đánh thường', 16, stripTop + 40);
-  ctx.fillText('K L U I: kỹ năng   Esc: bỏ tầng', 16, stripTop + 58);
+  ctx.fillText('K L U I R: kỹ năng   Esc: bỏ tầng', 16, stripTop + 58);
   ctx.restore();
 
   renderSkillBar(ctx, player, skills, width / 2, stripTop + (HUD_STRIP_HEIGHT - 52) / 2, isSkillUnlocked);

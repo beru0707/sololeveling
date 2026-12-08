@@ -28,4 +28,5 @@ export const STARTING_SKILLS = ['basic_attack', 'slash', 'dash'];
 export const SKILL_UNLOCK_COST = {
   shadow_strike: 1,
   shadow_explosion: 2,
+  arise: 2,
 };

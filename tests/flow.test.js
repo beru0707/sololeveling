@@ -5,10 +5,12 @@ import { BattleScene } from '../src/scenes/BattleScene.js';
 import { TowerScene } from '../src/scenes/TowerScene.js';
 import { ResultScene } from '../src/scenes/ResultScene.js';
 import { InventoryScene } from '../src/scenes/InventoryScene.js';
+import { Monster } from '../src/entities/Monster.js';
 import { TowerSystem } from '../src/systems/TowerSystem.js';
 import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
 import { InventorySystem } from '../src/systems/InventorySystem.js';
 import { EquipmentSystem } from '../src/systems/EquipmentSystem.js';
+import { ShadowSystem } from '../src/systems/ShadowSystem.js';
 
 const DT = 1 / 60;
 
@@ -38,6 +40,7 @@ function makeGame() {
     progression: new ProgressionSystem(),
     inventory,
     equipment: new EquipmentSystem(inventory),
+    shadows: new ShadowSystem(),
     save: () => { saves.count += 1; return true; },
     input: {
       isDown: (c) => keys.has(c),
@@ -366,4 +369,272 @@ test('ResultScene: hiển thị lên cấp và tên trang bị mới', () => {
   scene.enter({ summary });
   assert.match(scene.panel.innerHTML, /LÊN CẤP/);
   assert.match(scene.panel.innerHTML, /Giáp da thợ săn/);
+});
+
+// ---- Arise / quân bóng trong trận ----
+
+const GOBLIN_CORPSE = { sourceId: 'goblin', name: 'Goblin', maxHp: 36, atk: 12, def: 1 };
+
+/** Trận đang diễn ra, hàng đợi quái đã rỗng, người chơi đã mở khóa Arise. */
+function ariseSetup({ rng = () => 0, unlock = true } = {}) {
+  const env = makeGame();
+  env.game.shadows = new ShadowSystem({ rng });
+  if (unlock) {
+    env.game.progression.skillPoints = 2;
+    env.game.progression.unlockSkill('arise');
+  }
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  return { env, scene };
+}
+
+/** Thêm một con quái ngay cạnh người chơi rồi hạ nó bằng một đòn (sinh xác bóng). */
+function killGoblinNearPlayer(scene, type = 'goblin') {
+  const monster = new Monster(type, 1, scene.player.x + 40, scene.player.y);
+  scene.monsters.push(monster);
+  scene.combat.dealDamage(scene.player, monster, { multiplier: 100 });
+  return monster;
+}
+
+test('BattleScene: vào trận triệu toàn bộ quân bóng trong đội ra đứng cạnh người chơi', () => {
+  const env = makeGame();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  env.game.shadows.recruit({ sourceId: 'orc', name: 'Orc', maxHp: 110, atk: 24, def: 5 });
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  assert.equal(scene.shadows.length, 2);
+  for (const s of scene.shadows) {
+    assert.ok(s.x >= 0 && s.x <= scene.bounds.width && s.y >= 0 && s.y <= scene.bounds.height);
+    assert.equal(s.hp, s.maxHp, 'luôn đầy máu đầu trận');
+  }
+  scene.exit();
+  assert.equal(scene.shadows.length, 0);
+});
+
+test('BattleScene: quái Arise được gục xuống để lại xác; quái triệu hồi và loại lạ thì không', () => {
+  const { scene } = ariseSetup();
+  killGoblinNearPlayer(scene);
+  assert.equal(scene.corpses.length, 1);
+  assert.equal(scene.corpses[0].sourceId, 'goblin');
+  assert.equal(scene.corpses[0].name, 'Goblin');
+
+  const summoned = new Monster('wolf', 1, 300, 300);
+  summoned.summoned = true;
+  scene.monsters.push(summoned);
+  scene.combat.dealDamage(scene.player, summoned, { multiplier: 100 });
+  assert.equal(scene.corpses.length, 1, 'quái triệu hồi không để lại xác');
+});
+
+test('BattleScene: xác bóng biến mất sau thời gian giới hạn', () => {
+  const { scene } = ariseSetup();
+  scene.monsters.push(new Monster('orc', 1, 800, 100)); // giữ trận không kết thúc
+  killGoblinNearPlayer(scene);
+  assert.equal(scene.corpses.length, 1);
+  for (let t = 0; t < 7.5; t += DT) scene.updateCorpses(DT);
+  assert.equal(scene.corpses.length, 0);
+});
+
+test('BattleScene: bấm R gần xác -> Arise thành công, quân bóng vào trận và vào đội, tốn MP', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+
+  assert.equal(env.game.shadows.size, 1);
+  assert.equal(env.game.shadows.army[0].name, 'Bóng Goblin');
+  assert.equal(scene.shadows.length, 1);
+  assert.ok(scene.player.mp < 26 && scene.player.mp > 24, 'tốn 25 MP');
+  assert.equal(scene.corpses.length, 0, 'xác đã dùng');
+});
+
+test('BattleScene: Arise thất bại vẫn tốn MP và mất xác, nhưng không có quân bóng', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0.999 });
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+
+  assert.equal(env.game.shadows.size, 0);
+  assert.equal(scene.shadows.length, 0);
+  assert.ok(scene.player.mp < 26);
+  assert.equal(scene.corpses.length, 0);
+});
+
+test('BattleScene: đội đã đầy thì Arise bị từ chối, không tốn MP, xác còn nguyên', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  for (let i = 0; i < 3; i += 1) env.game.shadows.recruit(GOBLIN_CORPSE);
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  scene.player.mp = 50;
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+
+  assert.equal(env.game.shadows.size, 3);
+  assert.ok(scene.player.mp > 49, 'không tốn MP');
+  assert.equal(scene.corpses.length, 1);
+  assert.equal(scene.corpses[0].consumed, false);
+});
+
+test('BattleScene: chưa mở khóa Arise thì phím R không có tác dụng', () => {
+  const { env, scene } = ariseSetup({ unlock: false });
+  killGoblinNearPlayer(scene);
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(env.game.shadows.size, 0);
+  assert.ok(scene.player.mp > 49);
+  assert.equal(scene.corpses.length, 1);
+});
+
+test('BattleScene: Arise xa xác hơn tầm 130 thì không làm gì', () => {
+  const { env, scene } = ariseSetup();
+  killGoblinNearPlayer(scene);
+  scene.corpses[0].x = scene.player.x + 300;
+  env.pressed.add('KeyR');
+  scene.update(DT);
+  assert.equal(env.game.shadows.size, 0);
+  assert.ok(scene.player.mp > 49);
+});
+
+test('BattleScene: hạ con quái cuối thì được chờ thêm để Arise, Arise xong thì rút ngắn', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  killGoblinNearPlayer(scene);
+  scene.update(DT); // không còn quái, hàng đợi rỗng -> thắng
+  assert.equal(scene.state, 'victory');
+  assert.ok(scene.stateTimer > 4, 'chờ lâu hơn bình thường để kịp Arise');
+
+  env.pressed.add('KeyR');
+  scene.update(DT); // vẫn nhận lệnh Arise trong lúc chờ
+  assert.equal(env.game.shadows.size, 1);
+  env.pressed.clear();
+  scene.update(DT);
+  assert.ok(scene.stateTimer <= 0.8, 'hết xác thì không chờ nữa');
+});
+
+test('BattleScene: chưa mở khóa Arise thì thắng như cũ, không chờ thêm', () => {
+  const { scene } = ariseSetup({ unlock: false });
+  killGoblinNearPlayer(scene);
+  scene.update(DT);
+  assert.equal(scene.state, 'victory');
+  assert.ok(scene.stateTimer < 2);
+});
+
+test('BattleScene: quân bóng chiến đấu giúp, quái gục thì người chơi vẫn nhận thưởng', () => {
+  const env = makeGame();
+  env.game.shadows.recruit({ sourceId: 'orc', name: 'Orc', maxHp: 110, atk: 24, def: 5 });
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  scene.encounter.queue.length = 0;
+  const monster = new Monster('goblin', 1, scene.shadows[0].x + 30, scene.shadows[0].y);
+  monster.hp = 1;
+  scene.monsters.push(monster);
+  for (let t = 0; t < 3 && !monster.isDead; t += DT) scene.update(DT);
+  assert.ok(monster.isDead, 'quân bóng hạ quái');
+  assert.ok(scene.rewards.exp > 0);
+  assert.equal(scene.rewards.kills, 1);
+});
+
+test('BattleScene: quân bóng gục không cho thưởng cho quái, không để lại xác, vẫn ở trong đội', () => {
+  const env = makeGame();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  const soldier = scene.shadows[0];
+  const monster = new Monster('goblin', 1, 800, 100);
+  scene.combat.dealDamage(monster, soldier, { multiplier: 1000 });
+  assert.ok(soldier.isDead);
+  assert.equal(scene.rewards.kills, 0);
+  assert.equal(scene.corpses.length, 0);
+  assert.equal(env.game.shadows.size, 1);
+});
+
+test('BattleScene: thắng tầng thì quân bóng lên cấp (không vượt cấp chủ nhân) và báo ở màn kết quả', () => {
+  const env = makeGame();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  const scene = new BattleScene(env.game);
+  env.game.progression.exp = env.game.progression.expToNext - 1; // thắng tầng là chắc chắn lên cấp 2
+  scene.enter({ floor: 1 });
+  scene.state = 'victory';
+  scene.stateTimer = 0;
+  scene.encounter.queue.length = 0;
+  scene.update(DT);
+  const { summary } = env.changes[0].params;
+  assert.equal(env.game.progression.level >= 2, true);
+  assert.deepEqual(summary.shadowLevelUps.map((x) => x.level), [2]);
+  assert.equal(env.game.shadows.army[0].level, 2);
+});
+
+test('BattleScene: thua thì quân bóng không lên cấp', () => {
+  const env = makeGame();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 1 });
+  scene.state = 'defeat';
+  scene.stateTimer = 0;
+  scene.update(DT);
+  assert.deepEqual(env.changes[0].params.summary.shadowLevelUps, []);
+  assert.equal(env.game.shadows.army[0].level, 1);
+});
+
+test('BattleScene: vẽ được khi có xác bóng, quân bóng và HUD quân bóng', () => {
+  const { env, scene } = ariseSetup();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  scene.spawnShadows();
+  killGoblinNearPlayer(scene);
+  assert.doesNotThrow(() => scene.render(fakeCtx()));
+  scene.state = 'victory';
+  assert.doesNotThrow(() => scene.render(fakeCtx()));
+});
+
+test('InventoryScene: hiện quân bóng, giải tán cần bấm hai lần, rồi mở lại chỗ trong đội', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const record = env.game.shadows.recruit(GOBLIN_CORPSE);
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /Quân bóng \(1\/3\)/);
+  assert.match(scene.panel.innerHTML, /Bóng Goblin/);
+
+  const before = env.saves.count;
+  scene.handleAction({ action: 'dismiss', shadow: record.id });
+  assert.equal(env.game.shadows.size, 1, 'lần bấm đầu chỉ hỏi lại');
+  assert.match(scene.panel.innerHTML, /Bấm lần nữa/);
+  assert.equal(env.saves.count, before, 'chưa lưu vì chưa đổi gì');
+
+  scene.handleAction({ action: 'dismiss', shadow: record.id });
+  assert.equal(env.game.shadows.size, 0);
+  assert.equal(env.saves.count, before + 1);
+  assert.match(scene.panel.innerHTML, /Quân bóng \(0\/3\)/);
+  assert.match(scene.panel.innerHTML, /Arise/); // Hướng dẫn khi đội trống
+});
+
+test('InventoryScene: kỹ năng Arise xuất hiện trong danh sách mở khóa, giá 2 điểm', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  env.game.progression.skillPoints = 2;
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /Arise/);
+  scene.handleAction({ action: 'unlock', skill: 'arise' });
+  assert.ok(env.game.progression.isSkillUnlocked('arise'));
+  assert.equal(env.game.progression.skillPoints, 0);
+});
+
+test('ResultScene: hiển thị quân bóng lên cấp', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const summary = env.game.tower.resolveBattle({ floor: 1, victory: true, killExp: 0, killGold: 0, kills: 0 });
+  summary.levelUp = env.game.progression.applyRewards({ exp: summary.exp, gold: summary.gold });
+  summary.shadowLevelUps = [{ id: 'shadow-1', name: 'Bóng Goblin', level: 2 }];
+  const scene = new ResultScene(env.game);
+  scene.enter({ summary });
+  assert.match(scene.panel.innerHTML, /Quân bóng lên cấp: Bóng Goblin \(Lv 2\)/);
 });

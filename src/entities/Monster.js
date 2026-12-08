@@ -39,6 +39,7 @@ export class Monster extends Entity {
     this.stateTimer = 0; // Bộ đếm dùng chung cho hurt / attack (do AI quản lý)
     this.attackPhase = null; // 'windup' | 'recover' khi state === 'attack'
     this.attackCooldownLeft = 0;
+    this.attackTarget = null; // Người chơi hoặc quân bóng mà đòn đang gồng nhắm tới
     this.deathTimer = 0;
     this.bodyAlpha = 1; // Boss hạ xuống khi biến mất (dịch chuyển)
     this.isBoss = false;

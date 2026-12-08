@@ -20,6 +20,7 @@ export class SkillSystem {
       dash: this.castDash,
       lunge: this.castLunge,
       blast: this.castBlast,
+      arise: this.castArise,
     };
   }
 
@@ -51,7 +52,8 @@ export class SkillSystem {
 
   /**
    * Dùng kỹ năng. Chỉ trừ MP và đặt cooldown khi kỹ năng thực sự được thi triển.
-   * @param {{enemies: object[], bounds: {width:number,height:number}, moveAxis?: {x:number,y:number}}} context
+   * @param {{enemies: object[], bounds: {width:number,height:number}, moveAxis?: {x:number,y:number},
+   *   corpses?: object[], onArise?: (corpse: object, skill: object) => boolean}} context
    * @returns {boolean} true nếu đã thi triển
    */
   use(caster, skillId, context) {
@@ -151,5 +153,26 @@ export class SkillSystem {
     }
     this.effects.addRing(caster.x, caster.y, skill.range, skill.effect.color);
     return true;
+  }
+
+  /**
+   * Arise: chọn xác bóng chưa dùng gần nhất trong tầm rồi giao cho `onArise` quyết định
+   * (đội đầy thì từ chối, còn lại tung xúc xắc thành công/thất bại). Không có xác hoặc bị từ chối
+   * thì không tốn MP và không bị cooldown.
+   */
+  castArise(skill, caster, { corpses = [], onArise }) {
+    if (!onArise) return false;
+    let target = null;
+    let targetDist = skill.range;
+    for (const corpse of corpses) {
+      if (corpse.consumed) continue;
+      const d = distance(caster.x, caster.y, corpse.x, corpse.y);
+      if (d < targetDist) {
+        target = corpse;
+        targetDist = d;
+      }
+    }
+    if (!target) return false;
+    return onArise(target, skill) !== false;
   }
 }

@@ -1,0 +1,92 @@
+// Quân bóng: đồng minh chiến đấu bên cạnh người chơi. Chỉ giữ dữ liệu, bộ đếm và cách vẽ;
+// hành vi do ShadowAISystem quyết định, chỉ số do ShadowSystem.getCombatStats() tính.
+
+import { Entity } from './Entity.js';
+import { drawBar } from '../ui/HealthBar.js';
+
+const DEATH_FADE_TIME = 0.7;
+const SHADOW_HIT_INVINCIBILITY = 0.25;
+
+export class ShadowSoldier extends Entity {
+  /** @param {object} stats Kết quả của ShadowSystem.getCombatStats() */
+  constructor(stats, x, y) {
+    super({ x, y, radius: stats.radius, maxHp: stats.maxHp });
+    this.id = stats.id;
+    this.name = stats.name;
+    this.level = stats.level;
+    this.role = stats.role;
+    this.color = stats.color;
+    this.ranged = stats.ranged;
+
+    this.atk = stats.atk;
+    this.def = stats.def;
+    this.crit = stats.crit;
+    this.speed = stats.speed;
+    this.attackRange = stats.attackRange;
+    this.attackCooldown = stats.attackCooldown;
+    this.knockback = stats.knockback;
+    this.hitInvincibility = SHADOW_HIT_INVINCIBILITY;
+
+    this.isAlly = true; // Để scene và AI phân biệt với quái
+    this.state = 'follow'; // follow | attack | dead
+    this.attackCooldownLeft = 0;
+    this.attackFlash = 0; // Nháy sáng ngắn khi vừa ra đòn
+    this.deathTimer = 0;
+    this.age = Math.random() * Math.PI * 2; // Lệch pha để các quân bóng không nhấp nhô giống hệt nhau
+  }
+
+  get removable() {
+    return this.state === 'dead' && this.deathTimer <= 0;
+  }
+
+  update(deltaTime, bounds) {
+    this.age += deltaTime;
+    this.attackCooldownLeft = Math.max(0, this.attackCooldownLeft - deltaTime);
+    this.attackFlash = Math.max(0, this.attackFlash - deltaTime);
+    if (this.state === 'dead') this.deathTimer = Math.max(0, this.deathTimer - deltaTime);
+    this.tickCombatTimers(deltaTime, bounds);
+  }
+
+  die() {
+    this.state = 'dead';
+    this.deathTimer = DEATH_FADE_TIME;
+  }
+
+  render(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.state === 'dead' ? this.deathTimer / DEATH_FADE_TIME : 1;
+
+    // Bóng dưới chân
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.beginPath();
+    ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Thân bóng: khối đen tím có quầng sáng màu vai trò, nhấp nhô nhẹ
+    const bob = Math.sin(this.age * 4) * 1.5;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 12 + (this.attackFlash > 0 ? 10 : 0);
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#120c26';
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y + bob, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Mắt tím phát sáng nhìn về hướng đang quay
+    ctx.fillStyle = '#d9b8ff';
+    const ex = this.facing.x * this.radius * 0.45;
+    const ey = this.facing.y * this.radius * 0.45;
+    ctx.beginPath();
+    ctx.arc(this.x + ex - this.facing.y * 4, this.y + bob + ey + this.facing.x * 4, 2.2, 0, Math.PI * 2);
+    ctx.arc(this.x + ex + this.facing.y * 4, this.y + bob + ey - this.facing.x * 4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.state !== 'dead') {
+      drawBar(ctx, this.x - 18, this.y - this.radius - 12, 36, 4, this.hp / this.maxHp, this.color);
+    }
+    ctx.restore();
+  }
+}

@@ -1,6 +1,7 @@
 // AI quái thường, máy trạng thái đơn giản:
-//   idle   -> thấy người chơi trong aggroRange thì đuổi
+//   idle   -> thấy mục tiêu trong aggroRange thì đuổi
 //   chase  -> đuổi tới tầm đánh; hết hồi chiêu thì chuyển sang attack
+// Mục tiêu là người chơi hoặc quân bóng (allies), lấy cái gần nhất.
 //   attack -> windup (gồng, hiện cảnh báo, người chơi có thể né) -> trúng đòn -> recover
 //   hurt   -> khựng khi bị đánh, rồi quay lại chase
 //   dead   -> mờ dần, scene xóa khi `removable`
@@ -16,70 +17,87 @@ export class EnemyAISystem {
     this.combat = combat;
   }
 
-  update(monsters, player, deltaTime, bounds) {
+  /** @param {object[]} [allies] Quân bóng cũng bị quái nhắm tới */
+  update(monsters, player, deltaTime, bounds, allies = []) {
     for (const monster of monsters) {
-      if (monster.isBoss) continue; // Boss do BossAISystem điều khiển
+      if (monster.isBoss) continue; // Boss do BossAISystem điều khiển (chỉ nhắm người chơi)
       monster.update(deltaTime, bounds);
-      this.think(monster, player, deltaTime, bounds);
+      this.think(monster, player, deltaTime, bounds, allies);
     }
     this.separate(monsters, bounds);
   }
 
-  think(monster, player, deltaTime, bounds) {
+  think(monster, player, deltaTime, bounds, allies = []) {
     if (monster.state === 'dead') return;
 
-    const dist = distance(monster.x, monster.y, player.x, player.y);
-    const dir = normalize(player.x - monster.x, player.y - monster.y);
-    const reach = monster.attackRange + monster.radius + player.radius;
+    if (monster.state === 'attack') {
+      this.updateAttack(monster, deltaTime);
+      return;
+    }
+    if (monster.state === 'hurt') {
+      monster.stateTimer -= deltaTime;
+      if (monster.stateTimer <= 0) monster.state = 'chase';
+      return;
+    }
 
-    switch (monster.state) {
-      case 'idle':
-        if (!player.isDead && dist <= monster.aggroRange) monster.state = 'chase';
-        break;
+    const target = this.pickTarget(monster, player, allies);
+    if (!target) {
+      if (monster.state === 'chase') monster.state = 'idle'; // Không còn ai để đánh
+      return;
+    }
 
-      case 'chase':
-        if (player.isDead) {
-          monster.state = 'idle';
-          break;
-        }
-        monster.facing = dir;
-        if (dist <= reach) {
-          if (monster.attackCooldownLeft <= 0) this.beginAttack(monster);
-        } else {
-          monster.x += dir.x * monster.speed * deltaTime;
-          monster.y += dir.y * monster.speed * deltaTime;
-          monster.clampTo(bounds);
-        }
-        break;
+    const dist = distance(monster.x, monster.y, target.x, target.y);
+    const dir = normalize(target.x - monster.x, target.y - monster.y);
+    const reach = monster.attackRange + monster.radius + target.radius;
 
-      case 'attack':
-        this.updateAttack(monster, player, deltaTime, reach);
-        break;
-
-      case 'hurt':
-        monster.stateTimer -= deltaTime;
-        if (monster.stateTimer <= 0) monster.state = 'chase';
-        break;
-
-      default:
-        break;
+    if (monster.state === 'idle') {
+      if (dist <= monster.aggroRange) monster.state = 'chase';
+    } else if (monster.state === 'chase') {
+      monster.facing = dir;
+      if (dist <= reach) {
+        if (monster.attackCooldownLeft <= 0) this.beginAttack(monster, target);
+      } else {
+        monster.x += dir.x * monster.speed * deltaTime;
+        monster.y += dir.y * monster.speed * deltaTime;
+        monster.clampTo(bounds);
+      }
     }
   }
 
-  beginAttack(monster) {
+  /** Mục tiêu sống gần nhất trong số người chơi và quân bóng; null nếu không còn ai. */
+  pickTarget(monster, player, allies) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const candidate of [player, ...allies]) {
+      if (candidate.isDead) continue;
+      const d = distance(monster.x, monster.y, candidate.x, candidate.y);
+      if (d < bestDist) {
+        best = candidate;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  beginAttack(monster, target) {
+    monster.attackTarget = target;
     monster.state = 'attack';
     monster.attackPhase = 'windup';
     monster.stateTimer = monster.windup;
   }
 
-  updateAttack(monster, player, deltaTime, reach) {
+  updateAttack(monster, deltaTime) {
     monster.stateTimer -= deltaTime;
     if (monster.stateTimer > 0) return;
 
     if (monster.attackPhase === 'windup') {
-      // Đòn đánh trúng nếu người chơi vẫn trong tầm (và không đang bất tử, do CombatSystem xử lý)
-      if (!player.isDead && distance(monster.x, monster.y, player.x, player.y) <= reach + STRIKE_LENIENCY) {
-        this.combat.dealDamage(monster, player, { knockback: MONSTER_KNOCKBACK });
+      // Đòn trúng nếu mục tiêu vẫn trong tầm (và không đang bất tử, do CombatSystem xử lý)
+      const target = monster.attackTarget;
+      if (target && !target.isDead) {
+        const reach = monster.attackRange + monster.radius + target.radius;
+        if (distance(monster.x, monster.y, target.x, target.y) <= reach + STRIKE_LENIENCY) {
+          this.combat.dealDamage(monster, target, { knockback: MONSTER_KNOCKBACK });
+        }
       }
       monster.attackCooldownLeft = monster.attackCooldown;
       monster.attackPhase = 'recover';

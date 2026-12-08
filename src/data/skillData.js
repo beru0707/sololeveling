@@ -6,6 +6,7 @@
 //   dash  - lướt thẳng, gây sát thương dọc đường (range = quãng đường lướt)
 //   lunge - lao tới mục tiêu gần nhất trong tầm và chém (range = tầm tìm mục tiêu)
 //   blast - nổ vòng tròn quanh người (range = bán kính)
+//   arise - thu phục xác bóng gần nhất trong tầm (range); không gây sát thương, có thể thất bại
 
 export const BASIC_ATTACK_ID = 'basic_attack';
 
@@ -75,7 +76,20 @@ export const SKILLS = {
     animation: 'shadow_blast',
     effect: { type: 'blast', color: '#8b5cf6' },
   },
+  arise: {
+    id: 'arise',
+    name: 'Arise',
+    description: 'Đứng gần xác bóng (vòng tím) của kẻ vừa gục rồi ra lệnh "Arise" để thu phục làm quân bóng. Có thể thất bại.',
+    damageMultiplier: 0,
+    mpCost: 25,
+    cooldown: 1.5,
+    range: 130,
+    knockback: 0,
+    key: 'KeyR',
+    animation: 'arise',
+    effect: { type: 'arise', color: '#b36bff' },
+  },
 };
 
 /** Thứ tự các kỹ năng hiển thị trên thanh kỹ năng (không gồm đòn đánh thường). */
-export const SKILL_BAR = ['slash', 'dash', 'shadow_strike', 'shadow_explosion'];
+export const SKILL_BAR = ['slash', 'dash', 'shadow_strike', 'shadow_explosion', 'arise'];

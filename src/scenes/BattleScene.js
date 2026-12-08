@@ -7,12 +7,15 @@
 import { Player } from '../entities/Player.js';
 import { Monster } from '../entities/Monster.js';
 import { Boss } from '../entities/Boss.js';
+import { ShadowSoldier } from '../entities/ShadowSoldier.js';
 import { CombatSystem } from '../systems/CombatSystem.js';
 import { SkillSystem } from '../systems/SkillSystem.js';
 import { EnemyAISystem } from '../systems/EnemyAISystem.js';
 import { BossAISystem } from '../systems/BossAISystem.js';
+import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
+import { CORPSE_LIFETIME } from '../data/shadowData.js';
 import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
@@ -22,6 +25,9 @@ const END_DELAY = 1.8; // Dừng một nhịp sau thắng/thua trước khi sang
 const SPAWN_INTERVAL = 0.7; // Giãn cách giữa hai quái xuất hiện
 const SPAWN_MIN_DISTANCE = 260; // Quái không xuất hiện sát người chơi
 const BOSS_SPAWN_Y = 95;
+const ARISE_GRACE = 4.5; // Sau chiến thắng, chờ thêm để kịp Arise xác cuối cùng
+const ARISE_GRACE_MIN = 0.8; // Hết xác để Arise thì rút ngắn thời gian chờ về mức này
+const ARISE_SKILL_ID = 'arise';
 
 export class BattleScene {
   constructor(game) {
@@ -38,8 +44,14 @@ export class BattleScene {
       onImpact: (boss, pattern) => this.handleBossImpact(boss, pattern),
     });
 
+    this.shadowAI = new ShadowAISystem(this.combat, {
+      onAttack: (shadow, target) => this.handleShadowAttack(shadow, target),
+    });
+
     this.player = null;
     this.monsters = [];
+    this.shadows = []; // Quân bóng đang chiến đấu (ShadowSoldier)
+    this.corpses = []; // Xác bóng có thể Arise
     this.boss = null;
     this.encounter = null;
     this.floor = 1;
@@ -67,6 +79,8 @@ export class BattleScene {
     );
     this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
     this.monsters = [];
+    this.corpses = [];
+    this.spawnShadows();
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
     this.finished = false;
@@ -87,9 +101,26 @@ export class BattleScene {
     };
   }
 
+  /** Triệu quân bóng trong đội hình ra đứng quanh người chơi (hồi đầy máu mỗi trận). */
+  spawnShadows() {
+    const { shadows } = this.game;
+    this.shadows = shadows.army.map((record, index) => {
+      const offsetX = (index - (shadows.size - 1) / 2) * 50;
+      const soldier = new ShadowSoldier(
+        shadows.getCombatStats(record),
+        clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
+        clamp(this.player.y + 36, 20, this.bounds.height - 20),
+      );
+      this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
+      return soldier;
+    });
+  }
+
   exit() {
     this.player = null;
     this.monsters = [];
+    this.shadows = [];
+    this.corpses = [];
     this.boss = null;
     this.effects.clear();
   }
@@ -98,19 +129,77 @@ export class BattleScene {
 
   handleCombatEvent({ type, target, damage, crit }) {
     const isPlayerTarget = target === this.player;
+    const isAllyTarget = Boolean(target.isAlly);
     this.effects.addText(target.x, target.y - target.radius, crit ? `${damage}!` : String(damage), {
-      color: isPlayerTarget ? '#ff5d6e' : crit ? '#ffd84d' : '#ffffff',
+      color: isPlayerTarget || isAllyTarget ? '#ff5d6e' : crit ? '#ffd84d' : '#ffffff',
       size: crit ? 20 : 14,
     });
     if (type !== 'kill' || isPlayerTarget) return;
+    if (isAllyTarget) {
+      // Quân bóng gục: tan biến, nhưng vẫn thuộc đội và trở lại ở trận sau
+      this.effects.addRing(target.x, target.y, 30, '#8b5cf6', 0.4);
+      return;
+    }
 
     if (!target.summoned) {
       this.rewards.exp += target.expReward;
       this.rewards.gold += target.goldReward;
       this.rewards.kills += 1;
       this.effects.addText(target.x, target.y, `+${target.expReward} EXP`, { color: '#a58bff', size: 13, life: 1.1 });
+      this.spawnCorpse(target);
     }
     if (target.isBoss) this.handleBossDefeated();
+  }
+
+  /** Quái (không phải quái triệu hồi) gục xuống để lại xác bóng nếu loại này Arise được. */
+  spawnCorpse(monster) {
+    if (!this.game.shadows.canArise(monster.typeId)) return;
+    this.corpses.push({
+      x: monster.x,
+      y: monster.y,
+      sourceId: monster.typeId,
+      name: monster.name,
+      maxHp: monster.maxHp,
+      atk: monster.atk,
+      def: monster.def,
+      life: CORPSE_LIFETIME,
+      consumed: false,
+    });
+  }
+
+  /** Hiệu ứng đòn của quân bóng: vệt bắn cho pháp sư, vết chém cho cận chiến. */
+  handleShadowAttack(shadow, target) {
+    if (shadow.ranged) {
+      this.effects.addTrail(shadow.x, shadow.y, target.x, target.y, shadow.color, 0.15);
+    } else {
+      this.effects.addArc(shadow.x, shadow.y, shadow.facing, 44, 90, shadow.color, 0.14);
+    }
+  }
+
+  /**
+   * Skill Arise được SkillSystem gọi khi có xác trong tầm.
+   * @returns {boolean} false nếu bị từ chối (không tốn MP), true nếu đã ra lệnh (thành công hay không)
+   */
+  tryArise(corpse) {
+    const { shadows } = this.game;
+    if (!shadows.hasRoom) {
+      this.effects.addText(corpse.x, corpse.y, `Đội hình đã đầy (${shadows.size}/${shadows.maxSize})`, { color: '#e8c35a', size: 14, life: 1.2 });
+      return false;
+    }
+
+    corpse.consumed = true; // Dù thành công hay không, xác chỉ dùng được một lần
+    if (!shadows.rollArise(corpse.sourceId)) {
+      this.effects.addRing(corpse.x, corpse.y, 50, '#5a4d85', 0.5);
+      this.effects.addText(corpse.x, corpse.y, 'Thất bại...', { color: '#8f88b5', size: 16, life: 1.2 });
+      return true;
+    }
+
+    const record = shadows.recruit(corpse);
+    const soldier = new ShadowSoldier(shadows.getCombatStats(record), corpse.x, corpse.y);
+    this.shadows.push(soldier);
+    this.effects.addRing(corpse.x, corpse.y, 90, '#b36bff', 0.7);
+    this.effects.addText(corpse.x, corpse.y, `ARISE! ${soldier.name}`, { color: '#d9b8ff', size: 18, life: 1.6 });
+    return true;
   }
 
   handleBossPhase(boss, phase) {
@@ -166,29 +255,39 @@ export class BattleScene {
 
     const moveAxis = input.getMoveAxis();
     this.player.update(deltaTime, moveAxis, input.wasPressed('Space'), this.bounds);
-    if (this.state === 'playing') this.handleSkillInput(moveAxis);
+    // Cho phép Arise cả lúc chờ sau chiến thắng, để kịp thu phục quái cuối cùng
+    if (this.state === 'playing' || this.state === 'victory') this.handleSkillInput(moveAxis);
     this.skills.update(this.player, deltaTime);
     if (this.banner) this.banner.time -= deltaTime;
 
     switch (this.state) {
       case 'intro':
         this.monsters.forEach((monster) => monster.update(deltaTime, this.bounds));
+        this.shadows.forEach((shadow) => shadow.update(deltaTime, this.bounds));
         this.stateTimer -= deltaTime;
         if (this.stateTimer <= 0) this.state = 'playing';
         break;
       case 'playing':
         this.spawnQueued(deltaTime);
         this.updateMonsters(deltaTime);
+        this.shadowAI.update(this.shadows, this.monsters, this.player, deltaTime, this.bounds);
         this.checkBattleEnd();
         break;
       default: // victory | defeat: quái ngừng hành động, chờ sang màn kết quả
         this.monsters.forEach((monster) => monster.update(deltaTime, this.bounds));
+        this.shadows.forEach((shadow) => shadow.update(deltaTime, this.bounds));
+        // Thắng mà hết xác để Arise thì không cần chờ lâu
+        if (this.state === 'victory' && !this.canAriseNow() && this.stateTimer > ARISE_GRACE_MIN) {
+          this.stateTimer = ARISE_GRACE_MIN;
+        }
         this.stateTimer -= deltaTime;
         if (this.stateTimer <= 0) this.finish();
         break;
     }
 
+    if (this.state === 'playing' || this.state === 'victory') this.updateCorpses(deltaTime);
     this.monsters = this.monsters.filter((monster) => !monster.removable);
+    this.shadows = this.shadows.filter((shadow) => !shadow.removable);
     this.effects.update(deltaTime);
   }
 
@@ -196,12 +295,29 @@ export class BattleScene {
     for (const monster of this.monsters) {
       if (monster.isBoss) this.bossAI.update(monster, this.player, deltaTime, this.bounds);
     }
-    this.ai.update(this.monsters, this.player, deltaTime, this.bounds);
+    this.ai.update(this.monsters, this.player, deltaTime, this.bounds, this.shadows);
+  }
+
+  updateCorpses(deltaTime) {
+    for (const corpse of this.corpses) corpse.life -= deltaTime;
+    this.corpses = this.corpses.filter((corpse) => !corpse.consumed && corpse.life > 0);
+  }
+
+  /** Còn xác để Arise và người chơi thật sự Arise được (đã mở khóa, còn chỗ trong đội). */
+  canAriseNow() {
+    const { progression, shadows } = this.game;
+    return progression.isSkillUnlocked(ARISE_SKILL_ID) && shadows.hasRoom && this.corpses.length > 0;
   }
 
   handleSkillInput(moveAxis) {
     const { input } = this.game;
-    const context = { enemies: this.monsters, bounds: this.bounds, moveAxis };
+    const context = {
+      enemies: this.monsters,
+      bounds: this.bounds,
+      moveAxis,
+      corpses: this.corpses,
+      onArise: (corpse) => this.tryArise(corpse),
+    };
 
     // Giữ J để đánh liên tục (cooldown vẫn giới hạn tốc độ); kỹ năng cần nhấn từng lần
     if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.skills.use(this.player, BASIC_ATTACK_ID, context);
@@ -247,7 +363,7 @@ export class BattleScene {
       this.stateTimer = END_DELAY;
     } else if (this.encounter.isFinished && this.monsters.every((monster) => monster.isDead)) {
       this.state = 'victory';
-      this.stateTimer = END_DELAY;
+      this.stateTimer = this.canAriseNow() ? ARISE_GRACE : END_DELAY;
     }
   }
 
@@ -267,6 +383,7 @@ export class BattleScene {
     const { progression, inventory } = this.game;
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     summary.equipment.forEach((itemId) => inventory.add(itemId));
+    summary.shadowLevelUps = summary.victory ? this.game.shadows.levelUpAfterVictory(progression.level) : [];
     this.game.save();
     this.game.scenes.change('result', { summary });
   }
@@ -277,15 +394,21 @@ export class BattleScene {
     const { width, height } = this.game;
     this.renderFloor(ctx, this.bounds.width, this.bounds.height);
 
+    this.renderCorpses(ctx);
+
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
-    [this.player, ...this.monsters]
+    [this.player, ...this.shadows, ...this.monsters]
       .sort((a, b) => a.y - b.y)
       .forEach((entity) => entity.render(ctx));
     this.effects.render(ctx);
 
     const alive = this.monsters.filter((monster) => !monster.isDead);
-    const { progression } = this.game;
+    const { progression, shadows } = this.game;
+    const ariseUnlocked = progression.isSkillUnlocked(ARISE_SKILL_ID);
     renderHUD(ctx, {
+      shadowStatus: ariseUnlocked || shadows.size > 0
+        ? { alive: this.shadows.filter((shadow) => !shadow.isDead).length, total: shadows.size, max: shadows.maxSize }
+        : null,
       progress: { level: progression.level, exp: progression.exp, expToNext: progression.expToNext },
       isSkillUnlocked: (skillId) => progression.isSkillUnlocked(skillId),
       player: this.player,
@@ -301,6 +424,40 @@ export class BattleScene {
 
     if (this.state === 'victory') renderCenterMessage(ctx, width, this.bounds.height, 'CHIẾN THẮNG', '');
     else if (this.state === 'defeat') renderCenterMessage(ctx, width, this.bounds.height, 'BẠN ĐÃ GỤC', '');
+  }
+
+  /** Xác bóng: vòng tím nhấp nháy dưới đất, hiện gợi ý phím R khi người chơi đủ gần. */
+  renderCorpses(ctx) {
+    const { progression } = this.game;
+    const skill = SKILLS[ARISE_SKILL_ID];
+    const canUse = progression.isSkillUnlocked(ARISE_SKILL_ID);
+    const pulse = (Math.sin(performance.now() / 180) + 1) / 2;
+
+    for (const corpse of this.corpses) {
+      const fade = Math.min(1, corpse.life / 1.5); // Mờ dần khi sắp biến mất
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.shadowColor = '#b36bff';
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = `rgba(179, 107, 255, ${0.5 + 0.4 * pulse})`;
+      ctx.fillStyle = 'rgba(40, 20, 80, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(corpse.x, corpse.y + 4, 22 + 3 * pulse, 11 + 1.5 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const near = distance(this.player.x, this.player.y, corpse.x, corpse.y) <= skill.range;
+      if (canUse && near) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#d9b8ff';
+        ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId) * 100);
+        ctx.fillText(`[R] Arise ${corpse.name} (${chance}%, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
+      }
+      ctx.restore();
+    }
   }
 
   renderFloor(ctx, width, height) {

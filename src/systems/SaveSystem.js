@@ -1,20 +1,25 @@
 // Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
 //
-// Định dạng: { version, savedAt, tower, progression, inventory, equipment }.
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows }.
 // Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
 // (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
 //
-// "state" là { tower, progression, inventory, equipment } lấy từ Game.getState().
+// "state" là { tower, progression, inventory, equipment, shadows } lấy từ Game.getState().
 
 import { TowerSystem } from './TowerSystem.js';
 import { ProgressionSystem } from './ProgressionSystem.js';
 import { InventorySystem } from './InventorySystem.js';
 import { EquipmentSystem } from './EquipmentSystem.js';
+import { ShadowSystem } from './ShadowSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-const MIGRATIONS = {}; // Chưa có: phiên bản 1 là phiên bản đầu tiên
+// MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
+const MIGRATIONS = {
+  // v1 -> v2: thêm quân bóng (save cũ bắt đầu với đội hình trống)
+  1: (data) => ({ ...data, shadows: { army: [] } }),
+};
 
 /** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */
 function defaultStorage() {
@@ -45,6 +50,7 @@ export class SaveSystem {
       progression: state.progression.toData(),
       inventory: state.inventory.toData(),
       equipment: state.equipment.toData(),
+      shadows: state.shadows.toData(),
     };
   }
 
@@ -114,6 +120,7 @@ export class SaveSystem {
       progression: ProgressionSystem.fromData(data.progression),
       inventory,
       equipment: EquipmentSystem.fromData(data.equipment, inventory),
+      shadows: ShadowSystem.fromData(data.shadows),
     };
   }
 

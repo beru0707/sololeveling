@@ -49,6 +49,10 @@ export class ResultScene {
       ? `<p class="level-up">LÊN CẤP! ${up.from} → ${up.to}  (+${up.statPointsGained} điểm chỉ số, +${up.skillPointsGained} điểm kỹ năng)</p>`
       : '';
 
+    const shadowNote = (s.shadowLevelUps ?? []).length > 0
+      ? `<p class="level-up">Quân bóng lên cấp: ${s.shadowLevelUps.map((x) => `${x.name} (Lv ${x.level})`).join(', ')}</p>`
+      : '';
+
     let note = '';
     if (s.victory && s.towerComplete) note = '<p class="result-note">Bạn đã chinh phục toàn bộ tháp của phiên bản này!</p>';
     else if (s.victory && s.firstClear) note = `<p class="result-note">Đã mở khóa Tầng ${s.nextFloor}.</p>`;
@@ -64,6 +68,7 @@ export class ResultScene {
       <p class="result-floor">Tầng ${s.floor}: ${s.floorName}</p>
       <ul class="result-list">${rows.join('')}</ul>
       ${levelNote}
+      ${shadowNote}
       ${note}
       <div class="result-buttons">${buttons}</div>
     `;

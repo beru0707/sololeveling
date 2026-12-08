@@ -1,0 +1,130 @@
+// AI quân bóng, đơn giản:
+//   - Có quái sống: lao tới đánh con gần nhất (pháp sư đứng xa bắn và lùi lại nếu bị áp sát).
+//   - Hết quái: về đứng cạnh người chơi theo vị trí riêng của mình trong đội hình.
+// Đòn đánh gây sát thương tức thì qua CombatSystem (không có gồng đòn như quái).
+
+import { distance, normalize } from '../utils/MathUtils.js';
+
+const FORMATION_RADIUS = 70; // Khoảng cách tới người chơi khi đứng đội hình
+const FORMATION_TOLERANCE = 24;
+const CATCH_UP_DISTANCE = 220; // Xa hơn mức này thì chạy nhanh hơn để bắt kịp
+const CATCH_UP_BOOST = 1.5;
+const RANGED_RETREAT_RATIO = 0.45; // Pháp sư lùi khi địch gần hơn tỉ lệ này của tầm bắn
+
+export class ShadowAISystem {
+  /**
+   * @param {CombatSystem} combat
+   * @param {{onAttack?: (shadow: object, target: object) => void}} [options]
+   *   onAttack được gọi mỗi lần quân bóng ra đòn, để scene thêm hiệu ứng.
+   */
+  constructor(combat, { onAttack = () => {} } = {}) {
+    this.combat = combat;
+    this.onAttack = onAttack;
+  }
+
+  update(shadows, monsters, player, deltaTime, bounds) {
+    shadows.forEach((shadow, index) => {
+      shadow.update(deltaTime, bounds);
+      this.think(shadow, index, shadows.length, monsters, player, deltaTime, bounds);
+    });
+    this.separate(shadows, bounds);
+  }
+
+  think(shadow, index, count, monsters, player, deltaTime, bounds) {
+    if (shadow.state === 'dead') return;
+
+    const target = this.findTarget(shadow, monsters);
+    if (!target) {
+      shadow.state = 'follow';
+      this.moveToFormation(shadow, index, count, player, deltaTime, bounds);
+      return;
+    }
+
+    shadow.state = 'attack';
+    const dist = distance(shadow.x, shadow.y, target.x, target.y);
+    const dir = normalize(target.x - shadow.x, target.y - shadow.y);
+    const reach = shadow.attackRange + shadow.radius + target.radius;
+    shadow.facing = dir;
+
+    if (shadow.ranged && dist < reach * RANGED_RETREAT_RATIO) {
+      this.move(shadow, -dir.x, -dir.y, shadow.speed, deltaTime, bounds); // Lùi để giữ khoảng cách
+    } else if (dist > reach) {
+      this.move(shadow, dir.x, dir.y, shadow.speed, deltaTime, bounds);
+    }
+
+    if (dist <= reach && shadow.attackCooldownLeft <= 0) this.attack(shadow, target);
+  }
+
+  /** Quái sống gần nhất (kể cả boss và quái triệu hồi). */
+  findTarget(shadow, monsters) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const monster of monsters) {
+      if (monster.isDead) continue;
+      const d = distance(shadow.x, shadow.y, monster.x, monster.y);
+      if (d < bestDist) {
+        best = monster;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  attack(shadow, target) {
+    shadow.attackCooldownLeft = shadow.attackCooldown;
+    shadow.attackFlash = 0.15;
+    this.combat.dealDamage(shadow, target, {
+      multiplier: 1,
+      knockback: shadow.knockback,
+      fromX: shadow.x,
+      fromY: shadow.y,
+    });
+    this.onAttack(shadow, target);
+  }
+
+  /** Về vị trí đội hình: các quân bóng chia đều quanh người chơi, phía sau theo hướng nhìn. */
+  moveToFormation(shadow, index, count, player, deltaTime, bounds) {
+    const spread = Math.PI / Math.max(count, 1);
+    const base = Math.atan2(-player.facing.y, -player.facing.x); // Phía sau lưng người chơi
+    const angle = base + (index - (count - 1) / 2) * spread;
+    const slotX = player.x + Math.cos(angle) * FORMATION_RADIUS;
+    const slotY = player.y + Math.sin(angle) * FORMATION_RADIUS;
+
+    const dist = distance(shadow.x, shadow.y, slotX, slotY);
+    if (dist <= FORMATION_TOLERANCE) return;
+    const dir = normalize(slotX - shadow.x, slotY - shadow.y);
+    const boost = dist > CATCH_UP_DISTANCE ? CATCH_UP_BOOST : 1;
+    this.move(shadow, dir.x, dir.y, shadow.speed * boost, deltaTime, bounds);
+    shadow.facing = dir;
+  }
+
+  move(shadow, dx, dy, speed, deltaTime, bounds) {
+    shadow.x += dx * speed * deltaTime;
+    shadow.y += dy * speed * deltaTime;
+    shadow.clampTo(bounds);
+  }
+
+  /** Đẩy các quân bóng đang chồng lên nhau ra. */
+  separate(shadows, bounds) {
+    for (let i = 0; i < shadows.length; i += 1) {
+      const a = shadows[i];
+      if (a.isDead) continue;
+      for (let j = i + 1; j < shadows.length; j += 1) {
+        const b = shadows[j];
+        if (b.isDead) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const overlap = a.radius + b.radius - dist;
+        if (overlap <= 0) continue;
+        const push = overlap / 2;
+        a.x -= (dx / dist) * push;
+        a.y -= (dy / dist) * push;
+        b.x += (dx / dist) * push;
+        b.y += (dy / dist) * push;
+        a.clampTo(bounds);
+        b.clampTo(bounds);
+      }
+    }
+  }
+}

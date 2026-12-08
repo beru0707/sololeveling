@@ -6,6 +6,7 @@ import { TowerSystem } from '../src/systems/TowerSystem.js';
 import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
 import { InventorySystem } from '../src/systems/InventorySystem.js';
 import { EquipmentSystem } from '../src/systems/EquipmentSystem.js';
+import { ShadowSystem } from '../src/systems/ShadowSystem.js';
 import { MenuScene } from '../src/scenes/MenuScene.js';
 
 /** localStorage giả. */
@@ -29,6 +30,7 @@ function freshState() {
     progression: new ProgressionSystem(),
     inventory,
     equipment: new EquipmentSystem(inventory),
+    shadows: new ShadowSystem(),
   };
 }
 
@@ -47,6 +49,9 @@ function progressedState() {
   s.inventory.add('ironfang_blade');
   s.equipment.equip('ironfang_blade');
   s.equipment.equip('leather_armor');
+  s.shadows.recruit({ sourceId: 'orc', name: 'Orc', maxHp: 110, atk: 24, def: 5 });
+  s.shadows.recruit({ sourceId: 'wolf', name: 'Sói', maxHp: 28, atk: 10, def: 0 });
+  s.shadows.levelUpAfterVictory(5);
   return s;
 }
 
@@ -56,6 +61,7 @@ function dataOf(state) {
     progression: state.progression.toData(),
     inventory: state.inventory.toData(),
     equipment: state.equipment.toData(),
+    shadows: state.shadows.toData(),
   };
 }
 
@@ -79,6 +85,8 @@ test('Lưu rồi tải lại ra đúng trạng thái (cấp, EXP, vàng, điểm
   assert.equal(result.state.tower.isUnlocked(4), true);
   // Equipment mới phải gắn với đúng túi đồ mới, không phải túi đồ cũ
   assert.equal(result.state.equipment.inventory, result.state.inventory);
+  assert.equal(result.state.shadows.size, 2);
+  assert.equal(result.state.shadows.army[0].level, 2);
 });
 
 test('Save chỉ chứa JSON thuần: không function, Set, DOM; có version', () => {
@@ -251,7 +259,10 @@ function makeMenuGame(storage) {
     newGame() { Object.assign(this, freshState()); },
     save() { return this.saves.save(this.getState()); },
     getState() {
-      return { tower: this.tower, progression: this.progression, inventory: this.inventory, equipment: this.equipment };
+      return {
+        tower: this.tower, progression: this.progression, inventory: this.inventory,
+        equipment: this.equipment, shadows: this.shadows,
+      };
     },
   };
   return { game, changes };
@@ -329,4 +340,66 @@ test('MenuScene: bấm Tiếp tục nhưng save vừa hỏng -> báo lỗi, khô
   assert.equal(changes.length, 0);
   assert.match(menu.panel.innerHTML, /bị hỏng/);
   assert.equal(game.progression.level, 1);
+});
+
+// ---- Quân bóng trong save / migration ----
+
+test('Save v1 (trước khi có quân bóng) vẫn tải được, đội hình trống', () => {
+  const storage = fakeStorage();
+  const saves = new SaveSystem(storage);
+  const original = progressedState();
+  const v2 = saves.serialize(original);
+  const { shadows: _shadows, ...rest } = v2;
+  storage.setItem(SAVE_KEY, JSON.stringify({ ...rest, version: 1 }));
+
+  const result = saves.load();
+  assert.equal(result.ok, true);
+  assert.equal(result.state.shadows.size, 0);
+  assert.equal(result.state.progression.level, original.progression.level); // phần khác nguyên vẹn
+  assert.ok(result.state.equipment.isEquipped('ironfang_blade'));
+});
+
+test('Save hiện tại có version 2 và chứa quân bóng; tải lại giữ cấp quân bóng', () => {
+  assert.equal(SAVE_VERSION, 2);
+  const storage = fakeStorage();
+  const saves = new SaveSystem(storage);
+  saves.save(progressedState());
+  const raw = JSON.parse(storage.getItem(SAVE_KEY));
+  assert.equal(raw.version, 2);
+  assert.equal(raw.shadows.army.length, 2);
+  const { state } = saves.load();
+  assert.deepEqual(state.shadows.army.map((r) => r.sourceId), ['orc', 'wolf']);
+  assert.deepEqual(state.shadows.army.map((r) => r.level), [2, 2]);
+});
+
+test('Save v2 thiếu hoặc hỏng phần quân bóng -> corrupt; phần quân bóng sai giá trị được làm sạch', () => {
+  const saves = new SaveSystem(fakeStorage());
+  const good = saves.serialize(freshState());
+
+  const missing = { ...good };
+  delete missing.shadows;
+  const storage1 = fakeStorage();
+  storage1.setItem(SAVE_KEY, JSON.stringify(missing));
+  assert.deepEqual(new SaveSystem(storage1).load(), { ok: false, reason: 'corrupt' });
+
+  const dirty = { ...good, shadows: { army: [{ sourceId: 'ma', level: 1, base: {} }, { sourceId: 'wolf', level: -3, base: { maxHp: 'x' } }] } };
+  const storage2 = fakeStorage();
+  storage2.setItem(SAVE_KEY, JSON.stringify(dirty));
+  const result = new SaveSystem(storage2).load();
+  assert.equal(result.ok, true);
+  assert.equal(result.state.shadows.size, 1);
+  assert.equal(result.state.shadows.army[0].level, 1);
+});
+
+test('MenuScene: Tiếp tục nạp lại quân bóng đã lưu', () => {
+  const storage = fakeStorage();
+  new SaveSystem(storage).save(progressedState());
+  const { game } = makeMenuGame(storage);
+  const menu = new MenuScene(game);
+  menu.enter();
+  menu.handleAction('continue');
+  assert.equal(game.shadows.size, 2);
+  menu.handleAction('start');
+  menu.handleAction('start');
+  assert.equal(game.shadows.size, 0, 'Bắt đầu mới thì đội hình cũng trống');
 });
