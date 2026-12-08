@@ -1122,6 +1122,19 @@ test('ShadowScene: liệt kê kho theo cấp bậc giảm dần, hiện đội h
   assert.match(html, /Sách kinh nghiệm/);
 });
 
+test('ShadowScene: hiện đủ 7 cấp bậc chia hai nhóm kèm số quân và quy tắc khi gục', () => {
+  const env = shadowSceneEnv();
+  env.game.shadows.recruit(GOBLIN_CORPSE);
+  env.game.shadows.recruit(ORC_WARLORD);
+  env.scene.enter();
+  const html = env.scene.panel.innerHTML;
+  assert.match(html, /<b>Lính<\/b> \(gục là bị loại khỏi kho\)/);
+  assert.match(html, /<b>Cao cấp<\/b> \(gục vẫn ở kho để hồi phục\)/);
+  for (const rank of Object.values(SHADOW_RANKS)) assert.ok(html.includes(`${rank.name} <b>`), `thiếu bậc ${rank.name}`);
+  assert.match(html, /Thường <b>1<\/b>/);
+  assert.match(html, /Nguyên soái <b>1<\/b>/);
+});
+
 test('ShadowScene: quân thường không có mục trang bị / sách, ghi rõ chưa có đặc quyền', () => {
   const env = shadowSceneEnv();
   env.game.shadows.recruit(GOBLIN_CORPSE);

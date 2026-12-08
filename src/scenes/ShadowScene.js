@@ -2,7 +2,7 @@
 // Giao diện HTML/CSS; mọi thay đổi dữ liệu đi qua ShadowSystem / ExpeditionSystem rồi tự lưu.
 
 import {
-  SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS, SHADOW_RANKS, SHADOW_NAME_MAX, SQUAD_RULES, EVOLUTION_ITEMS,
+  SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS, SHADOW_RANKS, SHADOW_NAME_MAX, SQUAD_RULES, EVOLUTION_ITEMS, RANK_GROUPS,
 } from '../data/shadowData.js';
 import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
 
@@ -216,9 +216,23 @@ export class ShadowScene {
       <div class="status-box">
         <h3>Kho quân bóng (${shadows.size}/${shadows.storageSize})</h3>
         ${this.formationsHtml()}
+        ${this.ranksHtml()}
         <p class="exp-line">Sách EXP: ${books}</p>
         <ul class="stat-list">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
       </div>`;
+  }
+
+  /** Bảy cấp bậc chia hai nhóm, kèm số quân đang có ở từng bậc và quy tắc khi gục trong trận. */
+  ranksHtml() {
+    const { shadows } = this.game;
+    return RANK_GROUPS.map((group) => {
+      const survives = group.ranks.every((id) => SHADOW_RANKS[id].survivesDeath);
+      const ranks = group.ranks.map((id) => {
+        const count = shadows.army.filter((record) => shadows.getRankId(record) === id).length;
+        return `<span style="color:${SHADOW_RANKS[id].color}">${SHADOW_RANKS[id].name} <b>${count}</b></span>`;
+      }).join(' · ');
+      return `<p class="exp-line"><b>${group.name}</b> (${survives ? 'gục vẫn ở kho để hồi phục' : 'gục là bị loại khỏi kho'}): ${ranks}</p>`;
+    }).join('');
   }
 
   /** Số ô đang dùng / đã mở theo từng nhóm cấp bậc của hai đội hình. */

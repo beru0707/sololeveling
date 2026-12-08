@@ -35,6 +35,12 @@ export const SHADOW_RANKS = {
 
 const LOW_RANKS = ['normal', 'elite', 'knight', 'elite_knight'];
 
+/** Hai nhóm cấp bậc (chỉ để hiển thị): 4 bậc lính và 3 bậc cao cấp. Quy tắc gục lấy từ `survivesDeath` của từng bậc. */
+export const RANK_GROUPS = [
+  { id: 'soldier', name: 'Lính', ranks: LOW_RANKS },
+  { id: 'elite', name: 'Cao cấp', ranks: ['general', 'marshal', 'grand_marshal'] },
+];
+
 /**
  * Hai đội hình ra trận. Mỗi nhóm cấp bậc có số ô riêng; `unlockLevels[i]` là cấp nhân vật
  * cần để mở ô thứ i+1, nên độ dài mảng cũng là số quân tối đa của nhóm.
