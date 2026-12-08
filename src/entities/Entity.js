@@ -60,9 +60,19 @@ export class Entity {
     if (bounds) this.clampTo(bounds);
   }
 
+  /** Khoảng từ tâm tới đỉnh hình vẽ. Lớp con ghi đè khi hình cao hơn vùng va chạm. */
+  get topExtent() {
+    return this.radius;
+  }
+
+  /** Giữ y trong phòng: đỉnh hình không vượt mép trên, bàn chân (y + radius) xuống được sát mép dưới. */
+  clampY(y, bounds) {
+    return clamp(y, this.topExtent, bounds.height - this.radius);
+  }
+
   clampTo(bounds) {
     this.x = clamp(this.x, this.radius, bounds.width - this.radius);
-    this.y = clamp(this.y, this.radius, bounds.height - this.radius);
+    this.y = this.clampY(this.y, bounds);
   }
 
   /** Được CombatSystem gọi khi trúng đòn mà chưa chết. `heavy` là đòn nặng (kỹ năng). */

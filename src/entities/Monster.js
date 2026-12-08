@@ -48,6 +48,11 @@ export class Monster extends Entity {
     this.summoned = false; // Quái do boss triệu hồi: không cho phần thưởng
   }
 
+  /** Gồm cả thanh máu trên đầu (boss không có, thanh của boss nằm trên HUD). */
+  get topExtent() {
+    return this.isBoss ? this.radius : this.radius + 13;
+  }
+
   /** Đã chết xong và hết hiệu ứng mờ dần: scene có thể xóa. */
   get removable() {
     return this.state === 'dead' && this.deathTimer <= 0;

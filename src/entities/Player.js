@@ -42,6 +42,11 @@ export class Player extends Entity {
     this.sprite = image ? { image, flash } : null;
   }
 
+  /** Đỉnh đầu tính từ tâm: ảnh vẽ từ bàn chân (y + radius) lên. */
+  get topExtent() {
+    return Math.max(PLAYER_SPRITE.height, PLAYER_WALK.height) - this.radius;
+  }
+
   get atk() { return this.stats.atk; }
   get def() { return this.stats.def; }
   get crit() { return this.stats.crit; }

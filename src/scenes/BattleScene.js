@@ -16,7 +16,7 @@ import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
-import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
+import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
 import { drawTargetRing } from '../ui/targetRing.js';
 import { distance, clamp } from '../utils/MathUtils.js';
@@ -34,8 +34,8 @@ const ARISE_SKILL_ID = 'arise';
 export class BattleScene {
   constructor(game) {
     this.game = game;
-    // Rộng đọc trực tiếp từ game để phòng giãn theo khi đổi kích thước cửa sổ giữa trận
-    this.bounds = { get width() { return game.width; }, height: game.height - HUD_STRIP_HEIGHT };
+    // Phòng là cả màn hình (HUD vẽ đè lên). Rộng đọc trực tiếp từ game để phòng giãn theo khi đổi kích thước cửa sổ giữa trận
+    this.bounds = { get width() { return game.width; }, height: game.height };
 
     this.effects = new EffectSystem();
     this.combat = new CombatSystem({ onEvent: (event) => this.handleCombatEvent(event) });
@@ -77,7 +77,7 @@ export class BattleScene {
     const { progression, equipment } = this.game;
     this.player = new Player(
       this.bounds.width / 2,
-      this.bounds.height - 90,
+      this.bounds.height - 170, // Đứng phía trên thanh kỹ năng khi vào trận
       progression.getCombatStats(equipment.getBonus()),
     );
     this.player.setSprite(this.game.assets?.getImage('player'), this.game.assets?.getFlash('player'));
@@ -116,6 +116,7 @@ export class BattleScene {
         clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
         clamp(this.player.y + 36, 20, this.bounds.height - 20),
       );
+      soldier.clampTo(this.bounds);
       this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
       return soldier;
     });
@@ -237,6 +238,7 @@ export class BattleScene {
       );
       monster.summoned = true; // Quái triệu hồi không cho thưởng
       monster.state = 'chase';
+      monster.clampTo(this.bounds);
       this.monsters.push(monster);
       this.effects.addRing(monster.x, monster.y, 40, '#8b5cf6', 0.5);
     }
@@ -356,8 +358,9 @@ export class BattleScene {
     const { x, y } = this.pickSpawnPoint();
     const monster = new Monster(typeId, this.floor, x, y);
     monster.state = 'chase'; // Vừa xuất hiện đã biết vị trí người chơi
+    monster.clampTo(this.bounds);
     this.monsters.push(monster);
-    this.effects.addRing(x, y, 34, '#8b5cf6', 0.45);
+    this.effects.addRing(monster.x, monster.y, 34, '#8b5cf6', 0.45);
     this.spawnTimer = SPAWN_INTERVAL;
   }
 
