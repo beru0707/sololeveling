@@ -34,7 +34,8 @@ const ARISE_SKILL_ID = 'arise';
 export class BattleScene {
   constructor(game) {
     this.game = game;
-    this.bounds = { width: game.width, height: game.height - HUD_STRIP_HEIGHT };
+    // Rộng đọc trực tiếp từ game để phòng giãn theo khi đổi kích thước cửa sổ giữa trận
+    this.bounds = { get width() { return game.width; }, height: game.height - HUD_STRIP_HEIGHT };
 
     this.effects = new EffectSystem();
     this.combat = new CombatSystem({ onEvent: (event) => this.handleCombatEvent(event) });

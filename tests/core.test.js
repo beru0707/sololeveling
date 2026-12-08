@@ -1,3 +1,4 @@
+import { Game } from '../src/core/Game.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -62,4 +63,16 @@ test('InputManager: giữ, vừa nhấn, mất focus', () => {
   assert.deepEqual(input.getMoveAxis(), { x: 1, y: 0 });
   target.dispatchEvent(new Event('blur'));
   assert.deepEqual(input.getMoveAxis(), { x: 0, y: 0 });
+});
+
+test('Game.resize: khung rộng hơn 16:9 thì tăng chiều rộng logic, giữ cao 540', () => {
+  const canvas = { getBoundingClientRect: () => ({ width: 1920, height: 864 }) };
+  const game = { canvas, height: 540, width: 960 };
+  Game.prototype.resize.call(game);
+  assert.equal(game.width, 1200);
+  assert.ok(Math.abs(canvas.width / canvas.height - 1920 / 864) < 0.01);
+
+  canvas.getBoundingClientRect = () => ({ width: 800, height: 600 });
+  Game.prototype.resize.call(game);
+  assert.equal(game.width, 960); // Không hẹp hơn 16:9
 });

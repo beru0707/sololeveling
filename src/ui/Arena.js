@@ -19,12 +19,14 @@ function drawBackground(ctx, image, width, height, bossRoom) {
   const sx = (image.width - srcW) / 2;
   const sy = (image.height - srcH) * BACKGROUND_FOCUS_Y;
   ctx.drawImage(image, sx, sy, srcW, srcH, 0, 0, width, height);
+  const frame = { x: -sx * scale, y: -sy * scale, width: image.width * scale, height: image.height * scale };
   ctx.fillStyle = `rgba(8, 5, 20, ${BACKGROUND_DIM})`;
   ctx.fillRect(0, 0, width, height);
   if (bossRoom) {
     ctx.fillStyle = 'rgba(190, 40, 70, 0.16)';
     ctx.fillRect(0, 0, width, height);
   }
+  return frame; // Vị trí cả ảnh trên khung, để đặt trang trí khớp với ảnh sau khi cắt
 }
 
 /**
@@ -35,8 +37,9 @@ export function renderArena(ctx, width, height, bossRoom = false, background = n
   ctx.save();
   ctx.fillStyle = '#0d0a1a';
   ctx.fillRect(0, 0, width, height);
+  let frame = null;
   if (background) {
-    drawBackground(ctx, background, width, height, bossRoom);
+    frame = drawBackground(ctx, background, width, height, bossRoom);
   } else {
     drawTiles(ctx, width, height);
     drawSigil(ctx, width / 2, height / 2, bossRoom ? '190, 90, 150' : '122, 92, 255');
@@ -49,7 +52,7 @@ export function renderArena(ctx, width, height, bossRoom = false, background = n
   ctx.fillRect(0, 0, width, height);
 
   // Ảnh nền đã có tường riêng: chỉ thêm vòng rune trên đĩa đá giữa phòng
-  if (background) drawRunes(ctx, width, height, bossRoom ? '255, 110, 150' : '205, 140, 255');
+  if (frame) drawRunes(ctx, frame, bossRoom ? '255, 110, 150' : '205, 140, 255');
   else drawWalls(ctx, width, height);
   ctx.restore();
 }
@@ -62,10 +65,10 @@ const RUNES = [
   [[0, -1], [0, 1], [-1, 0], [1, -0.5]],
 ];
 
-/** Vòng rune phát sáng, đặt theo vị trí đĩa đá trong ảnh nền (tỉ lệ so với khung). */
-function drawRunes(ctx, width, height, rgb) {
-  const cx = width * 0.502;
-  const cy = height * 0.627;
+/** Vòng rune phát sáng, đặt theo vị trí đĩa đá trong ảnh nền (tỉ lệ so với ảnh). */
+function drawRunes(ctx, frame, rgb) {
+  const cx = frame.x + frame.width * 0.502;
+  const cy = frame.y + frame.height * 0.627;
   ctx.save();
   ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
   ctx.shadowColor = `rgb(${rgb})`;
@@ -74,8 +77,8 @@ function drawRunes(ctx, width, height, rgb) {
   const count = 34;
   for (let i = 0; i < count; i += 1) {
     const a = (Math.PI * 2 * i) / count;
-    const x = cx + Math.cos(a) * width * 0.163;
-    const y = cy + Math.sin(a) * height * 0.149;
+    const x = cx + Math.cos(a) * frame.width * 0.163;
+    const y = cy + Math.sin(a) * frame.height * 0.149;
     ctx.beginPath();
     RUNES[i % RUNES.length].forEach(([dx, dy], j) => {
       if (j === 0) ctx.moveTo(x + dx * 4, y + dy * 4);
