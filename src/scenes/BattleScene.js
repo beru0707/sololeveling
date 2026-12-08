@@ -17,6 +17,7 @@ import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
 import { HUD_STRIP_HEIGHT, renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
+import { renderArena } from '../ui/Arena.js';
 import { distance, clamp } from '../utils/MathUtils.js';
 import { randomRange } from '../utils/RandomUtils.js';
 
@@ -481,28 +482,6 @@ export class BattleScene {
   }
 
   renderFloor(ctx, width, height) {
-    ctx.fillStyle = '#0d0a1a';
-    ctx.fillRect(0, 0, width, height);
-
-    // Lưới sàn đá mờ
-    ctx.strokeStyle = 'rgba(122, 92, 255, 0.08)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x <= width; x += 48) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = 0; y <= height; y += 48) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    // Vignette
-    const vignette = ctx.createRadialGradient(width / 2, height / 2, height / 3, width / 2, height / 2, width / 1.6);
-    vignette.addColorStop(0, 'rgba(0,0,0,0)');
-    vignette.addColorStop(1, 'rgba(0,0,0,0.65)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, width, height);
+    renderArena(ctx, width, height, Boolean(this.floorData?.boss));
   }
 }

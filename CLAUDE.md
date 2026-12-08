@@ -34,13 +34,13 @@ src/
              ShadowSystem, ShadowAISystem, ExpeditionSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
              progressionData, equipmentData, shadowData, assetManifest
-  ui/        HUD, HealthBar, SkillBar (canvas)
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph, groundGlow (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
 ```
 
-Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `expedition` (ExpeditionSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()` / `game.newGame()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
+Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `expedition` (ExpeditionSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
 
 Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> Tháp.
 
@@ -73,14 +73,14 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 
 ## Phase 5: Save System (đã làm)
 
-- `SaveSystem` (`src/systems/SaveSystem.js`): localStorage khóa `shadow-tower-save`, `SAVE_VERSION = 1`. `save(state)`, `load()`, `hasSave()`, `clear()`. Không bao giờ ném lỗi ra ngoài.
+- `SaveSystem` (`src/systems/SaveSystem.js`): localStorage khóa `shadow-tower-save`, `SAVE_VERSION = 1`. `save(state)`, `load()`, `hasSave()`. Không bao giờ ném lỗi ra ngoài.
   - `load()` trả `{ok:true, state}` hoặc `{ok:false, reason}` với reason là `empty | corrupt | version | unavailable`.
   - Save hỏng (JSON lỗi, sai cấu trúc) được chép sang `shadow-tower-save.corrupt`. Save từ phiên bản mới hơn bị từ chối nhưng không bị ghi đè.
   - Đổi định dạng sau này: tăng `SAVE_VERSION`, thêm `MIGRATIONS[n]` (n -> n+1).
 - `toData()` / `static fromData()` có trong ProgressionSystem, TowerSystem, InventorySystem, EquipmentSystem. `fromData` làm sạch giá trị sai (số âm, id lạ, trang bị chưa sở hữu, tầng ngoài phạm vi, EXP >= ngưỡng lên cấp) thay vì làm hỏng game; chỉ ném lỗi khi cả phần dữ liệu không phải object.
-- `Game`: `getState()`, `applyState()`, `newGame()`, `save()`.
+- `Game`: `getState()`, `applyState()`, `save()`.
 - Tự lưu: cuối mỗi trận (`BattleScene.finish`) và sau mỗi thao tác ở màn Nhân vật (cộng điểm, mở kỹ năng, mặc/tháo). Thoát trận bằng Esc không lưu (không có thưởng).
-- Menu: Tiếp tục (khóa khi chưa có save), Bắt đầu mới, Xóa tiến trình. Bắt đầu mới và Xóa tiến trình cần bấm hai lần khi đang có save. Có thông báo lỗi khi save hỏng.
+- Menu: chỉ **một tiến trình duy nhất** (người dùng yêu cầu 2026-12-08). Một nút Bắt đầu / Tiếp tục; không có chức năng xóa hay tạo mới, đừng thêm lại. Save hỏng: báo lỗi, vẫn chơi được (giữ bản `.corrupt`). Save từ bản mới hơn: khóa nút để không ghi đè.
 - Test mới: `tests/save.test.js` (17 test: roundtrip, JSON thuần, hỏng, sai version, làm sạch giá trị, storage lỗi/không có, menu). Tổng 103 test pass.
 - Đã chạy thử `Game` thật với canvas/localStorage giả: lưu -> bắt đầu mới -> tải lại cho đúng cấp và trang bị.
 - Chưa có: nút lưu thủ công (hiện chỉ tự lưu), xuất/nhập file save, nhiều ô lưu.
@@ -124,3 +124,5 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 - **2026-12-08 (Phase 6: Arise)**: Người dùng yêu cầu "thêm skill arise cho Sung Jin-Woo". Thêm kỹ năng Arise (R), xác bóng, ShadowSystem/ShadowSoldier/ShadowAISystem/shadowData, quái nhắm cả quân bóng, save v2 + migration, mục Quân bóng ở màn Nhân vật, HUD/kết quả. 147 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật. Việc kế tiếp: xem mục "Việc tiếp theo (còn lại của Phase 6)".
 - **2026-12-08 (Phase 6: kho, cấp bậc, viễn chinh)**: Người dùng yêu cầu boss Arise được, 7 cấp bậc (Thường -> Đại nguyên soái), đặc quyền Nguyên soái trở lên (sách EXP, trang bị, quản lý quân đi hầm ngục không cần nhân vật), kho lính hợp lý. Làm: SHADOW_RANKS 7 bậc + đặc quyền theo dữ liệu, kho 30 / đội 3, sách EXP, trang bị quân bóng, ExpeditionSystem, ShadowScene, save v3 + migration. 173 test pass. Sprite nhân vật không đổi. Chưa thử trên trình duyệt thật.
 - **2026-12-08 (Phase 6: Arise boss)**: Người dùng yêu cầu bậc hiếm (Tướng / Nguyên soái / Đại nguyên soái) chỉ ra khi Arise boss tầng, boss được thử tối đa 3 lần khi thất bại, xác suất cân bằng. Làm: `rankRoll`, `ariseAttempts`, `attemptBonus` trong `SHADOW_SOURCES`; `record.rank`; quái thường đổi về bậc thấp; save v4 + migration. 181 test pass. Chưa thử trên trình duyệt thật.
+- **2026-12-08 (làm đẹp giao diện)**: Theo bản góp ý của người dùng. Menu 2 cột (nhân vật gốc trước cổng bóng, bụi mana, nút chính theo save, dải phím ở chân); Tháp có tên và trạng thái từng tầng, thẻ chi tiết chia khối, thanh trạng thái có báo điểm chưa dùng; sàn đấu mới (`ui/Arena.js`), vệt sáng dưới chân, cảnh báo đòn có viền xung (đổi vàng khi >= 75% tiến độ), HUD bo góc + chỉ báo né, thanh kỹ năng có biểu tượng theo `effect.type`; màn Nhân vật và Kết quả bố cục lại. Không đổi chỉ số hay logic chiến đấu, không đổi sprite. 173 test pass, đã chụp kiểm tra bằng Chromium headless ở 960x540 và 1280x720; chưa chơi thử bằng tay. Còn lại: quái vẫn là hình tròn (cần hình riêng), lớp UI HTML chưa tự phóng theo cửa sổ lớn.
+- **2026-12-08 (một tiến trình)**: Người dùng yêu cầu bỏ xóa / tạo tiến trình mới. Gỡ hai nút ở menu, `Game.newGame()` và `SaveSystem.clear()`; sửa test tương ứng.
