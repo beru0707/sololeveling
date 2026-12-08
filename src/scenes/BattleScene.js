@@ -483,6 +483,6 @@ export class BattleScene {
   }
 
   renderFloor(ctx, width, height) {
-    renderArena(ctx, width, height, Boolean(this.floorData?.boss));
+    renderArena(ctx, width, height, Boolean(this.floorData?.boss), this.game.assets?.getImage('battle_bg') ?? null);
   }
 }

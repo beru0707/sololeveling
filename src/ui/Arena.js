@@ -5,13 +5,42 @@ const TILE_W = 96;
 const TILE_H = 64;
 const WALL = 10;
 
-/** @param {boolean} bossRoom Phòng boss dùng ma trận ánh đỏ */
-export function renderArena(ctx, width, height, bossRoom = false) {
+const BACKGROUND_DIM = 0.3; // Làm tối ảnh nền để quái, nhân vật và cảnh báo đòn vẫn nổi bật
+const BACKGROUND_FOCUS_Y = 0.6; // Khi phải cắt bớt chiều dọc: giữ phần sàn (phía dưới) nhiều hơn tường
+
+/**
+ * Vẽ ảnh nền phủ kín khu vực (kiểu "cover": giữ tỉ lệ, cắt phần thừa).
+ * Phòng boss phủ thêm một lớp đỏ nhạt.
+ */
+function drawBackground(ctx, image, width, height, bossRoom) {
+  const scale = Math.max(width / image.width, height / image.height);
+  const srcW = width / scale;
+  const srcH = height / scale;
+  const sx = (image.width - srcW) / 2;
+  const sy = (image.height - srcH) * BACKGROUND_FOCUS_Y;
+  ctx.drawImage(image, sx, sy, srcW, srcH, 0, 0, width, height);
+  ctx.fillStyle = `rgba(8, 5, 20, ${BACKGROUND_DIM})`;
+  ctx.fillRect(0, 0, width, height);
+  if (bossRoom) {
+    ctx.fillStyle = 'rgba(190, 40, 70, 0.16)';
+    ctx.fillRect(0, 0, width, height);
+  }
+}
+
+/**
+ * @param {boolean} bossRoom Phòng boss dùng ma trận ánh đỏ
+ * @param {HTMLImageElement|null} [background] Ảnh nền; không có thì dùng sàn gạch vẽ bằng code
+ */
+export function renderArena(ctx, width, height, bossRoom = false, background = null) {
   ctx.save();
   ctx.fillStyle = '#0d0a1a';
   ctx.fillRect(0, 0, width, height);
-  drawTiles(ctx, width, height);
-  drawSigil(ctx, width / 2, height / 2, bossRoom ? '190, 90, 150' : '122, 92, 255');
+  if (background) {
+    drawBackground(ctx, background, width, height, bossRoom);
+  } else {
+    drawTiles(ctx, width, height);
+    drawSigil(ctx, width / 2, height / 2, bossRoom ? '190, 90, 150' : '122, 92, 255');
+  }
 
   const vignette = ctx.createRadialGradient(width / 2, height / 2, height / 3, width / 2, height / 2, width / 1.6);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');

@@ -20,7 +20,10 @@ function fakeImageFactory() {
 function recordingCtx() {
   const calls = [];
   const ctx = new Proxy({}, {
-    get: (_t, prop) => (...args) => { calls.push([prop, ...args]); },
+    get: (_t, prop) => (...args) => {
+      calls.push([prop, ...args]);
+      return /Gradient$/.test(String(prop)) ? { addColorStop() {} } : undefined;
+    },
     set: () => true,
   });
   return { ctx, calls };
@@ -205,4 +208,28 @@ test('Đứng yên dùng ảnh đơn gốc; đi thì dùng bảng; không có �
   player.render(noSingle.ctx);
   const f = noSingle.calls.find((c) => c[0] === 'drawImage');
   assert.equal(f[2], (PLAYER_WALK.idleFrame % PLAYER_WALK.cols) * 366);
+});
+
+test('Arena: có ảnh nền thì vẽ phủ kín (cover), không có thì dùng sàn vẽ bằng code', async () => {
+  const { renderArena } = await import('../src/ui/Arena.js');
+  const image = { width: 1672, height: 941 };
+
+  const withBg = recordingCtx();
+  renderArena(withBg.ctx, 960, 476, false, image);
+  const draw = withBg.calls.find((c) => c[0] === 'drawImage');
+  assert.ok(draw, 'phải vẽ ảnh nền');
+  const [, img, sx, sy, sw, sh, dx, dy, dw, dh] = draw;
+  assert.equal(img, image);
+  assert.deepEqual([dx, dy, dw, dh], [0, 0, 960, 476]);
+  assert.ok(Math.abs(sw / sh - 960 / 476) < 1e-6, 'giữ đúng tỉ lệ sàn đấu');
+  assert.equal(sx, 0);
+  assert.ok(sy >= 0 && sy + sh <= image.height + 1e-6);
+
+  const boss = recordingCtx();
+  renderArena(boss.ctx, 960, 476, true, image);
+  assert.ok(boss.calls.filter((c) => c[0] === 'fillRect').length > withBg.calls.filter((c) => c[0] === 'fillRect').length, 'phòng boss có thêm lớp đỏ');
+
+  const without = recordingCtx();
+  renderArena(without.ctx, 960, 476, false, null);
+  assert.ok(!without.calls.some((c) => c[0] === 'drawImage'));
 });
