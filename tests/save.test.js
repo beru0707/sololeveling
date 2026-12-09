@@ -275,7 +275,7 @@ test('MenuScene: chưa có save -> chỉ một nút Bắt đầu, không có nú
   const { game, changes } = makeMenuGame(fakeStorage());
   const menu = new MenuScene(game);
   menu.enter();
-  assert.match(menu.panel.innerHTML, /data-action="play" >Bắt đầu</);
+  assert.match(menu.panel.innerHTML, /data-action="play" >VÀO GAME<small>Bắt đầu hành trình</);
   assert.doesNotMatch(menu.panel.innerHTML, /data-action="(start|reset)"|Bắt đầu mới|Xóa tiến trình/);
   menu.handleAction('play');
   assert.deepEqual(changes, [{ name: 'tower', params: undefined }]);
@@ -287,7 +287,7 @@ test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào th
   const { game, changes } = makeMenuGame(storage);
   const menu = new MenuScene(game);
   menu.enter();
-  assert.match(menu.panel.innerHTML, /data-action="play" >Tiếp tục</);
+  assert.match(menu.panel.innerHTML, /data-action="play" >VÀO GAME<small>Tiếp tục hành trình - Tầng \d+</);
 
   menu.handleAction('play');
   assert.equal(game.progression.level >= 2, true);
@@ -408,4 +408,27 @@ test('MenuScene: Tiếp tục nạp lại quân bóng đã lưu', () => {
   menu.enter();
   menu.handleAction('play');
   assert.equal(game.shadows.size, 2);
+});
+
+test('MenuScene: Hồ sơ Quân Vương hiện cấp, tầng, quân bóng; Cài đặt / Giới thiệu mở và đóng được', () => {
+  const storage = fakeStorage();
+  new SaveSystem(storage).save(progressedState());
+  const { game, changes } = makeMenuGame(storage);
+  const menu = new MenuScene(game);
+  menu.enter();
+  assert.match(menu.panel.innerHTML, /HỒ SƠ QUÂN VƯƠNG/);
+  assert.match(menu.panel.innerHTML, /CẤP \d+ • /);
+  assert.match(menu.panel.innerHTML, /TẦNG \d+ \/ 100/);
+  assert.match(menu.panel.innerHTML, /Quân bóng: \d+\/30/);
+  assert.doesNotMatch(menu.panel.innerHTML, /menu-modal/);
+
+  menu.handleAction('settings');
+  assert.match(menu.panel.innerHTML, /aria-label="Cài đặt"/);
+  assert.doesNotMatch(menu.panel.innerHTML, /Xóa tiến trình/);
+  menu.handleAction('close');
+  menu.handleAction('credits');
+  assert.match(menu.panel.innerHTML, /aria-label="Giới thiệu"/);
+  menu.handleAction('close');
+  assert.doesNotMatch(menu.panel.innerHTML, /menu-modal/);
+  assert.equal(changes.length, 0);
 });
