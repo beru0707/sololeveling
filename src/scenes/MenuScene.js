@@ -1,5 +1,6 @@
-// Menu chính (đặc tả mục 3.1): logo + Hồ sơ Quân Vương + 3 nút bên trái, nhân vật bên phải, tiện ích ở góc.
-// Dùng HTML/CSS trên lớp UI, nền và nhân vật vẽ bằng canvas. Game chỉ có một tiến trình duy nhất: một nút
+// Menu chính (đặc tả mục 3.1): Hồ sơ Quân Vương + 3 nút bên trái, tiện ích ở góc.
+// Nền là ảnh minh họa người dùng cung cấp (đã có sẵn logo, nhân vật, quân bóng, vòng rune) vẽ bằng canvas;
+// thẻ hồ sơ và nút là HTML/CSS đặt đè lên đúng vị trí trong ảnh (xem .menu-stage trong game-ui.css). Game chỉ có một tiến trình duy nhất: một nút
 // để bắt đầu hoặc tiếp tục, không có chức năng xóa hay tạo lại (đừng thêm lại, xem CLAUDE.md).
 
 import { TOTAL_FLOORS } from '../data/towerData.js';
@@ -25,11 +26,16 @@ const MOTES = Array.from({ length: 60 }, (_, i) => ({
   speed: 8 + (i % 5) * 5,
 }));
 
-const BACKGROUND_FOCUS_Y = 0.35; // Giữ phần tháp / bầu trời nhiều hơn sàn
-const HERO_X = 0.755; // Vị trí bàn chân nhân vật theo chiều rộng khung
-const HERO_FEET_Y = 0.9; // và theo chiều cao khung
-const HERO_HEIGHT = 0.74; // Chiều cao vẽ nhân vật theo chiều cao khung
-const HERO_ANCHOR_X = 0.42; // Bàn chân nằm lệch trái thân ảnh (như PLAYER_SPRITE.anchorX)
+// Phải trùng với `top` của .menu-stage trong game-ui.css: khi cửa sổ không đúng 16:9, ảnh bị cắt dọc
+// và giữ phần dưới (nơi có thẻ hồ sơ, nút) nhiều hơn.
+const BACKGROUND_FOCUS_Y = 0.55;
+
+const ICONS = {
+  gear: '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>',
+  info: '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
+  sword: '<svg class="btn-icon sword" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 2.3 21 3l-.4 6.2-7.7 7.7-1.8-1.8L18.8 7.4 15.6 4.2zM3.3 17.7l3-3 1.4 1.4-1 1 2.6 2.6-1.4 1.4-2.6-2.6-1 1zM5.4 14.6 9.4 18.6l-2.9 2.9-4-4z"/></svg>',
+  helmet: '<svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4 5.6 4 10v7l3 3h3v-5H8v-3h8v3h-2v5h3l3-3v-7c0-4.4-3.6-8-8-8z"/></svg>',
+};
 
 function readSettings() {
   const defaults = { effects: true };
@@ -145,7 +151,7 @@ export class MenuScene {
           <p class="monarch-rank">CẤP ${level} • ${monarchTitle(level).toUpperCase()}</p>
           <p class="monarch-floor">TIẾN ĐỘ THÁP: <b>TẦNG ${floor} / ${TOTAL_FLOORS}</b></p>
           <span class="meter"><span style="width:${percent}%"></span></span>
-          <p class="monarch-army">Quân bóng: ${shadows}/${MAX_SHADOW_STORAGE}</p>
+          <p class="monarch-army">${ICONS.helmet}Quân bóng: ${shadows}/${MAX_SHADOW_STORAGE}</p>
         </div>
       </section>`;
   }
@@ -191,16 +197,13 @@ export class MenuScene {
     const resume = this.status === 'ok' || this.status === 'version';
     const subtitle = resume ? `Tiếp tục hành trình - Tầng ${this.profile.floor}` : 'Bắt đầu hành trình';
     this.panel.innerHTML = `
-      <div class="menu-column">
-        <div class="menu-logo">
-          <h1 class="menu-title">SHADOW TOWER</h1>
-          <p class="menu-subtitle"><span>RISE OF THE MONARCH</span></p>
-        </div>
+      <div class="menu-stage">
+        <h1 class="sr-only">SHADOW TOWER: Rise of the Monarch</h1>
         ${this.profileHtml()}
-        <button class="menu-btn primary" data-action="play" ${this.status === 'version' ? 'disabled' : ''}>VÀO GAME<small>${subtitle}</small></button>
+        <button class="menu-btn primary" data-action="play" ${this.status === 'version' ? 'disabled' : ''}>VÀO GAME<small>${subtitle}</small>${ICONS.sword}</button>
         <div class="menu-secondary">
-          <button class="menu-btn ghost" data-action="settings">CÀI ĐẶT</button>
-          <button class="menu-btn ghost" data-action="credits">GIỚI THIỆU</button>
+          <button class="menu-btn ghost" data-action="settings">${ICONS.gear}CÀI ĐẶT</button>
+          <button class="menu-btn ghost" data-action="credits">${ICONS.info}GIỚI THIỆU</button>
         </div>
         <p class="menu-message">${this.message}</p>
       </div>
@@ -221,89 +224,19 @@ export class MenuScene {
   render(ctx) {
     const { width, height } = this.game;
     this.renderBackground(ctx, width, height);
-    if (this.settings.effects) this.renderMist(ctx, width, height);
-    this.renderRunes(ctx, width, height);
-    this.renderHero(ctx, width, height);
     if (this.settings.effects) this.renderMotes(ctx, width, height);
   }
 
-  /** Ảnh sảnh hầm ngục (người dùng cung cấp) phủ kín, tối dần về phía cột chữ bên trái. */
+  /** Ảnh nền menu phủ kín (giữ tỉ lệ, cắt phần thừa), cắt cùng cách với khung HTML. */
   renderBackground(ctx, width, height) {
-    const image = this.game.assets?.getImage('battle_bg');
+    const image = this.game.assets?.getImage('menu_bg');
     ctx.fillStyle = '#07060d';
     ctx.fillRect(0, 0, width, height);
-    if (image) {
-      const scale = Math.max(width / image.width, height / image.height);
-      const srcW = width / scale;
-      const srcH = height / scale;
-      ctx.drawImage(image, (image.width - srcW) / 2, (image.height - srcH) * BACKGROUND_FOCUS_Y, srcW, srcH, 0, 0, width, height);
-    }
-    const tint = ctx.createLinearGradient(0, 0, width, 0);
-    tint.addColorStop(0, 'rgba(7, 6, 13, 0.82)');
-    tint.addColorStop(0.5, 'rgba(10, 7, 24, 0.5)');
-    tint.addColorStop(1, 'rgba(15, 8, 38, 0.3)');
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, width, height);
-    // Quầng tím sau nhân vật
-    const glow = ctx.createRadialGradient(width * HERO_X, height * 0.5, 10, width * HERO_X, height * 0.5, height * 0.8);
-    glow.addColorStop(0, 'rgba(122, 92, 255, 0.4)');
-    glow.addColorStop(1, 'rgba(7, 6, 13, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-  }
-
-  /** Khói mana trôi chậm ở chân màn hình. */
-  renderMist(ctx, width, height) {
-    ctx.save();
-    for (let i = 0; i < 5; i += 1) {
-      const drift = ((this.time * (6 + i * 2) + i * 260) % (width + 400)) - 200;
-      const x = i % 2 ? width - drift : drift;
-      const y = height * (0.86 + (i % 3) * 0.04);
-      const mist = ctx.createRadialGradient(x, y, 10, x, y, 190);
-      mist.addColorStop(0, 'rgba(110, 80, 220, 0.2)');
-      mist.addColorStop(1, 'rgba(110, 80, 220, 0)');
-      ctx.fillStyle = mist;
-      ctx.fillRect(x - 190, y - 190, 380, 380);
-    }
-    ctx.restore();
-  }
-
-  /** Vòng triệu hồi dưới chân nhân vật: hai vành xoay ngược nhau, kèm vạch ký tự. */
-  renderRunes(ctx, width, height) {
-    const cx = width * HERO_X;
-    const cy = height * HERO_FEET_Y;
-    const pulse = (Math.sin(this.time * 1.6) + 1) / 2;
-    ctx.save();
-    ctx.shadowColor = '#7a5cff';
-    ctx.shadowBlur = 16;
-    for (let ring = 0; ring < 2; ring += 1) {
-      const rx = 150 - ring * 34;
-      const ry = 28 - ring * 6;
-      ctx.strokeStyle = `rgba(165, 139, 255, ${0.55 + 0.25 * pulse - ring * 0.12})`;
-      ctx.lineWidth = 2 - ring * 0.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      const turn = this.time * 0.35 * (ring ? -1 : 1);
-      for (let i = 0; i < 14; i += 1) {
-        const a = turn + (i / 14) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * (rx - 8), cy + Math.sin(a) * (ry - 2));
-        ctx.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  /** Vẽ nguyên ảnh nhân vật gốc (không đổi màu, không phủ hiệu ứng lên ảnh). */
-  renderHero(ctx, width, height) {
-    const image = this.game.assets?.getImage('player');
     if (!image) return;
-    const h = height * HERO_HEIGHT;
-    const w = (image.width / image.height) * h;
-    const bob = Math.sin(this.time * 1.8) * 2;
-    ctx.drawImage(image, width * HERO_X - w * HERO_ANCHOR_X, height * HERO_FEET_Y - h + 8 + bob, w, h);
+    const scale = Math.max(width / image.width, height / image.height);
+    const srcW = width / scale;
+    const srcH = height / scale;
+    ctx.drawImage(image, (image.width - srcW) / 2, (image.height - srcH) * BACKGROUND_FOCUS_Y, srcW, srcH, 0, 0, width, height);
   }
 
   renderMotes(ctx, width, height) {
@@ -312,8 +245,8 @@ export class MenuScene {
     MOTES.forEach((mote) => {
       const travel = (mote.y * height - this.time * mote.speed) % height;
       const y = travel < 0 ? travel + height : travel;
-      const x = width * 0.3 + mote.x * width * 0.7 + Math.sin(this.time + mote.y * 9) * 6;
-      ctx.globalAlpha = 0.15 + 0.5 * Math.sin((y / height) * Math.PI);
+      const x = mote.x * width + Math.sin(this.time + mote.y * 9) * 6;
+      ctx.globalAlpha = 0.1 + 0.4 * Math.sin((y / height) * Math.PI);
       ctx.beginPath();
       ctx.arc(x, y, mote.size, 0, Math.PI * 2);
       ctx.fill();

@@ -3,6 +3,7 @@
 
 export const ASSET_MANIFEST = {
   player: 'assets/sprites/player.png', // Ảnh đơn nhân vật gốc: menu, màn Nhân vật, dự phòng khi chưa có bảng đi bộ
+  menu_bg: 'assets/backgrounds/menu.jpg', // Ảnh nền menu chính (người dùng cung cấp, đã có sẵn logo, nhân vật, quân bóng): vẽ phủ kín, UI đè lên
   battle_bg: 'assets/backgrounds/battle.jpg', // Nền phòng chiến đấu (người dùng cung cấp), vẽ phủ kín sàn đấu
   player_walk: 'assets/sprites/player_walk.png', // Bảng 4x4 khung đi bộ (cùng nhân vật gốc), dùng trong trận
 };
