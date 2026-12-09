@@ -1,16 +1,18 @@
-// Màn Thử thách: ba chế độ phụ, điều kiện mở, đại quân sẽ ra trận, kỷ lục trên máy và danh hiệu.
+// Màn Thử thách: ba chế độ phụ, điều kiện mở, kỷ lục trên máy và danh hiệu. Tháp Vô Tận có bước chọn lại đội quân (sức chứa đại quân).
 
 import { MODES, BOSS_RUSH, ARENA } from '../data/modeData.js';
-import { EVOLUTION_ITEMS } from '../data/shadowData.js';
+import { EVOLUTION_ITEMS, SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES } from '../data/shadowData.js';
 import { formatTime } from './ShadowScene.js';
 
 export class ChallengeScene {
   constructor(game) {
     this.game = game;
     this.panel = null;
+    this.picking = false; // Đang chọn đội cho Tháp Vô Tận
   }
 
   enter() {
+    this.picking = false;
     const panel = document.createElement('div');
     panel.className = 'status-panel';
     panel.addEventListener('click', (event) => {
@@ -27,11 +29,57 @@ export class ChallengeScene {
     this.panel = null;
   }
 
-  handleAction({ action, mode }) {
-    const { scenes, modes, tower } = this.game;
-    if (action === 'start' && modes.isUnlocked(mode, tower)) scenes.change('challenge_battle', { mode });
-    else if (action === 'shadows') scenes.change('shadows');
+  handleAction({ action, mode, shadow }) {
+    const { scenes, modes, tower, shadows, progression } = this.game;
+    if (action === 'start' && modes.isUnlocked(mode, tower)) {
+      if (MODES[mode].formation === 'large') {
+        // Mỗi lượt Tháp Vô Tận chọn lại đội, khởi đầu từ đội quân bóng mặc định
+        shadows.copySquad('normal', 'large', progression.level);
+        this.picking = true;
+        this.refresh();
+      } else scenes.change('challenge_battle', { mode });
+    } else if (action === 'go') scenes.change('challenge_battle', { mode: 'endless' });
+    else if (action === 'pick_add') {
+      shadows.addToSquad(shadow, progression.level, 'large');
+      this.refresh();
+    } else if (action === 'pick_remove') {
+      shadows.removeFromSquad(shadow, 'large');
+      this.refresh();
+    } else if (action === 'pick_cancel') {
+      this.picking = false;
+      this.refresh();
+    } else if (action === 'shadows') scenes.change('shadows');
     else if (action === 'back') scenes.change('tower');
+  }
+
+  /** Bước chọn đội cho Tháp Vô Tận: dùng ô của đội lớn. */
+  pickerHtml() {
+    const { shadows, progression } = this.game;
+    const level = progression.level;
+    const usage = shadows.getGroupUsage('large', level)
+      .map((g) => `${g.name} ${g.used}/${g.limit}${g.limit < g.max ? ` (tối đa ${g.max})` : ''}`).join(', ');
+    const rows = [...shadows.army]
+      .sort((a, b) => shadows.getRankOrder(b) - shadows.getRankOrder(a) || b.level - a.level)
+      .map((record) => {
+        const rank = shadows.getRank(record);
+        const role = SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
+        const busy = shadows.isBusy(record.id);
+        const inSquad = shadows.isInSquad(record.id, 'large');
+        const button = inSquad
+          ? `<button class="menu-btn small" data-action="pick_remove" data-shadow="${record.id}">Rút</button>`
+          : `<button class="menu-btn small" data-action="pick_add" data-shadow="${record.id}" ${busy || !shadows.hasSlot(record.id, 'large', level) ? 'disabled' : ''}>Chọn</button>`;
+        return `<li><span class="item-name" style="color:${rank.color}">${record.name}${inSquad ? ' <small style="color:#8fd8ff">[Ra trận]</small>' : ''}${busy ? ' <small style="color:#e8c35a">[Viễn chinh]</small>' : ''}
+          <small>${rank.name} - ${role.name} - Lv ${record.level}</small></span>${button}</li>`;
+      });
+    return `
+      <h2 class="panel-title">THÁP VÔ TẬN: CHỌN ĐỘI QUÂN</h2>
+      <p>Đội ra trận: <b class="exp">${shadows.getSquad('large').length}/${shadows.getCapacity('large', level)}</b>. ${usage}</p>
+      <p class="exp-line">Chỉ áp dụng cho lượt này. Đội quân bóng mặc định ở màn Quân bóng không bị đổi.</p>
+      <div class="status-box"><ul class="stat-list">${rows.join('') || '<li><small>Chưa có quân bóng.</small></li>'}</ul></div>
+      <div class="tower-footer">
+        <button class="menu-btn small" data-action="pick_cancel">Quay lại</button>
+        <button class="menu-btn primary" data-action="go">Vào Tháp Vô Tận</button>
+      </div>`;
   }
 
   recordText(modeId) {
@@ -49,6 +97,10 @@ export class ChallengeScene {
 
   refresh() {
     const { modes, tower, shadows, progression } = this.game;
+    if (this.picking) {
+      this.panel.innerHTML = this.pickerHtml();
+      return;
+    }
     const cards = Object.values(MODES).map((mode) => {
       const open = modes.isUnlocked(mode.id, tower);
       return `<article class="status-box mode-card">
@@ -58,21 +110,25 @@ export class ChallengeScene {
         <button class="menu-btn primary" data-action="start" data-mode="${mode.id}" ${open ? '' : 'disabled'}>${open ? 'Vào trận' : `Cần vượt tầng ${mode.unlockFloor}`}</button>
       </article>`;
     });
-    const army = shadows.getSquad('large').length;
+    const army = shadows.getSquad().length;
     const items = Object.values(EVOLUTION_ITEMS).map((item) => `${item.name}: <b class="exp">${shadows.items[item.id]}</b>`).join(', ');
     this.panel.innerHTML = `
       <h2 class="panel-title">THỬ THÁCH</h2>
-      <p>Đại quân ra trận: <b class="exp">${army}/${shadows.getCapacity('large', progression.level)}</b>. ${items}</p>
+      <p>Đội quân bóng: <b class="exp">${army}/${shadows.getCapacity('normal', progression.level)}</b> (Tháp Vô Tận cho chọn lại đội với sức chứa lớn hơn). ${items}</p>
       <p class="exp-line">Danh hiệu: ${modes.titles.join(', ') || 'chưa có (đạt đợt 5 ở Tháp Vô Tận)'}</p>
       <div class="mode-grid">${cards.join('')}</div>
       <div class="tower-footer">
-        <button class="menu-btn small" data-action="shadows">Sắp đại quân (V)</button>
+        <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>
         <button class="menu-btn small" data-action="back">Quay lại tháp</button>
       </div>`;
   }
 
   update() {
     const { input, scenes } = this.game;
+    if (this.picking) {
+      if (input.wasPressed('Escape')) this.handleAction({ action: 'pick_cancel' });
+      return;
+    }
     if (input.wasPressed('Escape') || input.wasPressed('KeyT')) scenes.change('tower');
     else if (input.wasPressed('KeyV')) scenes.change('shadows');
   }

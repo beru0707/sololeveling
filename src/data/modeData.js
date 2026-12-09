@@ -7,11 +7,11 @@ export const MODES = {
     description: 'Từng đợt quái mạnh dần không giới hạn. Thưởng của đợt đã qua được giữ kể cả khi gục.',
   },
   boss_rush: {
-    id: 'boss_rush', name: 'Săn Boss', unlockFloor: 5, formation: 'large',
+    id: 'boss_rush', name: 'Săn Boss', unlockFloor: 5, formation: 'normal',
     description: 'Đấu liên tiếp bốn boss: né đòn, gọi lá chắn và làm sụp sàn đấu.',
   },
   arena: {
-    id: 'arena', name: 'Đấu Trường Bóng Tối', unlockFloor: 3, formation: 'large',
+    id: 'arena', name: 'Đấu Trường Bóng Tối', unlockFloor: 3, formation: 'normal',
     description: 'Trụ vững đủ thời gian khi quái dồn tới từ mọi phía.',
   },
 };

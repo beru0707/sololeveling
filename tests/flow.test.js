@@ -1159,7 +1159,7 @@ test('ShadowScene: vào / rút khỏi đội hình, đội đầy thì nút vào
   env.scene.handleAction({ action: 'squad_add', shadow: ids[3] });
   assert.ok(shadows.isInSquad(ids[3]));
   env.scene.handleAction({ action: 'squad_add', shadow: ids[0] });
-  assert.match(env.scene.panel.innerHTML, /Đội hình đã đầy/);
+  assert.match(env.scene.panel.innerHTML, /Đội quân bóng đã đầy/);
 });
 
 test('ShadowScene: giải tán cần bấm hai lần; chọn quân khác huỷ xác nhận', () => {

@@ -267,6 +267,13 @@ export class ShadowSystem {
   }
 
   /** Các record ra trận (theo thứ tự đội hình, bỏ quân đang viễn chinh). */
+  /** Đặt đội `to` thành bản sao của đội `from` (chỉ giữ quân còn vừa ô). */
+  copySquad(from, to, masterLevel = 1) {
+    const ids = [...this.squads[from]];
+    this.squads[to] = [];
+    for (const id of ids) this.addToSquad(id, masterLevel, to);
+  }
+
   getSquad(formation = 'normal') {
     return this.squads[formation].map((id) => this.get(id)).filter((record) => record && !this.busy.has(record.id));
   }
