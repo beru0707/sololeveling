@@ -30,3 +30,15 @@ export const SKILL_UNLOCK_COST = {
   shadow_explosion: 2,
   arise: 2,
 };
+
+/** Danh hiệu hiển thị ở Hồ sơ Quân Vương (menu chính): lấy mục có minLevel cao nhất mà cấp hiện tại đạt tới. */
+export const MONARCH_TITLES = [
+  { minLevel: 1, name: 'Quân Vương Tập Sự' },
+  { minLevel: 20, name: 'Thợ Săn Bóng Đêm' },
+  { minLevel: 40, name: 'Quân Vương Bóng Đêm' },
+  { minLevel: 70, name: 'Chúa Tể Bóng Tối' },
+];
+
+export function monarchTitle(level) {
+  return MONARCH_TITLES.reduce((best, entry) => (level >= entry.minLevel ? entry : best), MONARCH_TITLES[0]).name;
+}
