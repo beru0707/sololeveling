@@ -16,6 +16,7 @@ import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
+import { createBossStats, bossScaleForFloor } from '../data/bossData.js';
 import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
 import { distance, clamp } from '../utils/MathUtils.js';
@@ -29,6 +30,12 @@ const BOSS_SPAWN_Y = 95;
 const ARISE_GRACE = 4.5; // Sau chiến thắng, chờ thêm để kịp Arise xác cuối cùng
 const ARISE_GRACE_MIN = 0.8; // Hết xác để Arise thì rút ngắn thời gian chờ về mức này
 const ARISE_SKILL_ID = 'arise';
+const HAZARD_TICK = 0.6; // Giây giữa hai lần gây sát thương của vùng nguy hiểm
+
+function bossShadowStats(bossId) {
+  const { maxHp, atk, def } = createBossStats(bossId);
+  return { maxHp, atk, def };
+}
 
 export class BattleScene {
   constructor(game) {
@@ -49,6 +56,10 @@ export class BattleScene {
       onSummon: (boss, minions) => this.handleBossSummon(boss, minions),
       onImpact: (boss, pattern) => this.handleBossImpact(boss, pattern),
     });
+    this.bossAI.onShield = (boss, pattern) => this.handleShield(boss, pattern);
+    this.bossAI.onHazard = (boss, pattern, player) => this.handleHazard(boss, pattern, player);
+    this.hazards = []; // Vùng nguy hiểm do boss tạo
+    this.guards = []; // Vệ binh đang giữ lá chắn cho boss
 
     this.shadowAI = new ShadowAISystem(this.combat, {
       onAttack: (shadow, target) => this.handleShadowAttack(shadow, target),
@@ -88,6 +99,8 @@ export class BattleScene {
     this.player.setWalkSheet(this.game.assets?.getImage('player_walk'), this.game.assets?.getFlash('player_walk'));
     this.monsters = [];
     this.corpses = [];
+    this.hazards = [];
+    this.guards = [];
     this.spawnShadows();
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
@@ -95,7 +108,7 @@ export class BattleScene {
 
     const bossId = this.encounter.takeBoss();
     if (bossId) {
-      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y);
+      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, bossScaleForFloor(bossId, this.floor));
       this.monsters.push(this.boss);
     }
 
@@ -135,6 +148,8 @@ export class BattleScene {
     this.shadows = [];
     this.fallen = [];
     this.corpses = [];
+    this.hazards = [];
+    this.guards = [];
     this.boss = null;
     this.effects.clear();
   }
@@ -183,9 +198,8 @@ export class BattleScene {
       y: monster.y,
       sourceId: monster.typeId,
       name: monster.name,
-      maxHp: monster.maxHp,
-      atk: monster.atk,
-      def: monster.def,
+      // Boss tầng cao được phóng đại chỉ số: quân thu phục vẫn lấy chỉ số gốc
+      ...(monster.isBoss ? bossShadowStats(monster.typeId) : { maxHp: monster.maxHp, atk: monster.atk, def: monster.def }),
       life: lifeMax,
       lifeMax,
       attempt: 0,
@@ -277,9 +291,52 @@ export class BattleScene {
     }
   }
 
+  handleShield(boss, pattern) {
+    const from = this.monsters.length;
+    this.handleBossSummon(boss, pattern.minions);
+    this.guards = this.monsters.slice(from);
+    boss.shielded = this.guards.length > 0;
+    this.banner = { title: 'Lá chắn!', subtitle: 'Hạ hết vệ binh để phá', time: 2 };
+  }
+
+  /** Một vùng ngay dưới chân người chơi, các vùng còn lại rải ngẫu nhiên. */
+  handleHazard(boss, pattern, player) {
+    for (let i = 0; i < pattern.count; i += 1) {
+      this.hazards.push({
+        x: i === 0 ? player.x : randomRange(80, this.bounds.width - 80),
+        y: i === 0 ? player.y : randomRange(70, this.bounds.height - 70),
+        radius: pattern.radius,
+        delay: pattern.delay,
+        duration: pattern.duration,
+        tick: 0,
+        source: { x: 0, y: 0, atk: boss.atk, crit: 0 },
+        multiplier: pattern.damageMultiplier,
+      });
+    }
+  }
+
+  updateHazards(deltaTime) {
+    for (const hazard of this.hazards) {
+      if (hazard.delay > 0) {
+        hazard.delay -= deltaTime;
+        continue;
+      }
+      hazard.duration -= deltaTime;
+      hazard.tick -= deltaTime;
+      if (hazard.tick > 0) continue;
+      hazard.tick = HAZARD_TICK;
+      for (const unit of [this.player, ...this.shadows]) {
+        if (distance(hazard.x, hazard.y, unit.x, unit.y) > hazard.radius) continue;
+        this.combat.dealDamage(hazard.source, unit, { multiplier: hazard.multiplier });
+      }
+    }
+    this.hazards = this.hazards.filter((hazard) => hazard.duration > 0);
+  }
+
   /** Boss gục thì quân của nó tan biến (không cho thưởng) và hàng đợi quái bị hủy. */
   handleBossDefeated() {
     this.encounter.queue.length = 0;
+    this.hazards = [];
     for (const monster of this.monsters) {
       if (monster.isDead || monster.isBoss) continue;
       monster.hp = 0;
@@ -346,6 +403,11 @@ export class BattleScene {
       if (monster.isBoss) this.bossAI.update(monster, this.player, deltaTime, this.bounds);
     }
     this.ai.update(this.monsters, this.player, deltaTime, this.bounds, this.shadows);
+    this.updateHazards(deltaTime);
+    if (this.boss?.shielded && this.guards.every((guard) => guard.isDead)) {
+      this.boss.shielded = false;
+      this.effects.addRing(this.boss.x, this.boss.y, this.boss.radius + 40, '#8fd8ff', 0.5);
+    }
   }
 
   updateCorpses(deltaTime) {
@@ -446,6 +508,7 @@ export class BattleScene {
     const { width, height } = this.game;
     this.renderFloor(ctx, width, height);
 
+    this.renderHazards(ctx); // Dưới xác bóng và thực thể
     this.renderCorpses(ctx);
 
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
@@ -525,6 +588,21 @@ export class BattleScene {
         const tries = attemptsMax > 1 ? `, lần ${(corpse.attempt ?? 0) + 1}/${attemptsMax}` : '';
         ctx.fillText(`[R] Arise ${corpse.name} (${chance}%${tries}, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
       }
+      ctx.restore();
+    }
+  }
+
+  renderHazards(ctx) {
+    for (const hazard of this.hazards) {
+      const active = hazard.delay <= 0;
+      ctx.save();
+      ctx.fillStyle = active ? 'rgba(224, 71, 91, 0.4)' : 'rgba(255, 180, 90, 0.12)';
+      ctx.strokeStyle = active ? '#ff5d6e' : '#ffd1a1';
+      ctx.lineWidth = active ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(clamp(hazard.x, 0, this.bounds.width), clamp(hazard.y, 0, this.bounds.height), hazard.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
   }

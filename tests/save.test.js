@@ -218,8 +218,8 @@ test('Tháp: tầng đã qua luôn mở tầng kế, tầng đang chọn nằm t
   assert.equal(t.highestCleared, 4);
   assert.equal(t.highestUnlocked, 5);
   assert.equal(t.currentFloor, 5);
-  const last = TowerSystem.fromData({ highestCleared: 10, highestUnlocked: 10, currentFloor: 10 });
-  assert.equal(last.highestUnlocked, 10);
+  const last = TowerSystem.fromData({ highestCleared: 100, highestUnlocked: 100, currentFloor: 100 });
+  assert.equal(last.highestUnlocked, 100);
 });
 
 test('EXP trong save không được >= EXP cần để lên cấp (tránh trạng thái bất khả)', () => {

@@ -297,8 +297,8 @@ test('Xác bóng ở đợt cao không mạnh hơn mức giới hạn', () => {
   const env = makeGame();
   const scene = new ModeBattleScene(env.game);
   scene.enter({ mode: 'endless' });
-  scene.floor = 60;
-  scene.spawn({ typeId: 'goblin', statFloor: 60 });
+  scene.floor = 160;
+  scene.spawn({ typeId: 'goblin', statFloor: 160 });
   const monster = scene.monsters.at(-1);
   const cap = createMonsterStats('goblin', MODE_STAT_CAP_FLOOR);
   assert.ok(monster.maxHp > cap.maxHp);
@@ -368,5 +368,24 @@ test('Màn Thử thách và màn Kết quả hiển thị được cho cả ba c
     } });
     assert.match(result.panel.innerHTML, /Ấn Tướng/);
     result.exit();
+  }
+});
+
+test('Tháp Vô Tận: không có đợt cuối, quái mạnh dần không giới hạn', () => {
+  const run = new ModeSystem().createRun('endless');
+  let previous = 0;
+  for (let wave = 1; wave <= 300; wave += 1) {
+    run.update(100, { alive: 0 });
+    for (let i = 0; i < 100; i += 1) run.update(1, { alive: 0 });
+    assert.equal(run.isComplete ?? false, false);
+  }
+  assert.ok(run.wave > 100);
+  for (const wave of [10, 50, 100, 200]) {
+    run.wave = wave - 1;
+    run.startWave();
+    const order = run.queue.find((o) => o.typeId);
+    const strength = createMonsterStats('orc', order.statFloor).atk * order.atkScale;
+    assert.ok(strength > previous * 2 || previous === 0);
+    previous = strength;
   }
 });

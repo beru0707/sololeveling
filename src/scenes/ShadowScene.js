@@ -363,8 +363,19 @@ export class ShadowScene {
           <button class="menu-btn small" data-action="dispatch">Xuất quân</button>`;
       }
     }
-    const floorButtons = Array.from({ length: cleared }, (_, i) => i + 1)
-      .map((f) => `<button class="menu-btn small" data-action="floor" data-floor="${f}">${f === this.floor ? '✔ ' : ''}Tầng ${f}</button>`).join(' ');
+    // Tới 100 tầng nên chọn bằng nút tăng / giảm thay vì một nút cho mỗi tầng
+    const stepButton = (label, target) => {
+      const next = Math.max(1, Math.min(cleared, target));
+      return `<button class="menu-btn small" data-action="floor" data-floor="${next}"${next === this.floor ? ' disabled' : ''}>${label}</button>`;
+    };
+    const floorButtons = [
+      stepButton('−10', this.floor - 10),
+      stepButton('−1', this.floor - 1),
+      `<b>${this.floor} / ${cleared}</b>`,
+      stepButton('+1', this.floor + 1),
+      stepButton('+10', this.floor + 10),
+      stepButton('Cao nhất', cleared),
+    ].join(' ');
     return `
       <div class="status-box">
         <h3>Viễn chinh</h3>

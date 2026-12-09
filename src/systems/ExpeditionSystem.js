@@ -6,7 +6,7 @@
 import { EXPEDITION } from '../data/shadowData.js';
 import { TOWER_FLOORS } from '../data/towerData.js';
 import { createMonsterStats } from '../data/monsterData.js';
-import { createBossStats } from '../data/bossData.js';
+import { createBossStats, bossScaleForFloor } from '../data/bossData.js';
 import { clamp, toInteger } from '../utils/MathUtils.js';
 
 const MAX_MEMBERS = 50;
@@ -14,6 +14,13 @@ const MAX_MEMBERS = 50;
 /** Sức mạnh của một đơn vị (quái hoặc quân bóng) theo chỉ số chiến đấu. */
 export function unitPower({ maxHp, atk, def }) {
   return maxHp / 10 + atk * 2 + (def ?? 0) * 2;
+}
+
+/** Chỉ số boss đúng như khi đứng ở tầng đó. */
+function scaledBoss(bossId, floor) {
+  const stats = createBossStats(bossId);
+  const { hpScale, atkScale } = bossScaleForFloor(bossId, floor);
+  return { ...stats, maxHp: Math.round(stats.maxHp * hpScale), atk: Math.round(stats.atk * atkScale) };
 }
 
 export class ExpeditionSystem {
@@ -52,7 +59,7 @@ export class ExpeditionSystem {
       (sum, entry) => sum + (unitPower(createMonsterStats(entry.type, floorNumber)) * entry.weight) / totalWeight,
       0,
     );
-    const boss = data.boss ? unitPower(createBossStats(data.boss)) * EXPEDITION.difficultyBossWeight : 0;
+    const boss = data.boss ? unitPower(scaledBoss(data.boss, floorNumber)) * EXPEDITION.difficultyBossWeight : 0;
     return average * EXPEDITION.difficultyMonsters + boss;
   }
 

@@ -183,7 +183,7 @@ button:focus-visible { outline: 2px solid #ffd84d; outline-offset: 2px; }
   text-align: left;
 }
 
-.floor-btn b { width: 20px; text-align: center; color: var(--accent-glow); }
+.floor-btn b { width: 28px; text-align: center; color: var(--accent-glow); }
 .floor-btn span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.85rem; }
 .floor-btn small { color: var(--text-dim); width: 16px; text-align: center; }
 .floor-btn em { color: #fff; background: var(--danger); border-radius: 3px; padding: 0 5px; font-style: normal; font-weight: bold; font-size: 0.65rem; }

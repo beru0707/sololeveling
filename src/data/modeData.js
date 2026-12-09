@@ -18,7 +18,7 @@ export const MODES = {
 
 // Chỉ số quái dùng cho thưởng và cho xác bóng không vượt mức tầng này, để chế độ vô hạn
 // không tạo ra quân bóng hay EXP tăng không giới hạn.
-export const MODE_STAT_CAP_FLOOR = 10;
+export const MODE_STAT_CAP_FLOOR = 100;
 export const MODE_KILL_REWARD_RATIO = 0.5;
 
 export const ENDLESS = {
@@ -26,7 +26,9 @@ export const ENDLESS = {
   baseAlive: 5, aliveEveryWaves: 2, maxAlive: 14,
   startFloor: 4, // Sức mạnh quái đợt n = tầng (startFloor + n)
   spawnInterval: 0.35, wavePause: 2.5, healRatio: 0.2,
-  bossEvery: 5, bosses: ['orc_warlord', 'shadow_sovereign'], bossGrowth: 0.35, // +35% HP/ATK mỗi vòng boss
+  bossEvery: 5, bosses: ['orc_warlord', 'shadow_sovereign'],
+  // Không có đợt cuối: từ sau đợt rampFromWave, mỗi đợt quái và boss mạnh thêm theo lũy thừa (ngoài đường của tháp)
+  rampFromWave: 6, hpRamp: 1.04, atkRamp: 1.035,
   pool: [
     { fromWave: 1, type: 'goblin' }, { fromWave: 1, type: 'wolf' }, { fromWave: 2, type: 'skeleton' },
     { fromWave: 4, type: 'orc' }, { fromWave: 6, type: 'shadow_knight' },
