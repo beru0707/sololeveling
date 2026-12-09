@@ -3,6 +3,7 @@
 //   alive: số quái (không tính quái do boss gọi) đang sống trên sàn.
 
 import { MODES, ENDLESS, BOSS_RUSH, ARENA, MODE_STAT_CAP_FLOOR } from '../data/modeData.js';
+import { bossScaleForFloor } from '../data/bossData.js';
 import { toInteger } from '../utils/MathUtils.js';
 
 const MAX_SAVED = 1_000_000;
@@ -53,11 +54,15 @@ class EndlessRun extends Run {
     this.active = true;
     const count = Math.min(ENDLESS.maxMonsters, ENDLESS.baseMonsters + ENDLESS.monstersPerWave * (this.wave - 1));
     const pool = ENDLESS.pool.filter((entry) => entry.fromWave <= this.wave);
-    this.queue = Array.from({ length: count }, () => ({ typeId: pick(pool, this.rng), statFloor: this.statFloor }));
+    const ramp = Math.max(0, this.wave - ENDLESS.rampFromWave);
+    const hpScale = ENDLESS.hpRamp ** ramp;
+    const atkScale = ENDLESS.atkRamp ** ramp;
+    this.queue = Array.from({ length: count }, () => ({ typeId: pick(pool, this.rng), statFloor: this.statFloor, hpScale, atkScale }));
     if (this.wave % ENDLESS.bossEvery === 0) {
       const round = this.wave / ENDLESS.bossEvery - 1;
-      const scale = 1 + ENDLESS.bossGrowth * round;
-      this.queue.unshift({ boss: ENDLESS.bosses[round % ENDLESS.bosses.length], hpScale: scale, atkScale: scale });
+      const boss = ENDLESS.bosses[round % ENDLESS.bosses.length];
+      const floorScale = bossScaleForFloor(boss, this.statFloor);
+      this.queue.unshift({ boss, hpScale: floorScale.hpScale * hpScale, atkScale: floorScale.atkScale * atkScale });
     }
   }
 

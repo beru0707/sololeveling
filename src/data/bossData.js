@@ -119,6 +119,25 @@ export const BOSSES = {
   },
 };
 
+// Boss từ tầng 11 trở lên được chuẩn hóa theo tầng, không phụ thuộc chỉ số gốc của từng con.
+// hpWeight bù cho cơ chế riêng (né đòn, lá chắn) khiến boss lâu chết hơn lượng máu.
+export const BOSS_FLOOR_SCALING = {
+  pivotFloor: 10, hp: 720, atk: 26, hpPerFloor: 0.065, atkPerFloor: 0.05,
+  hpWeight: { wraith_duelist: 0.7, iron_colossus: 0.85 },
+};
+
+/** Hệ số nhân HP / ATK của boss khi đứng ở tầng `floor`. Tới tầng 10 giữ nguyên chỉ số gốc. */
+export function bossScaleForFloor(bossId, floor) {
+  const { pivotFloor, hp, atk, hpPerFloor, atkPerFloor, hpWeight } = BOSS_FLOOR_SCALING;
+  const beyond = floor - pivotFloor;
+  if (beyond <= 0) return { hpScale: 1, atkScale: 1 };
+  const base = BOSSES[bossId];
+  return {
+    hpScale: (hp * (1 + hpPerFloor * beyond) * (hpWeight[bossId] ?? 1)) / base.hp,
+    atkScale: (atk * (1 + atkPerFloor * beyond)) / base.atk,
+  };
+}
+
 /** Chỉ số boss ở dạng tương thích Monster (Boss.js truyền vào constructor của Monster). */
 export function createBossStats(bossId) {
   const base = BOSSES[bossId];

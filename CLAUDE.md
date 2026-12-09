@@ -53,7 +53,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 |---|---|---|
 | 1 | Core engine (GameLoop, Input, SceneManager, di chuyển) | Xong |
 | 2 | Combat (đánh, AI quái, sát thương, kỹ năng) | Xong |
-| 3 | Tháp 10 tầng, boss tầng 5 và 10, phần thưởng | Xong |
+| 3 | Tháp 100 tầng, cứ 5 tầng một boss, phần thưởng | Xong (cần cân bằng) |
 | 4 | Progression: EXP, cấp, chỉ số, túi đồ, trang bị | **Xong (cần chơi thử trên trình duyệt)** |
 | 5 | Save system (Save/Load/Continue/Reset, version) | **Xong (cần thử trên trình duyệt thật)** |
 | 6 | Shadow Army | **Gần xong: Arise, 7 cấp bậc, kho/đội hình, sách EXP, trang bị, viễn chinh (cần chơi thử trên trình duyệt)** |
@@ -156,3 +156,5 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-08 (lính gục và Arise thế chỗ)**: Người dùng yêu cầu: Arise khi đội có lính gục thì quân mới thế chỗ (mọi chế độ), đội đầy thì về kho, kho đầy thì báo không Arise được; lính thường gục bị loại khỏi kho, Tướng trở lên vẫn ở kho để hồi phục. Làm: cờ `survivesDeath`, `handleDeath`, `addToSquadReplacing`, `BattleScene.fallen`; sửa `tryArise` truyền cấp nhân vật vào `recruit` (trước đó mặc định cấp 1 nên ô mở theo cấp bị tính sai). 215 test pass; chưa chạy trên trình duyệt thật.
 - **2026-12-08 (hiện 7 cấp bậc ở Kho quân bóng)**: Người dùng hỏi sao màn Kho không hiện thông tin 7 cấp bậc (chỉ có dòng nhỏ trên từng quân). Thêm `RANK_GROUPS` (Lính: 4 bậc, Cao cấp: 3 bậc) và khối `ranksHtml()` trong `ShadowScene`: số quân từng bậc và quy tắc khi gục. 216 test pass; chưa xem trên trình duyệt thật.
 - **2026-12-08 (boss chỉ thu phục một lần)**: Người dùng yêu cầu boss đã được thu phục thì sau này không thu phục lại. Làm: `unique` trên Gruum / Veyrath, `claimed` + `isAvailable` trong `ShadowSystem` (lưu trong save, không cần tăng version), `spawnCorpse` / `tryArise` kiểm tra. Lưu ý: giải tán quân boss là mất vĩnh viễn. 219 test pass; chưa chạy trên trình duyệt thật.
+- **2026-12-09 (tháp 100 tầng, Vô Tận đến khi chết)**: Tầng 1-10 giữ nguyên; tầng 11-100 sinh từ `ZONES` / `BOSS_ROTATION` trong `towerData.js` (cứ 5 tầng một boss, tầng 100 là Vực Chủ). Từ tầng 11 quái tăng theo đường thẳng (`createMonsterStats`), boss chuẩn hóa bằng `BOSS_FLOOR_SCALING` / `bossScaleForFloor`; xác boss giữ chỉ số gốc. Lá chắn / vùng nguy hiểm chuyển sang `BattleScene`. Tháp Vô Tận chỉ dừng khi chết, thêm đà tăng `hpRamp` / `atkRamp` mỗi đợt; `MODE_STAT_CAP_FLOOR` = 100. Màn viễn chinh chọn tầng bằng nút ±1 / ±10. Chưa có trang bị mới cho tầng 11-100; cân bằng chỉ tính trên mô hình, chưa chơi thử.
+

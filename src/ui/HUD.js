@@ -212,10 +212,13 @@ function renderDodge(ctx, player, x, y) {
 
 function renderObjective(ctx, { floor, floorName, monstersLeft, boss, rewards, width, headline = null }) {
   // Chế độ thử thách đưa sẵn dòng tiêu đề (đợt, thời gian...) thay cho tầng và số quái còn lại
-  const title = headline ?? `TẦNG ${floor}${floorName ? `: ${floorName.toUpperCase()}` : ''}`;
+  let title = headline ?? `TẦNG ${floor}${floorName ? `: ${floorName.toUpperCase()}` : ''}`;
   ctx.save();
   ctx.font = `bold 16px ${FONT}`;
-  const textWidth = ctx.measureText?.(title)?.width ?? title.length * 10;
+  const measure = () => ctx.measureText?.(title)?.width ?? title.length * 10;
+  // Tên tầng dài sẽ đè lên thanh máu boss ở giữa: khi đó chỉ giữ số tầng
+  if (!headline && boss && measure() + 62 > width / 2 - 150) title = `TẦNG ${floor}`;
+  const textWidth = measure();
   const left = width - Math.max(150, textWidth + 48);
   plate(ctx, [[left - 14, 40], [left, 24], [width + 2, 24], [width + 2, 56], [left, 56]]);
   ctx.fillStyle = '#ffffff';

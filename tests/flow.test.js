@@ -237,10 +237,10 @@ test('TowerScene: dựng danh sách tầng (khóa/mở), chọn tầng, vào chi
   scene.enter();
   assert.equal(scene.selected, 1);
 
-  // Danh sách: tầng 1 mở, tầng 2..10 khóa
+  // Danh sách: tầng 1 mở, tầng 2..100 khóa
   const listHtml = scene.panel.querySelector('[data-role="list"]').innerHTML;
-  assert.equal((listHtml.match(/disabled/g) ?? []).length, 9);
-  assert.equal((listHtml.match(/BOSS/g) ?? []).length, 2);
+  assert.equal((listHtml.match(/disabled/g) ?? []).length, 99);
+  assert.equal((listHtml.match(/BOSS/g) ?? []).length, 20);
 
   scene.startBattle();
   assert.deepEqual(env.changes[0], { name: 'battle', params: { floor: 1 } });
@@ -985,7 +985,7 @@ test('Viễn chinh: lưu rồi tải tiếp tục đúng giờ; dữ liệu hỏ
 
   const bad = [
     { active: { ...data.expedition.active, commanderId: 'khong-co' } },
-    { active: { ...data.expedition.active, floor: 99 } },
+    { active: { ...data.expedition.active, floor: 101 } },
     { active: { ...data.expedition.active, commanderId: grunt.id } }, // quân thường không chỉ huy được
     { active: 'rac' },
     {},

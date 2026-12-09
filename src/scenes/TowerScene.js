@@ -39,6 +39,8 @@ export class TowerScene {
     this.game.uiLayer.appendChild(panel);
     this.panel = panel;
     this.refresh();
+    // 100 tầng: cuộn danh sách tới tầng đang chọn
+    panel.querySelector('.floor-btn.selected')?.scrollIntoView?.({ block: 'center' });
   }
 
   exit() {
@@ -97,6 +99,8 @@ export class TowerScene {
 
   renderList() {
     const { tower } = this.game;
+    const list = this.panel.querySelector('[data-role="list"]');
+    const scroll = list.scrollTop; // Giữ vị trí cuộn khi bấm chọn tầng
     const buttons = [];
     // Tầng cao nằm trên cùng như một tòa tháp
     for (let floor = tower.totalFloors; floor >= 1; floor -= 1) {
@@ -115,7 +119,8 @@ export class TowerScene {
         + `<b>${floor}</b><span>${tower.getFloor(floor).name}</span>${tag}<small>${mark}&#xFE0E;</small></button>`,
       );
     }
-    this.panel.querySelector('[data-role="list"]').innerHTML = buttons.join('');
+    list.innerHTML = buttons.join('');
+    list.scrollTop = scroll;
   }
 
   renderDetail() {

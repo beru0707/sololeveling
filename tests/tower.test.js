@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 
 import { TowerSystem, Encounter, DEFEAT_REWARD_RATIO } from '../src/systems/TowerSystem.js';
 import { TOWER_FLOORS } from '../src/data/towerData.js';
-import { MONSTERS } from '../src/data/monsterData.js';
-import { BOSSES } from '../src/data/bossData.js';
+import { MONSTERS, createMonsterStats } from '../src/data/monsterData.js';
+import { BOSSES, bossScaleForFloor } from '../src/data/bossData.js';
 
-test('towerData: 10 tầng liên tục, quái/boss đều tồn tại, boss chỉ ở tầng 5 và 10', () => {
-  assert.equal(TOWER_FLOORS.length, 10);
+test('towerData: 100 tầng liên tục, quái/boss đều tồn tại, cứ 5 tầng một boss', () => {
+  assert.equal(TOWER_FLOORS.length, 100);
   TOWER_FLOORS.forEach((floor, index) => {
     assert.equal(floor.floor, index + 1);
     assert.ok(floor.monsterCount > 0 && floor.maxAlive > 0);
@@ -18,7 +18,8 @@ test('towerData: 10 tầng liên tục, quái/boss đều tồn tại, boss ch�
     if (floor.boss) assert.ok(BOSSES[floor.boss]);
   });
   const bossFloors = TOWER_FLOORS.filter((floor) => floor.boss).map((floor) => floor.floor);
-  assert.deepEqual(bossFloors, [5, 10]);
+  assert.deepEqual(bossFloors, Array.from({ length: 20 }, (_, i) => (i + 1) * 5));
+  assert.equal(TOWER_FLOORS[99].boss, 'abyss_titan');
 });
 
 test('TowerSystem: ban đầu chỉ tầng 1 mở, không chọn được tầng khóa', () => {
@@ -27,7 +28,7 @@ test('TowerSystem: ban đầu chỉ tầng 1 mở, không chọn được tầng
   assert.ok(!tower.isUnlocked(2));
   assert.equal(tower.selectFloor(3), false);
   assert.equal(tower.currentFloor, 1);
-  assert.throws(() => tower.getFloor(99));
+  assert.throws(() => tower.getFloor(101));
 });
 
 test('TowerSystem: thắng thì cộng thưởng tầng, mở tầng kế, đánh dấu lần đầu', () => {
@@ -67,13 +68,13 @@ test('TowerSystem: thua thì giữ một nửa thưởng từ quái, không mở
   assert.equal(tower.highestCleared, 0);
 });
 
-test('TowerSystem: thắng tầng 10 hoàn thành tháp và không mở tầng 11', () => {
+test('TowerSystem: thắng tầng 100 hoàn thành tháp và không mở tầng 101', () => {
   const tower = new TowerSystem();
-  tower.highestUnlocked = 10;
-  const result = tower.resolveBattle({ floor: 10, victory: true });
+  tower.highestUnlocked = 100;
+  const result = tower.resolveBattle({ floor: 100, victory: true });
   assert.ok(result.towerComplete);
-  assert.equal(tower.highestUnlocked, 10);
-  assert.equal(result.nextFloor, 10);
+  assert.equal(tower.highestUnlocked, 100);
+  assert.equal(result.nextFloor, 100);
 });
 
 test('Encounter: đúng số quái, tôn trọng maxAlive, boss chỉ lấy một lần', () => {
@@ -109,4 +110,28 @@ test('Encounter: chọn quái theo trọng số (rng cố định)', () => {
   };
   assert.deepEqual(new Encounter(floor, () => 0).takeSpawns(0), ['goblin', 'goblin', 'goblin']);
   assert.deepEqual(new Encounter(floor, () => 0.99).takeSpawns(0), ['wolf', 'wolf', 'wolf']);
+});
+
+test('Save cũ đã phá đảo 10 tầng thì mở tiếp tầng 11', () => {
+  const tower = TowerSystem.fromData({ highestCleared: 10, highestUnlocked: 10, currentFloor: 10 });
+  assert.equal(tower.highestUnlocked, 11);
+});
+
+test('Độ khó: quái và boss mạnh dần đều tới tầng 100, không bùng nổ', () => {
+  const at10 = createMonsterStats('orc', 10);
+  const at100 = createMonsterStats('orc', 100);
+  for (let floor = 2; floor <= 100; floor += 1) {
+    assert.ok(createMonsterStats('orc', floor).maxHp > createMonsterStats('orc', floor - 1).maxHp);
+    assert.ok(createMonsterStats('orc', floor).atk >= createMonsterStats('orc', floor - 1).atk);
+  }
+  assert.ok(at100.maxHp / at10.maxHp < 6 && at100.atk / at10.atk < 4);
+
+  let last = 0;
+  for (const { floor, boss } of TOWER_FLOORS.filter((f) => f.boss && f.floor >= 10)) {
+    const { atkScale } = bossScaleForFloor(boss, floor);
+    const atk = BOSSES[boss].atk * atkScale;
+    assert.ok(atk > last, `boss tầng ${floor}`);
+    last = atk;
+  }
+  assert.deepEqual(bossScaleForFloor('orc_warlord', 5), { hpScale: 1, atkScale: 1 });
 });

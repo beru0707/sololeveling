@@ -42,16 +42,26 @@ export const HP_GROWTH_PER_FLOOR = 1.12;
 export const ATK_GROWTH_PER_FLOOR = 1.08;
 export const REWARD_GROWTH_PER_FLOOR = 1.1;
 
+// Từ tầng 11: người chơi chỉ mạnh lên gần như đều tay (khoảng cấp 12 ở tầng 10, cấp 43 ở tầng 100),
+// nên quái tăng theo đường thẳng từ mốc tầng 10, nhanh hơn người chơi một chút. Nhân lũy thừa tiếp
+// tới tầng 100 sẽ không thể qua nổi.
+export const CURVE_PIVOT_FLOOR = 10;
+export const HP_PER_FLOOR_AFTER_PIVOT = 0.045; // Tầng 100: gấp ~5 lần tầng 10
+export const ATK_PER_FLOOR_AFTER_PIVOT = 0.031; // Tầng 100: gấp ~3.8 lần tầng 10
+export const REWARD_MAX_FLOOR = 100;
+
 /** Chỉ số của quái `typeId` ở tầng `floor` (tầng bắt đầu từ 1). */
 export function createMonsterStats(typeId, floor = 1) {
   const base = MONSTERS[typeId];
   if (!base) throw new Error(`Loại quái không tồn tại: ${typeId}`);
-  const steps = Math.max(0, floor - 1);
+  const steps = Math.max(0, Math.min(floor, CURVE_PIVOT_FLOOR) - 1);
+  const beyond = Math.max(0, floor - CURVE_PIVOT_FLOOR);
+  const rewardSteps = Math.max(0, Math.min(floor, REWARD_MAX_FLOOR) - 1);
   return {
     ...base,
-    maxHp: Math.round(base.hp * HP_GROWTH_PER_FLOOR ** steps),
-    atk: Math.round(base.atk * ATK_GROWTH_PER_FLOOR ** steps),
-    expReward: Math.round(base.expReward * REWARD_GROWTH_PER_FLOOR ** steps),
-    goldReward: Math.round(base.goldReward * REWARD_GROWTH_PER_FLOOR ** steps),
+    maxHp: Math.round(base.hp * HP_GROWTH_PER_FLOOR ** steps * (1 + HP_PER_FLOOR_AFTER_PIVOT * beyond)),
+    atk: Math.round(base.atk * ATK_GROWTH_PER_FLOOR ** steps * (1 + ATK_PER_FLOOR_AFTER_PIVOT * beyond)),
+    expReward: Math.round(base.expReward * REWARD_GROWTH_PER_FLOOR ** rewardSteps),
+    goldReward: Math.round(base.goldReward * REWARD_GROWTH_PER_FLOOR ** rewardSteps),
   };
 }
