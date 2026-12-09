@@ -69,7 +69,7 @@ export class ShadowScene {
       shadows.getRankOrder(b) - shadows.getRankOrder(a) || b.level - a.level);
   }
 
-  handleAction({ action, shadow, item, slot, book, floor, formation = 'normal', name }) {
+  handleAction({ action, shadow, item, slot, book, floor, name }) {
     const { shadows, equipment, inventory, progression, expedition, tower, scenes } = this.game;
     this.message = '';
     let changed = true;
@@ -83,11 +83,11 @@ export class ShadowScene {
       this.confirmDismiss = null;
       changed = false;
     } else if (action === 'squad_add') {
-      if (!shadows.addToSquad(shadow, progression.level, formation)) {
-        this.message = `${SQUAD_RULES[formation].name}: Đội hình đã đầy cho cấp bậc này.`;
+      if (!shadows.addToSquad(shadow, progression.level)) {
+        this.message = 'Đội quân bóng đã đầy cho cấp bậc này.';
       }
     } else if (action === 'squad_remove') {
-      shadows.removeFromSquad(shadow, formation);
+      shadows.removeFromSquad(shadow);
     } else if (action === 'rename') {
       const text = name ?? this.panel.querySelector?.('[data-role="name"]')?.value;
       if (text !== undefined) shadows.rename(this.selectedId, text);
@@ -101,8 +101,8 @@ export class ShadowScene {
       const result = shadows.evolve(shadow, progression.level);
       if (!result.ok) this.message = 'Chưa tiến hóa được.';
       else {
-        const left = result.left.map((f) => SQUAD_RULES[f].name).join(', ');
-        this.message = `Tiến hóa thành ${SHADOW_RANKS[result.rank].name}!${left ? ` Đã rời ${left} vì hết ô.` : ''}`;
+        const left = result.left.includes('normal');
+        this.message = `Tiến hóa thành ${SHADOW_RANKS[result.rank].name}!${left ? ' Đã rời đội vì hết ô.' : ''}`;
       }
     } else if (action === 'dismiss') {
       // Giải tán không hoàn tác được: bấm lần hai mới thực hiện
@@ -185,7 +185,7 @@ export class ShadowScene {
         </section>
       </div>
       <div class="tower-footer">
-        <span>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội thường: <b class="exp">${shadows.squad.length}/${shadows.getCapacity('normal', progression.level)}</b>   Đại quân: <b class="exp">${shadows.squads.large.length}/${shadows.getCapacity('large', progression.level)}</b>   Vàng: <b class="gold">${progression.gold}</b></span>
+        <span>Kho: <b class="exp">${shadows.size}/${shadows.storageSize}</b>   Đội quân bóng: <b class="exp">${shadows.squad.length}/${shadows.getCapacity('normal', progression.level)}</b>   Vàng: <b class="gold">${progression.gold}</b></span>
         <button class="menu-btn small" data-action="back">Quay lại tháp</button>
       </div>
     `;
@@ -203,8 +203,7 @@ export class ShadowScene {
       const selected = record.id === this.selectedId ? ' style="outline:1px solid var(--accent-glow)"' : '';
       const marks = [
         shadows.isBusy(record.id) ? this.tag('Viễn chinh', '#e8c35a') : '',
-        shadows.isInSquad(record.id) ? this.tag('Đội thường', '#6fd08c') : '',
-        shadows.isInSquad(record.id, 'large') ? this.tag('Đại quân', '#8fd8ff') : '',
+        shadows.isInSquad(record.id) ? this.tag('Trong đội', '#6fd08c') : '',
       ].join(' ');
       return `<li${selected}><span class="item-name" style="color:${rank.color}">${record.name} ${marks}
         <small>${rank.name} - ${role.name} - Lv ${record.level}</small></span>
@@ -235,14 +234,12 @@ export class ShadowScene {
     }).join('');
   }
 
-  /** Số ô đang dùng / đã mở theo từng nhóm cấp bậc của hai đội hình. */
+  /** Số ô đang dùng / đã mở theo từng nhóm cấp bậc của đội quân bóng. */
   formationsHtml() {
     const { shadows, progression } = this.game;
-    return Object.entries(SQUAD_RULES).map(([key, rule]) => {
-      const groups = shadows.getGroupUsage(key, progression.level)
-        .map((g) => `${g.name} ${g.used}/${g.limit}${g.limit < g.max ? ` (tối đa ${g.max})` : ''}`).join(', ');
-      return `<p class="exp-line"><b>${rule.name}</b>: ${groups}</p>`;
-    }).join('');
+    const groups = shadows.getGroupUsage('normal', progression.level)
+      .map((g) => `${g.name} ${g.used}/${g.limit}${g.limit < g.max ? ` (tối đa ${g.max})` : ''}`).join(', ');
+    return `<p class="exp-line"><b>${SQUAD_RULES.normal.name}</b>: ${groups}</p>`;
   }
 
   evolutionHtml(record, busy) {
@@ -265,9 +262,9 @@ export class ShadowScene {
     const rank = shadows.getRank(record);
     const busy = shadows.isBusy(record.id);
     const { level } = this.game.progression;
-    const squadButtons = Object.entries(SQUAD_RULES).map(([key, rule]) => (shadows.isInSquad(record.id, key)
-      ? `<button class="menu-btn small" data-action="squad_remove" data-formation="${key}" data-shadow="${record.id}">Rút khỏi ${rule.name}</button>`
-      : `<button class="menu-btn small" data-action="squad_add" data-formation="${key}" data-shadow="${record.id}" ${busy || !shadows.hasSlot(record.id, key, level) ? 'disabled' : ''}>Vào ${rule.name}</button>`)).join(' ');
+    const squadButtons = shadows.isInSquad(record.id)
+      ? `<button class="menu-btn small" data-action="squad_remove" data-shadow="${record.id}">Rút khỏi đội</button>`
+      : `<button class="menu-btn small" data-action="squad_add" data-shadow="${record.id}" ${busy || !shadows.hasSlot(record.id, 'normal', level) ? 'disabled' : ''}>Vào đội</button>`;
     const dismissLabel = this.confirmDismiss === record.id ? 'Bấm lần nữa' : 'Giải tán';
     const privileges = [
       rank.canEquip ? 'mang trang bị' : null,

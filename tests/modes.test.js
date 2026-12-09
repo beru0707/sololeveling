@@ -282,15 +282,42 @@ test('Đấu trường: trụ đủ giờ thì thắng; quái sinh ở cạnh ph
   assert.equal(env.game.shadows.items.general_seal, 1);
 });
 
-test('Chế độ phụ ra trận bằng đại quân', () => {
+test('Săn Boss và Đấu Trường dùng đội quân bóng mặc định', () => {
   const env = makeGame();
   for (let i = 0; i < 4; i += 1) env.game.shadows.recruit(corpse('goblin'));
   env.game.shadows.recruit(corpse('orc_warlord')); // bậc Tướng
   env.game.shadows.removeFromSquad('shadow-5', 'normal');
   const scene = new ModeBattleScene(env.game);
   scene.enter({ mode: 'arena' });
-  assert.equal(scene.shadows.length, env.game.shadows.getSquad('large').length);
-  assert.equal(scene.shadows.length, 4); // cấp 1: 3 lính + 1 tướng
+  assert.equal(scene.shadows.length, env.game.shadows.getSquad('normal').length);
+  assert.equal(scene.formation, 'normal');
+});
+
+test('Tháp Vô Tận: chọn lại đội với sức chứa đại quân, không đổi đội mặc định', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  env.game.tower.highestCleared = 5;
+  env.game.progression.level = 20;
+  const { shadows } = env.game;
+  const ids = Array.from({ length: 8 }, () => shadows.recruit(corpse('goblin'), 99).id);
+  shadows.squads.large = []; // trạng thái cũ còn sót
+  const normalBefore = [...shadows.squads.normal];
+  const scene = new ChallengeScene(env.game);
+  scene.enter();
+  scene.handleAction({ action: 'start', mode: 'endless' });
+  assert.ok(scene.picking);
+  assert.deepEqual(shadows.squads.large, normalBefore); // khởi đầu từ đội mặc định
+  const cap = shadows.getCapacity('large', env.game.progression.level);
+  assert.ok(cap > shadows.getCapacity('normal', env.game.progression.level));
+  for (const id of ids) scene.handleAction({ action: 'pick_add', shadow: id });
+  assert.equal(shadows.getSquad('large').length, Math.min(cap, ids.length));
+  assert.deepEqual(shadows.squads.normal, normalBefore);
+  scene.handleAction({ action: 'go' });
+  assert.equal(env.changes.at(-1).name, 'challenge_battle');
+  const battle = new ModeBattleScene(env.game);
+  battle.enter({ mode: 'endless' });
+  assert.equal(battle.shadows.length, shadows.getSquad('large').length);
 });
 
 test('Xác bóng ở đợt cao không mạnh hơn mức giới hạn', () => {

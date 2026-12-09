@@ -42,20 +42,21 @@ export const RANK_GROUPS = [
 ];
 
 /**
- * Hai đội hình ra trận. Mỗi nhóm cấp bậc có số ô riêng; `unlockLevels[i]` là cấp nhân vật
+ * Đội hình ra trận. Mỗi nhóm cấp bậc có số ô riêng; `unlockLevels[i]` là cấp nhân vật
  * cần để mở ô thứ i+1, nên độ dài mảng cũng là số quân tối đa của nhóm.
- *   normal: tháp 100 tầng (quái ít)     large: các chế độ khó, quái nhiều
+ *   normal: đội quân bóng mặc định, dùng ở mọi nơi (người chơi sắp ở màn Quân bóng)
+ *   large: chỉ Tháp Vô Tận; được chọn lại trước mỗi lượt chơi, khởi đầu là bản sao của đội mặc định
  */
 export const SQUAD_RULES = {
   normal: {
-    name: 'Đội thường',
+    name: 'Đội quân bóng',
     groups: [
       { name: 'Tướng trở lên', ranks: ['general', 'marshal', 'grand_marshal'], unlockLevels: [1, 8] },
       { name: 'Lính', ranks: LOW_RANKS, unlockLevels: [1, 1, 1, 6, 10] },
     ],
   },
   large: {
-    name: 'Đại quân',
+    name: 'Đội Tháp Vô Tận',
     groups: [
       { name: 'Đại nguyên soái', ranks: ['grand_marshal'], unlockLevels: [1, 15] },
       { name: 'Nguyên soái', ranks: ['marshal'], unlockLevels: [1, 12] },
