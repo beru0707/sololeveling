@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { BattleScene } from '../src/scenes/BattleScene.js';
 import { TowerScene } from '../src/scenes/TowerScene.js';
 import { ResultScene } from '../src/scenes/ResultScene.js';
+import { EQUIPMENT } from '../src/data/equipmentData.js';
 import { InventoryScene } from '../src/scenes/InventoryScene.js';
 import { Monster } from '../src/entities/Monster.js';
 import { TowerSystem } from '../src/systems/TowerSystem.js';
@@ -369,6 +370,36 @@ test('InventoryScene: cộng điểm, mở kỹ năng, mặc/tháo trang bị qu
   scene.handleAction({ action: 'back' });
   assert.deepEqual(env.changes.at(-1), { name: 'tower', params: undefined });
   scene.exit();
+});
+
+test('Paper Doll: xem trước chênh lệch chỉ số khi mặc đồ (ô trống tính như 0, thay đồ tính hiệu)', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const { inventory, equipment } = env.game;
+  inventory.add('ironfang_blade');
+  inventory.add('monarch_dagger');
+  const blade = EQUIPMENT.ironfang_blade;
+  const dagger = EQUIPMENT.monarch_dagger;
+
+  const empty = equipment.previewDiff('ironfang_blade');
+  assert.equal(empty.atk, blade.atk);
+  assert.equal(empty.def, blade.def ?? 0);
+  assert.equal(equipment.previewDiff('khong_co'), null);
+
+  equipment.equip('ironfang_blade');
+  const swap = equipment.previewDiff('monarch_dagger');
+  assert.equal(swap.atk, dagger.atk - blade.atk);
+  assert.equal(swap.maxHp, (dagger.hp ?? 0) - (blade.hp ?? 0));
+
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /doll-grid/);
+  assert.match(scene.panel.innerHTML, /data-action="unequip" data-slot="weapon"/);
+  assert.match(scene.panel.innerHTML, /data-item="monarch_dagger"/);
+  assert.deepEqual(scene.showDiff('monarch_dagger'), swap);
+  assert.equal(scene.showDiff('ironfang_blade'), null, 'món đang mặc không có chênh lệch');
+  assert.equal(scene.showDiff(null), null);
 });
 
 test('ResultScene: hiển thị lên cấp và tên trang bị mới', () => {

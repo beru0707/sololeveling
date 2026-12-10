@@ -21,9 +21,30 @@ export class InventoryScene {
       const target = event.target.closest('[data-action]');
       if (target && !target.disabled) this.handleAction(target.dataset);
     });
+    // Rê chuột lên món trong túi: hiện chênh lệch chỉ số (xanh tăng, đỏ giảm) trên bảng chỉ số
+    panel.addEventListener('mouseover', (event) => this.showDiff(event.target?.closest?.('[data-item]')?.dataset?.item));
+    panel.addEventListener('mouseout', () => this.showDiff(null));
     this.game.uiLayer.appendChild(panel);
     this.panel = panel;
     this.refresh();
+  }
+
+  /** Hiện (hoặc xóa khi `itemId` rỗng) chênh lệch chỉ số khi mặc món đó. Trả về bảng chênh lệch. */
+  showDiff(itemId) {
+    const diff = itemId && !this.game.equipment.isEquipped(itemId) ? this.game.equipment.previewDiff(itemId) : null;
+    for (const el of this.panel?.querySelectorAll?.('[data-diff]') ?? []) {
+      const value = diff?.[el.dataset.diff] ?? 0;
+      const percent = el.dataset.diff === 'crit';
+      if (!value) {
+        el.textContent = '';
+        el.className = 'diff';
+      } else {
+        const shown = percent ? `${+(Math.abs(value) * 100).toFixed(1)}%` : Math.abs(Math.round(value));
+        el.textContent = `${value > 0 ? '+' : '-'}${shown}`;
+        el.className = `diff ${value > 0 ? 'up' : 'down'}`;
+      }
+    }
+    return diff;
   }
 
   exit() {
@@ -63,13 +84,12 @@ export class InventoryScene {
       <h2 class="panel-title">NHÂN VẬT</h2>
       <div class="status-layout">
         <section class="status-col">
-          ${this.heroHtml(progression)}
+          ${this.dollHtml(progression, equipment)}
           ${this.statusHtml(progression, stats)}
-          ${this.skillsHtml(progression)}
         </section>
         <section class="status-col">
-          ${this.equipmentHtml(equipment)}
           ${this.bagHtml(equipment)}
+          ${this.skillsHtml(progression)}
           ${this.shadowsHtml()}
         </section>
       </div>
@@ -81,15 +101,28 @@ export class InventoryScene {
     columns().forEach((col, i) => { col.scrollTop = scrolls[i] ?? 0; });
   }
 
-  /** Thẻ nhân vật: ảnh gốc (không chỉnh sửa) kèm tên và cấp. */
-  heroHtml(progression) {
+  /**
+   * Paper Doll: ảnh nhân vật gốc ở giữa, bốn ô trang bị đối xứng hai bên.
+   * Bấm ô đang mặc để tháo. Ảnh nhân vật không đổi theo trang bị.
+   */
+  dollHtml(progression, equipment) {
+    const slot = (name) => {
+      const item = equipment.getEquipped(name);
+      if (!item) return `<div class="doll-slot empty"><em>${SLOT_NAMES[name]}</em><small>Trống</small></div>`;
+      const rarity = RARITIES[item.rarity];
+      return `<button class="doll-slot worn" style="border-color:${rarity.color};box-shadow:0 0 10px ${rarity.color}55" data-action="unequip" data-slot="${name}" title="Bấm để tháo">
+        <em>${SLOT_NAMES[name]}</em><b style="color:${rarity.color}">${item.name}</b><small>${this.statsText(item)}</small></button>`;
+    };
+    const bonus = equipment.getBonus();
     return `
-      <div class="status-box hero-card">
-        <img class="hero-portrait" src="assets/sprites/player.png" alt="Sung Jin-Woo">
-        <div>
-          <h3>Sung Jin-Woo</h3>
-          <p class="exp-line">Cấp ${progression.level}   EXP ${progression.exp} / ${progression.expToNext}</p>
+      <div class="status-box doll">
+        <h3>Sung Jin-Woo <small class="exp-line">Cấp ${progression.level}   EXP ${progression.exp} / ${progression.expToNext}</small></h3>
+        <div class="doll-grid">
+          <div class="doll-side">${slot('helmet')}${slot('armor')}</div>
+          <img class="hero-portrait" src="assets/sprites/player.png" alt="Sung Jin-Woo">
+          <div class="doll-side">${slot('weapon')}${slot('accessory')}</div>
         </div>
+        <p class="bonus-line">Cộng thêm: ATK +${bonus.atk}, DEF +${bonus.def}, HP +${bonus.hp}, Chí mạng +${(bonus.crit * 100).toFixed(0)}%</p>
       </div>`;
   }
 
@@ -105,7 +138,7 @@ export class InventoryScene {
       const gear = fromGear[key] ? `<small class="gear">đồ +${format(fromGear[key])}</small>` : '';
       const added = this.lastStat === key ? `<small class="added">vừa +${format(def.perPoint)}</small>` : '';
       const preview = canSpend ? `<small class="preview">(+${format(gain)})</small>` : '';
-      return `<li><span>${def.label}</span>${gear}${added}<b>${value}</b>${preview}
+      return `<li><span>${def.label}</span>${gear}${added}<b>${value}</b><small class="diff" data-diff="${key}"></small>${preview}
         <button class="plus-btn" data-action="stat" data-stat="${key}" aria-label="Cộng ${def.label}" ${canSpend ? '' : 'disabled'}>+</button></li>`;
     });
     return `
@@ -136,22 +169,6 @@ export class InventoryScene {
       </div>`;
   }
 
-  equipmentHtml(equipment) {
-    const cards = SLOTS.map((slot) => {
-      const item = equipment.getEquipped(slot);
-      if (!item) return `<li class="slot-card empty"><em>${SLOT_NAMES[slot]}</em><small>Trống</small></li>`;
-      return `<li class="slot-card worn" style="border-color:${RARITIES[item.rarity].color}"><em>${SLOT_NAMES[slot]}</em>${this.itemLabel(item)}
-        <button class="menu-btn small" data-action="unequip" data-slot="${slot}">Tháo</button></li>`;
-    });
-    const bonus = equipment.getBonus();
-    return `
-      <div class="status-box">
-        <h3>Đang mặc</h3>
-        <ul class="slot-grid">${cards.join('')}</ul>
-        <p class="bonus-line">Cộng thêm: ATK +${bonus.atk}, DEF +${bonus.def}, HP +${bonus.hp}, Chí mạng +${(bonus.crit * 100).toFixed(0)}%</p>
-      </div>`;
-  }
-
   bagHtml(equipment) {
     const items = this.game.inventory.list();
     const rows = items.map((item) => {
@@ -162,7 +179,7 @@ export class InventoryScene {
         : owner
           ? `<small>${owner.name} đang mang</small>`
           : `<button class="menu-btn small" data-action="equip" data-item="${item.id}">Mặc</button>`;
-      return `<li class="bag-item ${worn ? 'worn' : ''}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}${button}</li>`;
+      return `<li class="bag-item ${worn ? 'worn' : ''}" data-item="${item.id}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}${button}</li>`;
     });
     return `
       <div class="status-box">
@@ -184,13 +201,17 @@ export class InventoryScene {
   /** Tên món đồ tô màu theo độ hiếm, kèm chỉ số. */
   itemLabel(item) {
     const rarity = RARITIES[item.rarity];
+    return `<span class="item-name" style="color:${rarity.color}">${item.name}
+      <small>(${rarity.name}) ${this.statsText(item)}</small><small class="desc">${item.description}</small></span>`;
+  }
+
+  statsText(item) {
     const parts = [];
     if (item.atk) parts.push(`ATK +${item.atk}`);
     if (item.def) parts.push(`DEF +${item.def}`);
     if (item.hp) parts.push(`HP +${item.hp}`);
     if (item.crit) parts.push(`Chí mạng +${Math.round(item.crit * 100)}%`);
-    return `<span class="item-name" style="color:${rarity.color}">${item.name}
-      <small>(${rarity.name}) ${parts.join(', ')}</small><small class="desc">${item.description}</small></span>`;
+    return parts.join(', ');
   }
 
   /** Tham số chuyển scene: giữ `from: 'hub'` để các màn nối nhau vẫn quay về Sảnh. */

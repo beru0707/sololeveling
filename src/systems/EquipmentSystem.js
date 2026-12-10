@@ -35,6 +35,18 @@ export class EquipmentSystem {
     return true;
   }
 
+  /**
+   * Chênh lệch chỉ số nếu mặc `itemId` (so với món đang ở cùng ô; ô trống tính như 0).
+   * Khóa trùng với chỉ số nhân vật: atk, def, maxHp, crit. null nếu id không hợp lệ.
+   */
+  previewDiff(itemId) {
+    const item = this.catalog[itemId];
+    if (!item) return null;
+    const old = this.getEquipped(item.slot);
+    const delta = (key) => (item[key] ?? 0) - (old?.[key] ?? 0);
+    return { atk: delta('atk'), def: delta('def'), maxHp: delta('hp'), crit: delta('crit') };
+  }
+
   /** Tổng chỉ số cộng thêm của mọi món đang mặc. */
   getBonus() {
     const bonus = { ...EMPTY_BONUS };
