@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { BattleScene } from '../src/scenes/BattleScene.js';
 import { TowerScene } from '../src/scenes/TowerScene.js';
 import { ResultScene } from '../src/scenes/ResultScene.js';
+import { EQUIPMENT } from '../src/data/equipmentData.js';
 import { InventoryScene } from '../src/scenes/InventoryScene.js';
 import { Monster } from '../src/entities/Monster.js';
 import { TowerSystem } from '../src/systems/TowerSystem.js';
@@ -238,9 +239,15 @@ test('TowerScene: dựng danh sách tầng (khóa/mở), chọn tầng, vào chi
   assert.equal(scene.selected, 1);
 
   // Danh sách: tầng 1 mở, tầng 2..100 khóa
+  // Danh sách chỉ hiện một vùng (10 tầng): vùng I có tầng 1 mở, 2..10 khóa, 2 boss (5 và 10)
   const listHtml = scene.panel.querySelector('[data-role="list"]').innerHTML;
-  assert.equal((listHtml.match(/disabled/g) ?? []).length, 99);
-  assert.equal((listHtml.match(/BOSS/g) ?? []).length, 20);
+  assert.equal((listHtml.match(/class="floor-btn/g) ?? []).length, 10);
+  assert.equal((listHtml.match(/disabled/g) ?? []).length, 9);
+  assert.equal((listHtml.match(/<em>BOSS/g) ?? []).length, 2);
+  // Thanh vùng: 10 tab, chỉ vùng I mở
+  const tabs = scene.panel.querySelector('[data-role="regions"]').innerHTML;
+  assert.equal((tabs.match(/region-tab/g) ?? []).length, 10);
+  assert.equal((tabs.match(/disabled/g) ?? []).length, 9);
 
   scene.startBattle();
   assert.deepEqual(env.changes[0], { name: 'battle', params: { floor: 1 } });
@@ -363,6 +370,36 @@ test('InventoryScene: cộng điểm, mở kỹ năng, mặc/tháo trang bị qu
   scene.handleAction({ action: 'back' });
   assert.deepEqual(env.changes.at(-1), { name: 'tower', params: undefined });
   scene.exit();
+});
+
+test('Paper Doll: xem trước chênh lệch chỉ số khi mặc đồ (ô trống tính như 0, thay đồ tính hiệu)', () => {
+  installFakeDocument();
+  const env = makeGame();
+  env.game.uiLayer = { appendChild() {} };
+  const { inventory, equipment } = env.game;
+  inventory.add('ironfang_blade');
+  inventory.add('monarch_dagger');
+  const blade = EQUIPMENT.ironfang_blade;
+  const dagger = EQUIPMENT.monarch_dagger;
+
+  const empty = equipment.previewDiff('ironfang_blade');
+  assert.equal(empty.atk, blade.atk);
+  assert.equal(empty.def, blade.def ?? 0);
+  assert.equal(equipment.previewDiff('khong_co'), null);
+
+  equipment.equip('ironfang_blade');
+  const swap = equipment.previewDiff('monarch_dagger');
+  assert.equal(swap.atk, dagger.atk - blade.atk);
+  assert.equal(swap.maxHp, (dagger.hp ?? 0) - (blade.hp ?? 0));
+
+  const scene = new InventoryScene(env.game);
+  scene.enter();
+  assert.match(scene.panel.innerHTML, /doll-grid/);
+  assert.match(scene.panel.innerHTML, /data-action="unequip" data-slot="weapon"/);
+  assert.match(scene.panel.innerHTML, /data-item="monarch_dagger"/);
+  assert.deepEqual(scene.showDiff('monarch_dagger'), swap);
+  assert.equal(scene.showDiff('ironfang_blade'), null, 'món đang mặc không có chênh lệch');
+  assert.equal(scene.showDiff(null), null);
 });
 
 test('ResultScene: hiển thị lên cấp và tên trang bị mới', () => {
@@ -1242,7 +1279,7 @@ test('ShadowScene: viễn chinh qua giao diện - chọn chỉ huy, quân, tần
   assert.match(html, /Viễn chinh đang diễn ra/);
   assert.match(html, /Còn 1:40/);
   assert.match(html, /data-action="claim" disabled/);
-  assert.match(html, /Bóng Tướng Orc Gruum \[Viễn chinh\]|\[Viễn chinh\]/);
+  assert.match(html, /<i class="mark busy">Viễn chinh<\/i>/);
   env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
   env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
   assert.equal(shadows.size, 2, 'đang viễn chinh thì không giải tán được');
