@@ -199,17 +199,23 @@ export class ShadowScene {
 
   storageHtml() {
     const { shadows } = this.game;
+    // Lưới thẻ: viền phát sáng theo cấp bậc, huy hiệu vai trò (Tanker, Sát thủ, ...) ở góc
     const rows = this.sortedArmy().map((record) => {
       const rank = shadows.getRank(record);
       const role = SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
-      const selected = record.id === this.selectedId ? ' style="outline:1px solid var(--accent-glow)"' : '';
+      const classes = ['shadow-card'];
+      if (record.id === this.selectedId) classes.push('selected');
+      if (shadows.isInSquad(record.id)) classes.push('in-squad');
       const marks = [
-        shadows.isBusy(record.id) ? this.tag('Viễn chinh', '#e8c35a') : '',
-        shadows.isInSquad(record.id) ? this.tag('Trong đội', '#6fd08c') : '',
-      ].join(' ');
-      return `<li${selected}><span class="item-name" style="color:${rank.color}">${record.name} ${marks}
-        <small>${rank.name} - ${role.name} - Lv ${record.level}</small></span>
-        <button class="menu-btn small" data-action="select" data-shadow="${record.id}">Chọn</button></li>`;
+        shadows.isBusy(record.id) ? '<i class="mark busy">Viễn chinh</i>' : '',
+        shadows.isInSquad(record.id) ? '<i class="mark squad">Trong đội</i>' : '',
+      ].join('');
+      return `<li><button class="${classes.join(' ')}" style="--rank:${rank.color}" data-action="select" data-shadow="${record.id}" aria-label="Chọn ${record.name}">
+        <span class="role-badge" style="background:${role.color}">${role.name}</span>
+        <b class="card-name">${record.name}</b>
+        <span class="card-rank">${rank.name}</span>
+        <span class="card-level">Lv ${record.level}</span>
+        <span class="card-marks">${marks}</span></button></li>`;
     });
     const books = Object.values(SHADOW_EXP_BOOKS)
       .map((book) => `${book.name}: <b class="exp">${shadows.books[book.id]}</b>`).join(' | ');
@@ -219,7 +225,7 @@ export class ShadowScene {
         ${this.formationsHtml()}
         ${this.ranksHtml()}
         <p class="exp-line">Sách EXP: ${books}</p>
-        <ul class="stat-list">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
+        <ul class="shadow-grid">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
       </div>`;
   }
 

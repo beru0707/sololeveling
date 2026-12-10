@@ -1279,7 +1279,7 @@ test('ShadowScene: viễn chinh qua giao diện - chọn chỉ huy, quân, tần
   assert.match(html, /Viễn chinh đang diễn ra/);
   assert.match(html, /Còn 1:40/);
   assert.match(html, /data-action="claim" disabled/);
-  assert.match(html, /Bóng Tướng Orc Gruum \[Viễn chinh\]|\[Viễn chinh\]/);
+  assert.match(html, /<i class="mark busy">Viễn chinh<\/i>/);
   env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
   env.scene.handleAction({ action: 'dismiss', shadow: marshal.id });
   assert.equal(shadows.size, 2, 'đang viễn chinh thì không giải tán được');
