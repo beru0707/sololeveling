@@ -12,7 +12,9 @@ export class InventoryScene {
     this.lastStat = null; // Chỉ số vừa cộng, để hiện mức tăng ngay trên dòng đó
   }
 
-  enter() {
+  /** @param {{from?: string}} [params] `from: 'hub'` thì thoát về Sảnh thay vì Tháp. */
+  enter({ from } = {}) {
+    this.from = from;
     const panel = document.createElement('div');
     panel.className = 'status-panel';
     panel.addEventListener('click', (event) => {
@@ -42,10 +44,10 @@ export class InventoryScene {
     }
     else if (action === 'unequip') equipment.unequip(slot);
     else if (action === 'shadows') {
-      scenes.change('shadows');
+      scenes.change('shadows', this.navParams());
       return;
     } else if (action === 'back') {
-      scenes.change('tower');
+      this.back();
       return;
     }
     this.game.save(); // Mọi thay đổi chỉ số / kỹ năng / trang bị đều được lưu ngay
@@ -191,10 +193,21 @@ export class InventoryScene {
       <small>(${rarity.name}) ${parts.join(', ')}</small><small class="desc">${item.description}</small></span>`;
   }
 
+  /** Tham số chuyển scene: giữ `from: 'hub'` để các màn nối nhau vẫn quay về Sảnh. */
+  navParams() {
+    return this.from ? { from: this.from } : undefined;
+  }
+
+  /** Thoát: về Sảnh nếu được mở từ Sảnh, ngược lại về Tháp. */
+  back() {
+    if (this.from === 'hub') this.game.scenes.change('hub', { from: 'inventory' });
+    else this.game.scenes.change('tower');
+  }
+
   update() {
     const { input, scenes } = this.game;
-    if (input.wasPressed('KeyV')) scenes.change('shadows');
-    else if (input.wasPressed('Escape') || input.wasPressed('KeyC')) scenes.change('tower');
+    if (input.wasPressed('KeyV')) scenes.change('shadows', this.navParams());
+    else if (input.wasPressed('Escape') || input.wasPressed('KeyC')) this.back();
   }
 
   render(ctx) {

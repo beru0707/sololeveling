@@ -31,7 +31,7 @@ export class TowerScene {
           <button class="menu-btn small" data-action="character">Nhân vật (C)<i class="dot" data-role="dot"></i></button>
           <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>
           <button class="menu-btn small" data-action="challenge">Thử thách (T)</button>
-          <button class="menu-btn small" data-action="menu">Về menu</button>
+          <button class="menu-btn small" data-action="menu">Về Sảnh</button>
         </nav>
       </div>
     `;
@@ -64,7 +64,7 @@ export class TowerScene {
     } else if (action === 'challenge') {
       this.game.scenes.change('challenge');
     } else if (action === 'menu') {
-      this.game.scenes.change('menu');
+      this.game.scenes.change('hub', { from: 'tower' });
     }
   }
 
@@ -174,7 +174,7 @@ export class TowerScene {
     else if (input.wasPressed('KeyC')) this.game.scenes.change('inventory');
     else if (input.wasPressed('KeyV')) this.game.scenes.change('shadows');
     else if (input.wasPressed('KeyT')) this.game.scenes.change('challenge');
-    else if (input.wasPressed('Escape')) this.game.scenes.change('menu');
+    else if (input.wasPressed('Escape')) this.game.scenes.change('hub', { from: 'tower' });
   }
 
   render(ctx) {

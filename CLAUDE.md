@@ -27,15 +27,15 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 src/
   main.js                  đăng ký scene, tải ảnh, chạy game
   core/      Game, GameLoop, SceneManager, InputManager, AssetManager
-  scenes/    MenuScene, TowerScene, BattleScene, ResultScene, InventoryScene (màn Nhân vật),
+  scenes/    MenuScene, HubScene (Sảnh Quân Vương), TowerScene, BattleScene, ResultScene, InventoryScene (màn Nhân vật),
              ShadowScene (Kho quân bóng), ChallengeScene (Thử thách), ModeBattleScene (kế thừa BattleScene)
-  entities/  Entity, Player, Monster, Boss, ShadowSoldier
+  entities/  Entity, Player, Monster, Boss, ShadowSoldier, TrainingDummy
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
              TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
-             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem
+             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, shadowData, assetManifest
-  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), telegraph (canvas)
+             progressionData, equipmentData, shadowData, hubData, assetManifest
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), HubArt (vẽ Sảnh), telegraph (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
@@ -43,7 +43,7 @@ css/         style.css, game-ui.css
 
 Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `expedition` (ExpeditionSystem), `modes` (ModeSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
 
-Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> Tháp.
+Luồng: Menu -> Sảnh (HubScene) -> Tháp / Nhân vật / Quân bóng / Thử thách; Tháp (chọn tầng) -> Battle -> Result -> Tháp; Esc ở Tháp về Sảnh, Esc ở Sảnh về Menu. Màn mở từ Sảnh nhận `{ from: 'hub' }` và thoát về Sảnh (`navParams()` / `back()`), mở từ Tháp thì thoát về Tháp.
 
 `BattleScene.enter` tạo `Player` bằng `progression.getCombatStats(equipment.getBonus())`. `BattleScene.finish` gọi `tower.resolveBattle` rồi `progression.applyRewards` (kết quả lên cấp nằm ở `summary.levelUp`) và `inventory.add` cho trang bị mới.
 
@@ -59,6 +59,7 @@ Luồng: Menu -> Tháp (chọn tầng, nút Nhân vật) -> Battle -> Result -> 
 | 6 | Shadow Army | **Gần xong: Arise, 7 cấp bậc, kho/đội hình, sách EXP, trang bị, viễn chinh (cần chơi thử trên trình duyệt)** |
 | 6b | Tiến hóa, đặt tên, hai đội hình, 3 chế độ thử thách | **Xong (cần chơi thử và cân bằng)** |
 | 7 | Polish (animation, âm thanh, VFX, hiệu năng) | Chưa làm |
+| Thiết kế GĐ1 | Sảnh Quân Vương (HubScene) theo tài liệu thiết kế | **Xong (cần chơi thử trên trình duyệt thật)** |
 
 ## Phase 4: những gì đã làm
 
@@ -126,8 +127,21 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Vẽ trận: quân bóng vẽ trước, người chơi và địch vẽ sau.
 - Test: `tests/modes.test.js`. Tổng 194 test pass.
 
+## Giai đoạn 1 của tài liệu thiết kế: Sảnh Quân Vương (đã làm)
+
+- `HubScene` (`src/scenes/HubScene.js`) là màn sau Menu. Toàn bộ vẽ bằng canvas; các bảng quản lý vẫn là scene HTML cũ. Dữ liệu ở `src/data/hubData.js` (`HUB`, `HUB_ZONES`, `TRAINING`), logic thuần ở `src/systems/HubSystem.js` (có test), hình vẽ ở `src/ui/HubArt.js`.
+- Bản đồ rộng `worldScale` = 2 lần khung hình (tối thiểu 1920), camera trượt mượt và bị chặn ở hai đầu. Tọa độ ngang công trình là **tỉ lệ** theo chiều rộng bản đồ nên giãn theo cửa sổ; tọa độ dọc là pixel. Nhân vật đi trong dải `HUB.floor` (y 338..506). Nền cuộn chậm hơn (0.55) dùng `battle.jpg` lật gương nối tiếp. Chưa có ảnh riêng cho Sảnh và các công trình (vẽ bằng code); nếu người dùng gửi ảnh thì thay `renderHubBackdrop` / các hàm `draw*` trong `HubArt.js`.
+- Bốn công trình (`HUB_ZONES`): Bảng Thử Thách (T) -> `challenge`, Doanh Trại Quân Bóng (V) -> `shadows`, Cổng Tháp Bóng Tối (không phím tắt, chỉ F / Enter) -> `tower`, Bệ Rèn & Nhân Vật (C) -> `inventory`. Bước vào vùng elip thì vòng rune sáng + hiện gợi ý, bấm F hoặc Enter để mở. Phím C / V / T mở nhanh ở mọi vị trí. Esc về Menu. Thêm công trình = thêm một mục trong `HUB_ZONES` và một hàm vẽ trong `BUILDINGS` của `HubArt.js`.
+- Quay về Sảnh từ một màn thì nhân vật đứng đúng cạnh công trình vừa mở (`SCENE_TO_ZONE`).
+- Quân bóng đi theo: tối đa 4 (`HUB.maxFollowers`) lấy từ đội `normal`, chạy theo sau lưng theo hướng nhìn (`followSlot`), tăng tốc khi bị bỏ xa, đồng bộ ngay khi đổi đội hình. HUD Sảnh coi cả đội là còn sống (chỉ vẽ tối đa 4).
+- Khu thử chiêu (góc phải, `TRAINING`): 3 hình nhân (`TrainingDummy`: không chết, không bị đẩy lùi, đánh liên tục đều trúng), đứng trong vùng thì MP hồi đầy liên tục, bảng `DpsMeter` hiện DPS (cửa sổ 5 giây), DPS cao nhất, chí mạng cao nhất, tổng. Trong Sảnh dùng được đánh thường và các kỹ năng đã mở; **Arise không dùng** (không có xác bóng).
+- Sảnh không có chiến đấu thật nên không ai bị thương; không lưu gì thêm, không đổi save.
+- `TowerScene`: nút "Về menu" đổi thành "Về Sảnh", Esc về Sảnh. `InventoryScene` / `ShadowScene` / `ChallengeScene` nhận `{ from }`.
+- Test: `tests/hub.test.js` (24 test). Tổng 248 test pass.
+
 ## Việc tiếp theo
 
+00. Theo tài liệu thiết kế: **Giai đoạn 2** (đồng bộ CSS System Window, Chọn Tầng 2 cột có minh họa Boss, Nhân vật dạng Paper Doll, Doanh trại dạng lưới thẻ) và **Giai đoạn 3** (Cường hóa +1..+15 / tái rèn ở Bệ Rèn, thăng bậc quân bóng bằng Đá Bóng Tối, Trích Xuất Bóng sau boss, Nhiệm vụ ngày). Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
 0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
 1. Chơi thử trên trình duyệt thật: cảm giác Arise (boss 3 lần thử, xác 12 s), tỉ lệ rơi bậc hiếm, giao diện Kho quân bóng (nhiều quân, cuộn danh sách), cân bằng (`SHADOW_POWER`, tỉ lệ Arise, hệ số bậc, công thức viễn chinh, lượng sách EXP).
 2. Kỹ năng riêng cho quân bóng (hiện chỉ có đòn đánh thường); thăng bậc / hợp nhất quân; hồi sinh giữa trận.
@@ -160,3 +174,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-09 (bỏ hai đội hình, chỉ Tháp Vô Tận chọn lại đội)**: Người dùng yêu cầu bỏ "Đội thường" / "Đại quân"; đội quân bóng mặc định là đội thường (tên "Đội quân bóng"), chỉ khi vào Tháp Vô Tận mới chọn lại đội với sức chứa đại quân. Làm: màn Quân bóng chỉ còn một đội (`squads.normal`); Săn Boss và Đấu Trường dùng `formation: 'normal'`; bấm Vào trận ở Tháp Vô Tận mở bước chọn đội trong `ChallengeScene` (`copySquad('normal','large')` rồi chọn / rút, chỉ áp dụng cho lượt đó, không đổi đội mặc định). `squads.large` vẫn nằm trong save nhưng bị đặt lại mỗi lần vào bước chọn, không cần tăng version. 223 test pass; đã chụp kiểm tra Chromium bước chọn đội và vào trận không lỗi console.
 - **2026-12-09 (Main Menu theo ảnh mẫu, đặc tả 3.1)**: Người dùng gửi tài liệu thiết kế + ảnh mẫu menu, chọn làm menu trước. `MenuScene` làm lại: logo chữ gradient + dải "RISE OF THE MONARCH", thẻ Hồ Sơ Quân Vương (ảnh đại diện cắt từ `player.png` bằng CSS theo `PLAYER_PORTRAIT`, cấp, danh hiệu theo `MONARCH_TITLES` trong `progressionData.js`, tầng / 100, thanh tiến độ, quân bóng / `MAX_SHADOW_STORAGE` = 30 chứ không phải 100 như ảnh), nút VÀO GAME khung vát (phụ đề "Tiếp tục hành trình - Tầng N" hoặc "Bắt đầu hành trình"), CÀI ĐẶT và GIỚI THIỆU mở hộp thoại thật (Cài đặt: bật / tắt hiệu ứng nền, lưu `shadow-tower-settings` trong localStorage; âm lượng khóa vì chưa có âm thanh, chờ Phase 7), nhãn "Hồ sơ #1" ở góc. Nền dùng `battle.jpg` (ảnh menu mẫu có chữ đã nhúng nên không dùng làm nền được) + khói mana + vòng rune dưới chân nhân vật (chỉ ở menu), nhân vật gốc bên phải. **Không thêm "Xóa tiến trình" vào Cài đặt** dù đặc tả có nhắc, vì quy tắc một tiến trình ở Phase 5. Chưa có quân bóng hộ vệ trong ảnh mẫu (cần hình riêng, chờ người dùng gửi). Test menu đổi theo nhãn mới, thêm 1 test hộp thoại / hồ sơ: 224 test pass; đã chụp kiểm tra Chromium 1280x720 và 960x540, không lỗi console. Việc kế tiếp theo đặc tả: Giai đoạn 1 (Sảnh Quân Vương, HubScene).
 - **2026-12-09 (menu dùng ảnh nền người dùng gửi)**: Người dùng nhận xét menu tự vẽ chưa giống ảnh mẫu và gửi ảnh minh họa không có UI (đã có sẵn logo, nhân vật, cánh, quân bóng hộ vệ, vòng rune) để đè làm nền. Lưu `assets/backgrounds/menu.jpg` (1672x941, `menu_bg` trong `ASSET_MANIFEST`). `MenuScene` bỏ phần tự vẽ (cổng, nhân vật, vòng rune, khói); canvas chỉ vẽ ảnh nền kiểu cover + bụi sáng (tắt được trong Cài đặt). Thẻ hồ sơ, nút VÀO GAME / CÀI ĐẶT / GIỚI THIỆU là HTML đặt theo % trong `.menu-stage` (khung 16:9 phủ kín, cắt cùng cách với canvas: `BACKGROUND_FOCUS_Y` trong `MenuScene.js` phải trùng hệ số `0.55` ở `top` của `.menu-stage` trong `game-ui.css`). Logo là một phần của ảnh nên chỉ còn `<h1 class="sr-only">`. Muốn đổi ảnh nền: giữ tỉ lệ 16:9 và chừa trống vùng x 13-45%, y 45-85% cho thẻ và nút, nếu ảnh mới đặt chỗ khác thì chỉnh các % trong CSS. 224 test pass; đã chụp kiểm tra Chromium 1672x941, 1280x720, 1900x800 không lỗi console.
+- **2026-12-10 (Giai đoạn 1: Sảnh Quân Vương)**: Người dùng yêu cầu tiếp tục Giai đoạn 1 của tài liệu thiết kế. Làm `HubScene` + `hubData` + `HubSystem` + `HubArt` + `TrainingDummy` (xem mục "Giai đoạn 1" ở trên); Menu "VÀO GAME" giờ vào Sảnh thay vì Tháp; các màn Nhân vật / Quân bóng / Thử thách thoát về nơi đã mở chúng; test menu đổi đích sang `hub`. 248 test pass; đã chụp kiểm tra Chromium 960x540, 1280x720, 1700x720 (có và không có quân bóng) không lỗi console; chưa chơi thử bằng tay. Lưu ý đã gặp: hook Stop báo nhánh "chưa push" dù remote đã có commit (do clone nông, không có ref `origin/<nhánh>` ở local), xác minh bằng `git ls-remote`.

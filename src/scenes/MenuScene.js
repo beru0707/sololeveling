@@ -130,7 +130,7 @@ export class MenuScene {
     }
     // Không có save đọc được thì chơi tiếp trạng thái đang có (lúc mở game là trạng thái mới)
     if (result.ok) this.game.applyState(result.state);
-    this.game.scenes.change('tower');
+    this.game.scenes.change('hub');
   }
 
   /** Ảnh đại diện: cắt vùng đầu của ảnh đơn nhân vật gốc bằng CSS (không vẽ lại ảnh). */
