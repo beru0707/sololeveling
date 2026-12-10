@@ -110,3 +110,18 @@ export const TOWER_FLOORS = [
   ...FIRST_FLOORS,
   ...Array.from({ length: TOTAL_FLOORS - FIRST_FLOORS.length }, (_, i) => createUpperFloor(FIRST_FLOORS.length + 1 + i)),
 ];
+
+// Vùng để lọc danh sách ở màn chọn tầng: mỗi vùng 10 tầng. Vùng I (tầng 1-10) viết tay, các vùng sau lấy tên từ ZONES.
+const REGION_SIZE = 10;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+export const TOWER_REGIONS = Array.from({ length: TOTAL_FLOORS / REGION_SIZE }, (_, i) => ({
+  index: i,
+  label: `Vùng ${ROMAN[i]}`,
+  name: i === 0 ? 'Cổng Tháp Bóng Tối' : ZONES[i - 1].name,
+  from: i * REGION_SIZE + 1,
+  to: (i + 1) * REGION_SIZE,
+}));
+
+export function regionIndexOf(floor) {
+  return Math.min(TOWER_REGIONS.length - 1, Math.max(0, Math.floor((floor - 1) / REGION_SIZE)));
+}

@@ -238,9 +238,15 @@ test('TowerScene: dựng danh sách tầng (khóa/mở), chọn tầng, vào chi
   assert.equal(scene.selected, 1);
 
   // Danh sách: tầng 1 mở, tầng 2..100 khóa
+  // Danh sách chỉ hiện một vùng (10 tầng): vùng I có tầng 1 mở, 2..10 khóa, 2 boss (5 và 10)
   const listHtml = scene.panel.querySelector('[data-role="list"]').innerHTML;
-  assert.equal((listHtml.match(/disabled/g) ?? []).length, 99);
-  assert.equal((listHtml.match(/BOSS/g) ?? []).length, 20);
+  assert.equal((listHtml.match(/class="floor-btn/g) ?? []).length, 10);
+  assert.equal((listHtml.match(/disabled/g) ?? []).length, 9);
+  assert.equal((listHtml.match(/<em>BOSS/g) ?? []).length, 2);
+  // Thanh vùng: 10 tab, chỉ vùng I mở
+  const tabs = scene.panel.querySelector('[data-role="regions"]').innerHTML;
+  assert.equal((tabs.match(/region-tab/g) ?? []).length, 10);
+  assert.equal((tabs.match(/disabled/g) ?? []).length, 9);
 
   scene.startBattle();
   assert.deepEqual(env.changes[0], { name: 'battle', params: { floor: 1 } });

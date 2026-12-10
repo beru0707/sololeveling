@@ -5,24 +5,31 @@ import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
 import { EQUIPMENT, RARITIES, SLOT_NAMES } from '../data/equipmentData.js';
 import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
+import { TOWER_REGIONS, regionIndexOf } from '../data/towerData.js';
 
 export class TowerScene {
   constructor(game) {
     this.game = game;
     this.panel = null;
     this.selected = 1;
+    this.region = 0;
   }
 
   enter() {
     const { tower } = this.game;
     this.selected = tower.isUnlocked(tower.currentFloor) ? tower.currentFloor : tower.highestUnlocked;
+    this.region = regionIndexOf(this.selected);
 
     const panel = document.createElement('div');
     panel.className = 'tower-panel';
     panel.innerHTML = `
       <h2 class="panel-title">THÁP BÓNG TỐI</h2>
       <div class="tower-layout">
-        <div class="floor-list" data-role="list"></div>
+        <div class="floor-column">
+          <div class="region-tabs" data-role="regions"></div>
+          <button class="menu-btn small jump-btn" data-action="jump">Tới tầng mới nhất</button>
+          <div class="floor-list" data-role="list"></div>
+        </div>
         <div class="floor-detail" data-role="detail"></div>
       </div>
       <div class="tower-footer">
@@ -55,6 +62,16 @@ export class TowerScene {
     if (action === 'select') {
       this.selected = Number(target.dataset.floor);
       this.refresh();
+    } else if (action === 'region') {
+      this.region = Number(target.dataset.region);
+      this.refresh();
+      this.panel.querySelector('[data-role="list"]').scrollTop = 0;
+    } else if (action === 'jump') {
+      const { tower } = this.game;
+      this.selected = tower.highestUnlocked;
+      this.region = regionIndexOf(this.selected);
+      this.refresh();
+      this.panel.querySelector('.floor-btn.selected')?.scrollIntoView?.({ block: 'center' });
     } else if (action === 'fight') {
       this.startBattle();
     } else if (action === 'character') {
@@ -97,13 +114,26 @@ export class TowerScene {
     dot.className = statPoints + skillPoints > 0 ? 'dot on' : 'dot';
   }
 
+  renderRegions() {
+    const { tower } = this.game;
+    this.panel.querySelector('[data-role="regions"]').innerHTML = TOWER_REGIONS.map((region) => {
+      const locked = !tower.isUnlocked(region.from);
+      const classes = ['region-tab'];
+      if (region.index === this.region) classes.push('active');
+      if (locked) classes.push('locked');
+      return `<button class="${classes.join(' ')}" data-action="region" data-region="${region.index}" title="${region.name} (tầng ${region.from}-${region.to})" ${locked ? 'disabled' : ''}>${region.label.replace('Vùng ', '')}</button>`;
+    }).join('');
+  }
+
   renderList() {
     const { tower } = this.game;
+    this.renderRegions();
+    const region = TOWER_REGIONS[this.region];
     const list = this.panel.querySelector('[data-role="list"]');
     const scroll = list.scrollTop; // Giữ vị trí cuộn khi bấm chọn tầng
-    const buttons = [];
+    const buttons = [`<div class="region-title"><b>${region.label}</b>: ${region.name}<small>Tầng ${region.from}-${region.to}</small></div>`];
     // Tầng cao nằm trên cùng như một tòa tháp
-    for (let floor = tower.totalFloors; floor >= 1; floor -= 1) {
+    for (let floor = region.to; floor >= region.from; floor -= 1) {
       const locked = !tower.isUnlocked(floor);
       const cleared = floor <= tower.highestCleared;
       const classes = ['floor-btn'];
@@ -135,18 +165,27 @@ export class TowerScene {
 
     const books = Object.entries(data.bookReward ?? {})
       .map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`).join(', ');
+    const art = boss ?? MONSTERS[data.monsters[0].type];
+    const region = TOWER_REGIONS[regionIndexOf(data.floor)];
     let equip = '';
     const item = data.equipmentReward ? EQUIPMENT[data.equipmentReward] : null;
     if (item) {
       const rarity = RARITIES[item.rarity];
       const claimed = tower.claimedEquipment.has(item.id);
-      equip = `<p class="reward-item ${claimed ? 'claimed' : ''}" style="border-color:${rarity.color}">
+      equip = `<section class="first-clear">
+        <h4>Phần thưởng đặc biệt <small>lần thắng đầu</small></h4>
+        <p class="reward-item ${claimed ? 'claimed' : ''}" style="border-color:${rarity.color}">
         <span>${SLOT_NAMES[item.slot]}: <b style="color:${rarity.color}">${item.name}</b> (${rarity.name})</span>
-        <small>${claimed ? '✓ Đã nhận' : 'Nhận ở lần thắng đầu'}</small></p>`;
+        <small>${claimed ? '✓ Đã nhận' : 'Chưa nhận'}</small></p></section>`;
     }
     const cleared = this.selected <= tower.highestCleared;
 
     this.panel.querySelector('[data-role="detail"]').innerHTML = `
+      <div class="floor-art ${boss ? 'is-boss' : ''}" style="--art:${art.color}">
+        <span class="art-emblem" aria-hidden="true">${boss ? '♛' : '☠'}</span>
+        <span class="art-name">${boss ? `Boss: ${boss.name}` : art.name}</span>
+        <small>${region.label}: ${region.name}</small>
+      </div>
       <header class="detail-head">
         <div><small>Tầng ${data.floor}${cleared ? ', đã qua' : ''}</small><h3>${data.name}</h3></div>
         <span class="type-tag ${boss ? 'is-boss' : ''}">${boss ? 'Tầng boss' : 'Tầng thường'}</span>
@@ -162,9 +201,9 @@ export class TowerScene {
           <li class="chip"><b class="gold">${data.goldReward} vàng</b></li>
           ${books ? `<li class="chip">${books}</li>` : ''}
         </ul>
-        ${equip}
       </section>
-      <button class="menu-btn primary cta" data-action="fight">Chiến đấu <kbd>Enter</kbd></button>
+      ${equip}
+      <button class="menu-btn primary cta" data-action="fight">CHIẾN ĐẤU <kbd>Enter</kbd></button>
     `;
   }
 
