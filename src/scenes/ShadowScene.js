@@ -318,12 +318,14 @@ export class ShadowScene {
     return `<h3>Trang bị</h3><ul class="stat-list">${rows.join('')}</ul>`;
   }
 
+  /** Chỉ số thực tế của món (đã tính cường hóa). */
   itemStats(item) {
+    const stats = this.game.inventory.getStats(item.id) ?? item;
     const parts = [];
-    if (item.atk) parts.push(`ATK +${item.atk}`);
-    if (item.def) parts.push(`DEF +${item.def}`);
-    if (item.hp) parts.push(`HP +${item.hp}`);
-    if (item.crit) parts.push(`Chí mạng +${Math.round(item.crit * 100)}%`);
+    if (stats.atk) parts.push(`ATK +${stats.atk}`);
+    if (stats.def) parts.push(`DEF +${stats.def}`);
+    if (stats.hp) parts.push(`HP +${stats.hp}`);
+    if (stats.crit) parts.push(`Chí mạng +${+(stats.crit * 100).toFixed(1)}%`);
     return parts.join(', ');
   }
 

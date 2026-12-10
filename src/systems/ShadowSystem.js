@@ -410,11 +410,16 @@ export class ShadowSystem {
     return true;
   }
 
+  /** Nối túi đồ để chỉ số trang bị của quân tính cả cường hóa (Game.applyState và SaveSystem gọi). */
+  bindInventory(inventory) {
+    this.inventory = inventory;
+  }
+
   /** Tổng chỉ số cộng thêm từ trang bị của một quân bóng. */
   getGearBonus(record) {
     const bonus = { atk: 0, def: 0, hp: 0, crit: 0 };
     for (const itemId of Object.values(record.gear)) {
-      const item = EQUIPMENT[itemId];
+      const item = this.inventory?.getStats(itemId) ?? EQUIPMENT[itemId]; // có túi đồ thì tính cả cường hóa
       if (!item) continue;
       bonus.atk += item.atk;
       bonus.def += item.def;

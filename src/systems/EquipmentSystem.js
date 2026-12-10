@@ -42,8 +42,10 @@ export class EquipmentSystem {
   previewDiff(itemId) {
     const item = this.catalog[itemId];
     if (!item) return null;
-    const old = this.getEquipped(item.slot);
-    const delta = (key) => (item[key] ?? 0) - (old?.[key] ?? 0);
+    const next = this.inventory.getStats(itemId);
+    const oldId = this.equipped[item.slot];
+    const old = oldId ? this.inventory.getStats(oldId) : null;
+    const delta = (key) => (next[key] ?? 0) - (old?.[key] ?? 0);
     return { atk: delta('atk'), def: delta('def'), maxHp: delta('hp'), crit: delta('crit') };
   }
 
@@ -51,12 +53,13 @@ export class EquipmentSystem {
   getBonus() {
     const bonus = { ...EMPTY_BONUS };
     for (const slot of SLOTS) {
-      const item = this.getEquipped(slot);
-      if (!item) continue;
-      bonus.atk += item.atk;
-      bonus.def += item.def;
-      bonus.hp += item.hp;
-      bonus.crit += item.crit;
+      const id = this.equipped[slot];
+      const stats = id ? this.inventory.getStats(id) : null;
+      if (!stats) continue;
+      bonus.atk += stats.atk;
+      bonus.def += stats.def;
+      bonus.hp += stats.hp;
+      bonus.crit += stats.crit;
     }
     return bonus;
   }
