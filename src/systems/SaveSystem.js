@@ -157,6 +157,7 @@ export class SaveSystem {
     const inventory = InventorySystem.fromData(data.inventory);
     const equipment = EquipmentSystem.fromData(data.equipment, inventory);
     const shadows = ShadowSystem.fromData(data.shadows);
+    shadows.bindInventory(inventory);
     shadows.reconcileGear({ inventory, equipment }); // Món đồ trùng / không có trong túi bị gỡ khỏi quân bóng
     return {
       tower: TowerSystem.fromData(data.tower),

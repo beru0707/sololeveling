@@ -558,3 +558,7 @@ button.doll-slot:hover { background: #241a4d; }
     radial-gradient(ellipse at 90% 0%, rgba(122, 92, 255, 0.10), transparent 50%);
 }
 .status-box { position: relative; }
+
+.bag-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.forge-btn small { display: block; color: #e8c35a; }
+.forge-btn:disabled small { color: var(--text-dim); }

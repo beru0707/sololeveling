@@ -2,13 +2,15 @@
 // Giao diện HTML/CSS; mọi thay đổi dữ liệu đều đi qua ProgressionSystem / EquipmentSystem.
 
 import { PROGRESSION, STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
-import { SLOTS, SLOT_NAMES, RARITIES } from '../data/equipmentData.js';
+import { SLOTS, SLOT_NAMES, RARITIES, EQUIPMENT } from '../data/equipmentData.js';
 import { SKILLS } from '../data/skillData.js';
+import { getEnhanceInfo, enhanceItem } from '../systems/ForgeSystem.js';
 
 export class InventoryScene {
   constructor(game) {
     this.game = game;
     this.panel = null;
+    this.message = ''; // Kết quả cường hóa gần nhất
     this.lastStat = null; // Chỉ số vừa cộng, để hiện mức tăng ngay trên dòng đó
   }
 
@@ -55,6 +57,7 @@ export class InventoryScene {
   handleAction({ action, stat, skill, item, slot }) {
     const { progression, equipment, shadows, scenes } = this.game;
     this.lastStat = null;
+    this.message = '';
     if (action === 'stat') {
       if (progression.allocateStat(stat)) this.lastStat = stat;
     } else if (action === 'unlock') progression.unlockSkill(skill);
@@ -64,6 +67,7 @@ export class InventoryScene {
       equipment.equip(item);
     }
     else if (action === 'unequip') equipment.unequip(slot);
+    else if (action === 'enhance') this.message = this.enhance(item);
     else if (action === 'shadows') {
       scenes.change('shadows', this.navParams());
       return;
@@ -75,6 +79,18 @@ export class InventoryScene {
     this.refresh();
   }
 
+  /** Cường hóa một món bằng vàng; trả về dòng thông báo. */
+  enhance(itemId, rng = Math.random) {
+    const result = enhanceItem(itemId, this.game, rng);
+    const name = EQUIPMENT[itemId]?.name ?? '';
+    if (!result.ok) {
+      return { gold: 'Không đủ vàng để cường hóa.', max: 'Đã đạt cấp tối đa.', missing: 'Món đồ không có trong túi.' }[result.reason];
+    }
+    return result.success
+      ? `Cường hóa thành công! ${name} lên +${result.level}.`
+      : `Cường hóa thất bại, ${name} giữ nguyên +${result.level} (mất ${result.cost} vàng).`;
+  }
+
   refresh() {
     const { progression, equipment } = this.game;
     const stats = progression.getCombatStats(equipment.getBonus());
@@ -82,6 +98,7 @@ export class InventoryScene {
     const scrolls = columns().map((col) => col.scrollTop);
     this.panel.innerHTML = `
       <h2 class="panel-title">NHÂN VẬT</h2>
+      ${this.message ? `<p class="level-up">${this.message}</p>` : ''}
       <div class="status-layout">
         <section class="status-col">
           ${this.dollHtml(progression, equipment)}
@@ -111,7 +128,7 @@ export class InventoryScene {
       if (!item) return `<div class="doll-slot empty"><em>${SLOT_NAMES[name]}</em><small>Trống</small></div>`;
       const rarity = RARITIES[item.rarity];
       return `<button class="doll-slot worn" style="border-color:${rarity.color};box-shadow:0 0 10px ${rarity.color}55" data-action="unequip" data-slot="${name}" title="Bấm để tháo">
-        <em>${SLOT_NAMES[name]}</em><b style="color:${rarity.color}">${item.name}</b><small>${this.statsText(item)}</small></button>`;
+        <em>${SLOT_NAMES[name]}</em><b style="color:${rarity.color}">${this.itemName(item)}</b><small>${this.statsText(item)}</small></button>`;
     };
     const bonus = equipment.getBonus();
     return `
@@ -179,13 +196,24 @@ export class InventoryScene {
         : owner
           ? `<small>${owner.name} đang mang</small>`
           : `<button class="menu-btn small" data-action="equip" data-item="${item.id}">Mặc</button>`;
-      return `<li class="bag-item ${worn ? 'worn' : ''}" data-item="${item.id}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}${button}</li>`;
+      return `<li class="bag-item ${worn ? 'worn' : ''}" data-item="${item.id}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}
+        <span class="bag-actions">${button}${this.enhanceButton(item.id)}</span></li>`;
     });
     return `
       <div class="status-box">
         <h3>Túi đồ</h3>
         <ul class="card-list">${rows.join('') || '<li><small>Chưa có trang bị. Hoàn thành tầng để nhận.</small></li>'}</ul>
       </div>`;
+  }
+
+  /** Nút cường hóa: ghi rõ cấp tiếp theo, giá và tỉ lệ thành công. */
+  enhanceButton(itemId) {
+    const info = getEnhanceInfo(itemId, this.game);
+    if (!info) return '';
+    if (info.maxed) return '<small class="ok">+MAX</small>';
+    const poor = this.game.progression.gold < info.cost;
+    return `<button class="menu-btn small forge-btn" data-action="enhance" data-item="${itemId}" ${poor ? 'disabled' : ''}
+      title="Thất bại: giữ nguyên cấp, mất vàng">Cường hóa +${info.level + 1} <small>${info.cost} vàng, ${Math.round(info.rate * 100)}%</small></button>`;
   }
 
   shadowsHtml() {
@@ -201,16 +229,24 @@ export class InventoryScene {
   /** Tên món đồ tô màu theo độ hiếm, kèm chỉ số. */
   itemLabel(item) {
     const rarity = RARITIES[item.rarity];
-    return `<span class="item-name" style="color:${rarity.color}">${item.name}
+    return `<span class="item-name" style="color:${rarity.color}">${this.itemName(item)}
       <small>(${rarity.name}) ${this.statsText(item)}</small><small class="desc">${item.description}</small></span>`;
   }
 
+  /** Tên kèm cấp cường hóa (+N) nếu có. */
+  itemName(item) {
+    const level = this.game.inventory.getLevel(item.id);
+    return level > 0 ? `${item.name} +${level}` : item.name;
+  }
+
+  /** Chỉ số thực tế của món (đã tính cường hóa). */
   statsText(item) {
+    const stats = this.game.inventory.getStats(item.id) ?? item;
     const parts = [];
-    if (item.atk) parts.push(`ATK +${item.atk}`);
-    if (item.def) parts.push(`DEF +${item.def}`);
-    if (item.hp) parts.push(`HP +${item.hp}`);
-    if (item.crit) parts.push(`Chí mạng +${Math.round(item.crit * 100)}%`);
+    if (stats.atk) parts.push(`ATK +${stats.atk}`);
+    if (stats.def) parts.push(`DEF +${stats.def}`);
+    if (stats.hp) parts.push(`HP +${stats.hp}`);
+    if (stats.crit) parts.push(`Chí mạng +${+(stats.crit * 100).toFixed(1)}%`);
     return parts.join(', ');
   }
 

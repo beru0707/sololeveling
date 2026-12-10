@@ -74,6 +74,7 @@ export class Game {
     this.inventory = inventory;
     this.equipment = equipment;
     this.shadows = shadows;
+    shadows.bindInventory?.(inventory);
     this.expedition = expedition;
     this.modes = modes;
   }
