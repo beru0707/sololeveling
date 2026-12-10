@@ -11,7 +11,9 @@ export class ChallengeScene {
     this.picking = false; // Đang chọn đội cho Tháp Vô Tận
   }
 
-  enter() {
+  /** @param {{from?: string}} [params] `from: 'hub'` thì thoát về Sảnh thay vì Tháp. */
+  enter({ from } = {}) {
+    this.from = from;
     this.picking = false;
     const panel = document.createElement('div');
     panel.className = 'status-panel';
@@ -48,8 +50,8 @@ export class ChallengeScene {
     } else if (action === 'pick_cancel') {
       this.picking = false;
       this.refresh();
-    } else if (action === 'shadows') scenes.change('shadows');
-    else if (action === 'back') scenes.change('tower');
+    } else if (action === 'shadows') scenes.change('shadows', this.navParams());
+    else if (action === 'back') this.back();
   }
 
   /** Bước chọn đội cho Tháp Vô Tận: dùng ô của đội lớn. */
@@ -123,14 +125,25 @@ export class ChallengeScene {
       </div>`;
   }
 
+  /** Tham số chuyển scene: giữ `from: 'hub'` để các màn nối nhau vẫn quay về Sảnh. */
+  navParams() {
+    return this.from ? { from: this.from } : undefined;
+  }
+
+  /** Thoát: về Sảnh nếu được mở từ Sảnh, ngược lại về Tháp. */
+  back() {
+    if (this.from === 'hub') this.game.scenes.change('hub', { from: 'challenge' });
+    else this.game.scenes.change('tower');
+  }
+
   update() {
     const { input, scenes } = this.game;
     if (this.picking) {
       if (input.wasPressed('Escape')) this.handleAction({ action: 'pick_cancel' });
       return;
     }
-    if (input.wasPressed('Escape') || input.wasPressed('KeyT')) scenes.change('tower');
-    else if (input.wasPressed('KeyV')) scenes.change('shadows');
+    if (input.wasPressed('Escape') || input.wasPressed('KeyT')) this.back();
+    else if (input.wasPressed('KeyV')) scenes.change('shadows', this.navParams());
   }
 
   render(ctx) {

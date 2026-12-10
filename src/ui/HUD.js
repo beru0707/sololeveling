@@ -34,6 +34,26 @@ export function renderHUD(ctx, info) {
   renderSkillBar(ctx, player, skills, width / 2, height - SKILL_BAR_TOP_OFFSET, isSkillUnlocked);
 }
 
+/**
+ * HUD của Sảnh: chỉ phần góc trái (chân dung, HP/MP/EXP, quân bóng, vàng, né) và thanh kỹ năng để luyện chiêu;
+ * không có mục tiêu tầng / boss.
+ */
+export function renderHubHUD(ctx, info) {
+  const {
+    player, skills, width, height, progress = null, isSkillUnlocked = () => true,
+    shadowStatus = null, gold = 0, portrait = null,
+  } = info;
+  renderStatus(ctx, player, progress, portrait);
+  let y = 106;
+  if (shadowStatus) {
+    renderShadowStatus(ctx, shadowStatus, 100, y);
+    y += 44;
+  }
+  renderGold(ctx, gold, 26, y + 8);
+  renderDodge(ctx, player, 30, y + 44);
+  renderSkillBar(ctx, player, skills, width / 2, height - SKILL_BAR_TOP_OFFSET, isSkillUnlocked);
+}
+
 /** Đa giác khép kín từ danh sách điểm. */
 function polygon(ctx, points) {
   ctx.beginPath();

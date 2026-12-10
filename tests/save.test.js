@@ -278,10 +278,10 @@ test('MenuScene: chưa có save -> chỉ một nút Bắt đầu, không có nú
   assert.match(menu.panel.innerHTML, /data-action="play" >VÀO GAME<small>Bắt đầu hành trình</);
   assert.doesNotMatch(menu.panel.innerHTML, /data-action="(start|reset)"|Bắt đầu mới|Xóa tiến trình/);
   menu.handleAction('play');
-  assert.deepEqual(changes, [{ name: 'tower', params: undefined }]);
+  assert.deepEqual(changes, [{ name: 'hub', params: undefined }]);
 });
 
-test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào tháp', () => {
+test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào Sảnh', () => {
   const storage = fakeStorage();
   new SaveSystem(storage).save(progressedState());
   const { game, changes } = makeMenuGame(storage);
@@ -294,7 +294,7 @@ test('MenuScene: có save -> Tiếp tục nạp đúng trạng thái và vào th
   assert.equal(game.progression.gold, 321);
   assert.ok(game.equipment.isEquipped('ironfang_blade'));
   assert.equal(game.tower.highestCleared, 3);
-  assert.equal(changes.at(-1).name, 'tower');
+  assert.equal(changes.at(-1).name, 'hub');
 });
 
 test('MenuScene: các lệnh xóa / tạo mới cũ không còn tác dụng, save giữ nguyên', () => {
@@ -333,7 +333,7 @@ test('MenuScene: save hỏng từ trước -> báo lỗi nhưng vẫn chơi đư
 
   assert.match(menu.panel.innerHTML, /bị hỏng/);
   menu.handleAction('play');
-  assert.equal(changes.at(-1).name, 'tower');
+  assert.equal(changes.at(-1).name, 'hub');
   assert.equal(storage.getItem(`${SAVE_KEY}.corrupt`), '{hỏng');
 });
 

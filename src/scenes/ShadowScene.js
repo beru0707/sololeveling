@@ -39,7 +39,9 @@ export class ShadowScene {
     this.shownSeconds = null; // Giây còn lại đang hiển thị, để chỉ vẽ lại khi đổi
   }
 
-  enter() {
+  /** @param {{from?: string}} [params] `from: 'hub'` thì thoát về Sảnh thay vì Tháp. */
+  enter({ from } = {}) {
+    this.from = from;
     const panel = document.createElement('div');
     panel.className = 'status-panel';
     panel.addEventListener('click', (event) => {
@@ -75,7 +77,7 @@ export class ShadowScene {
     let changed = true;
 
     if (action === 'back') {
-      scenes.change('tower');
+      this.back();
       return;
     }
     if (action === 'select') {
@@ -396,12 +398,23 @@ export class ShadowScene {
       </div>`;
   }
 
+  /** Tham số chuyển scene: giữ `from: 'hub'` để các màn nối nhau vẫn quay về Sảnh. */
+  navParams() {
+    return this.from ? { from: this.from } : undefined;
+  }
+
+  /** Thoát: về Sảnh nếu được mở từ Sảnh, ngược lại về Tháp. */
+  back() {
+    if (this.from === 'hub') this.game.scenes.change('hub', { from: 'shadows' });
+    else this.game.scenes.change('tower');
+  }
+
   update() {
-    const { input, scenes, expedition } = this.game;
+    const { input, expedition } = this.game;
     // Đang gõ tên thì không vẽ lại, tránh mất chữ đang nhập
     if (globalThis.document?.activeElement?.tagName === 'INPUT') return;
     if (input.wasPressed('Escape') || input.wasPressed('KeyV')) {
-      scenes.change('tower');
+      this.back();
       return;
     }
     // Đồng hồ đếm ngược: chỉ vẽ lại khi số giây hiển thị đổi
