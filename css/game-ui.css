@@ -507,7 +507,10 @@ button.doll-slot:hover { background: #241a4d; }
 .slot-card button { margin-top: auto; align-self: flex-start; }
 .bag-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid transparent; border-radius: 4px; background: var(--bg-2); }
 .bag-item em { width: 52px; flex-shrink: 0; }
+.bag-item { flex-wrap: wrap; }
 .bag-item .item-name { flex: 1; }
+.reforge-line { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-left: 60px; color: var(--text-dim); }
+.reforge-line .bag-actions { flex-direction: row; }
 .bag-item.worn { border-color: #6fd08c; background: #10261d; }
 .bag-item .ok { color: #6fd08c; }
 .item-name small { display: block; }

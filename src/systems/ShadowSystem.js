@@ -14,6 +14,7 @@ import {
   SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES,
 } from '../data/shadowData.js';
 import { EQUIPMENT, SLOTS } from '../data/equipmentData.js';
+import { STONE, PROMOTIONS, EXTRACTION } from '../data/ascensionData.js';
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
 import { toInteger } from '../utils/MathUtils.js';
@@ -43,6 +44,7 @@ export class ShadowSystem {
     this.books = Object.fromEntries(Object.keys(SHADOW_EXP_BOOKS).map((id) => [id, 0]));
     this.items = Object.fromEntries(Object.keys(EVOLUTION_ITEMS).map((id) => [id, 0]));
     this.busy = new Set(); // id đang viễn chinh (chỉ lúc chạy, không lưu)
+    this.stones = 0; // Đá Bóng Tối (có lưu)
     this.claimed = new Set(); // loại boss `unique` đã thu phục: không thu phục lại được (có lưu)
     this.nextId = 1;
   }
@@ -79,16 +81,91 @@ export class ShadowSystem {
     return this.canArise(sourceId) ? SHADOW_SOURCES[sourceId].ariseAttempts ?? 1 : 0;
   }
 
-  /** Tỉ lệ thành công ở lần thử thứ `attempt` (0 = lần đầu); mỗi lần thất bại được cộng attemptBonus, tối đa 95%. */
-  getAriseChance(sourceId, attempt = 0) {
+  /**
+   * Tỉ lệ thành công ở lần thử thứ `attempt` (0 = lần đầu); mỗi lần thất bại được cộng attemptBonus.
+   * `boosted`: đã bật trích xuất tăng cường (cộng EXTRACTION.bonus). Tối đa 95%.
+   */
+  getAriseChance(sourceId, attempt = 0, boosted = false) {
     if (!this.canArise(sourceId)) return 0;
     const source = SHADOW_SOURCES[sourceId];
-    return Math.min(0.95, source.ariseChance + (source.attemptBonus ?? 0) * attempt);
+    return Math.min(0.95, source.ariseChance + (source.attemptBonus ?? 0) * attempt + (boosted ? EXTRACTION.bonus : 0));
   }
 
-  /** Tung xúc xắc Arise. Không tốn gì ở đây; MP do SkillSystem trừ. */
-  rollArise(sourceId, attempt = 0) {
-    return this.rng() < this.getAriseChance(sourceId, attempt);
+  /** Tung xúc xắc Arise. Không tốn gì ở đây; MP do SkillSystem trừ, đá do spendBoost trừ. */
+  rollArise(sourceId, attempt = 0, boosted = false) {
+    return this.rng() < this.getAriseChance(sourceId, attempt, boosted);
+  }
+
+  // ---------- Đá Bóng Tối: trích xuất tăng cường ----------
+
+  addStones(amount = 0) {
+    this.stones = Math.min(STONE.max, this.stones + Math.max(0, Math.floor(amount) || 0));
+  }
+
+  /** Số đá một lần trích xuất tăng cường của loại này. */
+  getBoostCost(sourceId) {
+    return SHADOW_SOURCES[sourceId]?.boostCost ?? EXTRACTION.defaultCost;
+  }
+
+  /** Trừ đá cho một lần trích xuất tăng cường. Trả về false (không trừ) nếu không đủ. */
+  spendBoost(sourceId) {
+    const cost = this.getBoostCost(sourceId);
+    if (!this.canArise(sourceId) || this.stones < cost) return false;
+    this.stones -= cost;
+    return true;
+  }
+
+  // ---------- Thăng bậc bằng Đá Bóng Tối ----------
+
+  /** Bước thăng bậc kế tiếp bằng đá của quân này, hoặc null nếu bậc này không thăng bằng đá. */
+  getPromotion(record) {
+    return PROMOTIONS[this.getRankId(record)] ?? null;
+  }
+
+  /**
+   * Thăng bậc: tốn đá, tung tỉ lệ. Thất bại hoàn một phần đá, quân không mất và không hạ bậc.
+   * Thành công: chỉ số gốc nhân theo hệ số bậc mới; đội hình nào hết ô cho bậc mới thì quân rời đội đó.
+   * @returns {{ok:false, reason:'invalid'|'busy'|'level'|'stones'} |
+   *   {ok:true, success:boolean, rank:string, spent:number, left:string[]}}
+   */
+  promote(id, masterLevel = 1, rng = this.rng) {
+    const record = this.get(id);
+    const step = record ? this.getPromotion(record) : null;
+    if (!step) return { ok: false, reason: 'invalid' };
+    if (this.busy.has(id)) return { ok: false, reason: 'busy' };
+    if (record.level < step.minLevel) return { ok: false, reason: 'level' };
+    if (this.stones < step.cost) return { ok: false, reason: 'stones' };
+
+    const success = rng() < step.rate;
+    const spent = success ? step.cost : step.cost - Math.floor(step.cost * step.failRefund);
+    this.stones -= spent;
+    if (!success) return { ok: true, success, rank: this.getRankId(record), spent, left: [] };
+
+    const scale = SHADOW_RANKS[step.to].multiplier / this.getRank(record).multiplier;
+    record.rank = step.to;
+    record.base = {
+      maxHp: Math.round(record.base.maxHp * scale),
+      atk: Math.round(record.base.atk * scale),
+      def: Math.round(record.base.def * scale),
+    };
+    const left = FORMATIONS.filter((f) => this.isInSquad(id, f) && !this.hasSlot(id, f, masterLevel));
+    for (const formation of left) this.removeFromSquad(id, formation);
+    return { ok: true, success, rank: step.to, spent, left };
+  }
+
+  /** Mọi bậc một quân có thể đạt tới từ bậc gốc / bậc rơi: qua thăng bậc bằng đá và tiến hóa bằng ấn. */
+  reachableRanks(sourceId) {
+    const source = SHADOW_SOURCES[sourceId];
+    const reached = new Set([source.rank, ...Object.keys(source.rankRoll ?? {})]);
+    for (const start of [...reached]) {
+      for (let rank = start; ;) {
+        const next = PROMOTIONS[rank]?.to ?? (source.canEvolve ? EVOLUTIONS[rank]?.to : undefined);
+        if (!next || reached.has(next)) break;
+        reached.add(next);
+        rank = next;
+      }
+    }
+    return reached;
   }
 
   /** Cấp bậc của quân bóng sắp thu phục: cố định, hoặc rơi theo trọng số rankRoll (boss). */
@@ -505,6 +582,7 @@ export class ShadowSystem {
       books: { ...this.books },
       items: { ...this.items },
       claimed: [...this.claimed],
+      stones: this.stones,
     };
   }
 
@@ -541,13 +619,7 @@ export class ShadowSystem {
         }
       }
       const source = SHADOW_SOURCES[saved.sourceId];
-      // Bậc hợp lệ: bậc gốc, bậc boss có thể rơi (rankRoll) và các bậc đi tới được bằng tiến hóa
-      const allowedRanks = new Set([source.rank, ...Object.keys(source.rankRoll ?? {})]);
-      if (source.canEvolve) {
-        for (const start of [...allowedRanks]) {
-          for (let step = EVOLUTIONS[start]; step; step = EVOLUTIONS[step.to]) allowedRanks.add(step.to);
-        }
-      }
+      const allowedRanks = shadows.reachableRanks(saved.sourceId); // gồm bậc đạt được bằng thăng bậc / tiến hóa
       const record = {
         id: shadows.claimId(saved.id),
         sourceId: saved.sourceId,
@@ -580,6 +652,7 @@ export class ShadowSystem {
       if (typeof id === 'string' && SHADOW_SOURCES[id]?.unique) shadows.claimed.add(id);
     }
 
+    shadows.stones = toInteger(data.stones, 0, STONE.max, 0);
     const books = data.books && typeof data.books === 'object' ? data.books : {};
     for (const id of Object.keys(shadows.books)) shadows.books[id] = toInteger(books[id], 0, MAX_BOOKS, 0);
     const items = data.items && typeof data.items === 'object' ? data.items : {};

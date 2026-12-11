@@ -7,7 +7,7 @@ File này là bộ nhớ giữa các phiên làm việc. **Đầu mỗi phiên: 
 Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas + JavaScript ES Modules thuần, không framework, không thư viện ngoài. Chạy thẳng trên trình duyệt, triển khai được trên GitHub Pages / Netlify.
 
 - Giao diện chữ: **tiếng Việt**.
-- Điều khiển (bàn phím, ưu tiên desktop): WASD/mũi tên di chuyển, Space né, J đánh thường, K/L/U/I kỹ năng, R Arise (thu phục xác quái), Esc thoát trận, C mở màn Nhân vật, V mở Kho quân bóng, T mở Thử thách (ở tháp).
+- Điều khiển (bàn phím, ưu tiên desktop): WASD/mũi tên di chuyển, Space né, J đánh thường, K/L/U/I kỹ năng, R Arise (thu phục xác quái), Q bật trích xuất tăng cường (tốn Đá Bóng Tối, cho lần Arise kế), Esc thoát trận, C mở màn Nhân vật, V mở Kho quân bóng, T mở Thử thách (ở tháp).
 - Chạy thử: `npm run dev` (http://localhost:8080). Test: `npm test` (node --test, không cần cài gói nào).
 
 ## Quy tắc bất di bất dịch
@@ -32,16 +32,16 @@ src/
   entities/  Entity, Player, Monster, Boss, ShadowSoldier, TrainingDummy
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
              TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
-             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem
+             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem, ForgeSystem, QuestSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, shadowData, hubData, assetManifest
+             progressionData, equipmentData, shadowData, hubData, forgeData, ascensionData, questData, assetManifest
   ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), HubArt (vẽ Sảnh), telegraph (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
 ```
 
-Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `expedition` (ExpeditionSystem), `modes` (ModeSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
+Trạng thái dùng chung nằm trên `Game`: `tower` (TowerSystem), `progression` (ProgressionSystem), `inventory` (InventorySystem), `equipment` (EquipmentSystem), `shadows` (ShadowSystem), `expedition` (ExpeditionSystem), `modes` (ModeSystem), `quests` (QuestSystem), `saves` (SaveSystem). Scene nhận `game`, không dùng biến global. Đổi trạng thái qua `game.applyState()`, lưu qua `game.save()`; scene luôn đọc `game.progression...` tại thời điểm dùng (đừng giữ tham chiếu lâu dài vì `applyState` thay object mới).
 
 Luồng: Menu -> Sảnh (HubScene) -> Tháp / Nhân vật / Quân bóng / Thử thách; Tháp (chọn tầng) -> Battle -> Result -> Tháp; Esc ở Tháp về Sảnh, Esc ở Sảnh về Menu. Màn mở từ Sảnh nhận `{ from: 'hub' }` và thoát về Sảnh (`navParams()` / `back()`), mở từ Tháp thì thoát về Tháp.
 
@@ -148,17 +148,23 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Chưa làm: ResultScene / ChallengeScene chưa đổi bố cục theo thiết kế mới (chỉ hưởng thanh cuộn / sương chung). Đúng quy tắc một tiến trình, **không** thêm "Xóa tiến trình".
 - Test: 249 pass (đổi test tháp theo danh sách theo vùng, thêm test Paper Doll / `previewDiff`, test viễn chinh theo huy hiệu mới). Đã chụp Chromium 1280x720 và 960x540 không lỗi console.
 
-## Giai đoạn 3 của tài liệu thiết kế: Bệ Rèn / Cường hóa (đã làm một phần)
+## Giai đoạn 3 của tài liệu thiết kế: Bệ Rèn, Đá Bóng Tối, nhiệm vụ ngày (đã làm)
 
 - **Cường hóa trang bị +1..+15** bằng vàng (vàng đã có chỗ tiêu). Dữ liệu và công thức ở `src/data/forgeData.js` (`FORGE`: `maxLevel` 15, `statPerLevel` 12%/cấp, `baseCost` 60 x `rarityCost` x `costGrowth` 1.45^cấp, `rates` theo cấp đích: +1..+5 chắc chắn, +6 90% ... +15 25%). Thất bại: giữ cấp, mất vàng (không hạ cấp, không vỡ đồ). Hàm thuần `enhancedStats / enhanceCost / enhanceRate`.
 - `ForgeSystem.js` (hàm thuần `getEnhanceInfo`, `enhanceItem(itemId, {inventory, progression}, rng)`); cấp lưu trong `InventorySystem.levels` (`getLevel / setLevel / getStats`), nằm trong `toData()` nên **không cần tăng `SAVE_VERSION`** (save cũ thiếu `levels` vẫn tải được, giá trị sai bị kẹp / bỏ). `EquipmentSystem.getBonus / previewDiff` và `ShadowSystem.getGearBonus` dùng `inventory.getStats` (quân bóng cần `shadows.bindInventory(inventory)`, đã gọi ở `Game.applyState` và `SaveSystem.deserialize`; test dựng tay phải tự gọi).
 - UI: ở túi đồ màn Nhân vật mỗi món có nút "Cường hóa +N (giá, tỉ lệ)"; tên món hiện `+N`; chỉ số hiển thị là chỉ số đã cường hóa (cả ở Kho quân bóng).
-- Chưa làm trong Giai đoạn 3: tái rèn (reroll), thăng bậc quân bóng bằng Đá Bóng Tối, Trích Xuất Bóng sau boss, Nhiệm vụ ngày. Giá / tỉ lệ cường hóa chưa cân bằng bằng chơi thật.
-- Test: `tests/forge.test.js` (6 test), tổng 255 pass.
+- Giá / tỉ lệ cường hóa chưa cân bằng bằng chơi thật.
+- **Đá Bóng Tối** (`ascensionData.js`, `ShadowSystem.stones`, có lưu): nguồn rơi `floorStones` (tầng thường chỉ lần đầu vượt: 1 đá; boss mỗi lần hạ: 3 + tầng/5, lần đầu vượt boss gấp đôi, thua không có) và nhiệm vụ ngày. Hiện ở màn Kho quân bóng, Thử thách, kết quả trận.
+- **Thăng bậc quân bóng bằng đá** (`PROMOTIONS`, `ShadowSystem.getPromotion / promote`): Thường -> Tinh anh -> Hiệp sĩ -> Hiệp sĩ tinh anh (lính, 3 / 6 / 12 đá, cần Lv 3 / 6 / 10, tỉ lệ 100 / 100 / 85%) và Tướng -> Nguyên soái -> Đại nguyên soái (40 / 90 đá, Lv 15 / 22, tỉ lệ 60 / 35%). Thất bại hoàn 50% đá (không mất quân, không hạ bậc). **Hiệp sĩ tinh anh -> Tướng vẫn chỉ bằng Ấn Tướng** (giữ quyết định 2026-12-08: bậc Tướng trở lên chỉ từ boss / ấn), nên lính thường không lên Tướng bằng đá. Chỉ số gốc nhân theo hệ số bậc mới; đội hình hết ô cho bậc mới thì quân rời đội. `reachableRanks` quyết định bậc hợp lệ khi tải save. Nút "Thăng bậc" ở chi tiết quân trong `ShadowScene`.
+- **Trích xuất bóng sau boss** (`EXTRACTION`, phím Q): vẫn là Arise xác boss (3 lần thử, `unique`) nhưng bấm Q để bật tăng cường: lần Arise kế tốn `boostCost` đá (Gruum 4, Veyrath 6, quái thường 1) và cộng 25% tỉ lệ (kẹp 95%); không đủ đá thì thử thường, không trừ. Cờ tắt sau mỗi lần thử. `BattleScene.extracted` ghi quân thu phục trong trận, màn kết quả hiện "Trích xuất bóng".
+- **Tái rèn** (`REFORGE`, `reforgeItem / applyReforge` trong `ForgeSystem`): tốn vàng (150 x hệ số độ hiếm), tung lại các dòng chỉ số phụ (1 dòng Thường / Hiếm, 2 dòng Sử thi / Huyền thoại, 3 dòng Thần thoại; mỗi dòng một chỉ số khác nhau, giá trị theo độ hiếm). Kết quả chỉ áp dụng khi bấm "Giữ kết quả mới"; "Bỏ" thì vàng vẫn mất. Dòng phụ lưu ở `InventorySystem.affixes`, cộng vào `getStats` (nên cả người chơi và quân bóng đều hưởng).
+- **Nhiệm vụ ngày** (`questData.js`, `QuestSystem`): mỗi ngày (theo giờ máy, khóa YYYY-MM-DD) rút 4 trong 8 nhiệm vụ theo hạt giống là ngày; tiến độ qua `quests.record(event, n)` (kill, clear, boss, arise, enhance, reforge) gọi ở `BattleScene.finish`, `ModeBattleScene.finish`, `tryArise`, `InventoryScene`. Thưởng: vàng, EXP, đá, sách EXP, nhận ở bảng "Nhiệm vụ ngày" trong `ChallengeScene` (Bảng Thử Thách ở Sảnh). Scene gọi `game.quests?.` nên test dựng tay không cần có `quests`.
+- Save: `SAVE_VERSION = 6`; `MIGRATIONS[5]` thêm `quests`. Đá nằm trong `shadows.stones`, dòng phụ trong `inventory.affixes` (save cũ thiếu vẫn tải được, giá trị sai bị kẹp / bỏ).
+- Test: `tests/forge.test.js` (6), `tests/ascension.test.js` (17: thăng bậc, tăng cường, đá rơi, tái rèn, nhiệm vụ, save v5 -> v6), tổng 272 pass. Đã chụp Chromium 1280x720 màn Thử thách, Kho quân bóng, Nhân vật (tái rèn) không lỗi console.
 
 ## Việc tiếp theo
 
-00. Theo tài liệu thiết kế: **Giai đoạn 3** còn lại (tái rèn ở Bệ Rèn; thăng bậc quân bóng bằng Đá Bóng Tối, Trích Xuất Bóng sau boss, Nhiệm vụ ngày). Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
+00. Giai đoạn 3 đã xong (cần chơi thử và cân bằng giá / tỉ lệ đá, tái rèn, thưởng nhiệm vụ). Chưa có: đá từ chế độ Thử thách, nhiệm vụ tuần. Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
 0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
 1. Chơi thử trên trình duyệt thật: cảm giác Arise (boss 3 lần thử, xác 12 s), tỉ lệ rơi bậc hiếm, giao diện Kho quân bóng (nhiều quân, cuộn danh sách), cân bằng (`SHADOW_POWER`, tỉ lệ Arise, hệ số bậc, công thức viễn chinh, lượng sách EXP).
 2. Kỹ năng riêng cho quân bóng (hiện chỉ có đòn đánh thường); thăng bậc / hợp nhất quân; hồi sinh giữa trận.
@@ -194,3 +200,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-10 (Giai đoạn 1: Sảnh Quân Vương)**: Người dùng yêu cầu tiếp tục Giai đoạn 1 của tài liệu thiết kế. Làm `HubScene` + `hubData` + `HubSystem` + `HubArt` + `TrainingDummy` (xem mục "Giai đoạn 1" ở trên); Menu "VÀO GAME" giờ vào Sảnh thay vì Tháp; các màn Nhân vật / Quân bóng / Thử thách thoát về nơi đã mở chúng; test menu đổi đích sang `hub`. 248 test pass; đã chụp kiểm tra Chromium 960x540, 1280x720, 1700x720 (có và không có quân bóng) không lỗi console; chưa chơi thử bằng tay. Lưu ý đã gặp: hook Stop báo nhánh "chưa push" dù remote đã có commit (do clone nông, không có ref `origin/<nhánh>` ở local), xác minh bằng `git ls-remote`.
 - **2026-12-10 (Giai đoạn 2: System Window UI)**: Người dùng nói "tiếp tục" sau Giai đoạn 1. Làm Chọn tầng 2 cột có tab vùng, Nhân vật Paper Doll có xem trước chênh lệch chỉ số, Kho quân bóng dạng lưới thẻ, thanh cuộn / sương mana dùng chung (xem mục Giai đoạn 2). 249 test pass; đã chụp Chromium; chưa chơi thử bằng tay. Việc kế tiếp: Giai đoạn 3 (cường hóa, thăng bậc bằng Đá Bóng Tối, Trích Xuất Bóng, nhiệm vụ ngày).
 - **2026-12-10 (Giai đoạn 3: Cường hóa)**: Người dùng nói "tiếp tục" sau khi mở PR #12. Nhánh `feature/phase3-forge` (tách từ `feature/phase2-system-ui`). Thêm `forgeData.js`, `ForgeSystem.js`, cấp cường hóa trong `InventorySystem`, nút Cường hóa ở màn Nhân vật, test mới; 255 test pass; đã chụp Chromium. Việc kế tiếp: thăng bậc quân bóng (Đá Bóng Tối), Trích Xuất Bóng, nhiệm vụ ngày, tái rèn.
+- **2026-12-11 (Giai đoạn 3: Đá Bóng Tối, trích xuất, nhiệm vụ ngày, tái rèn)**: Người dùng lặp lại yêu cầu tiếp tục bốn mục còn lại của Giai đoạn 3. Nhánh `feature/phase3-ascension` (từ `main`). Làm `ascensionData.js`, `questData.js`, `QuestSystem`, thăng bậc / tăng cường trong `ShadowSystem`, tái rèn trong `ForgeSystem` + `InventorySystem.affixes`, phím Q trong `BattleScene`, UI ở `ShadowScene` / `InventoryScene` / `ChallengeScene` / `ResultScene`, save v6 (xem mục Giai đoạn 3). Diễn giải do Claude chọn vì không có tài liệu thiết kế trong repo: "Trích Xuất Bóng sau boss" = Arise xác boss có thể tăng cường bằng đá; tái rèn = tung lại dòng chỉ số phụ; lính không lên Tướng bằng đá (giữ quy tắc ấn). 272 test pass; đã chụp Chromium; chưa chơi thử bằng tay.

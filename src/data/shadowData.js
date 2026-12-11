@@ -137,6 +137,7 @@ export const SHADOW_ROLES = {
  *   ariseAttempts: số lần được thử trên cùng một xác khi thất bại (mặc định 1: thất bại là mất xác).
  *   attemptBonus: mỗi lần thất bại, lần thử kế tiếp cộng thêm ngần này vào tỉ lệ (bù cho người chơi xui).
  *   rankRoll: { cấpBậc: trọngSố }, cấp bậc rơi ngẫu nhiên khi Arise thành công (boss cho bậc hiếm).
+ *   boostCost: số Đá Bóng Tối cho một lần trích xuất tăng cường (mặc định EXTRACTION.defaultCost)
  *   corpseLife: thời gian xác tồn tại, mặc định CORPSE_LIFETIME; mỗi lần thất bại còn lượt thử thì được làm mới.
  * Tướng / Nguyên soái / Đại nguyên soái chỉ rơi ra từ boss; boss tầng càng cao càng dễ ra bậc cao.
  */
@@ -147,11 +148,11 @@ export const SHADOW_SOURCES = {
   orc: { role: 'tank', rank: 'knight', ariseChance: 0.5 },
   shadow_knight: { role: 'damage_dealer', rank: 'elite_knight', ariseChance: 0.4, canEvolve: true },
   orc_warlord: {
-    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true,
+    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 4,
     rankRoll: { general: 65, marshal: 30, grand_marshal: 5 },
   },
   shadow_sovereign: {
-    role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true,
+    role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 6,
     rankRoll: { general: 30, marshal: 45, grand_marshal: 25 },
   },
 };

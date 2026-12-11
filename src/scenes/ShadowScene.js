@@ -5,6 +5,7 @@ import {
   SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS, SHADOW_RANKS, SHADOW_NAME_MAX, SQUAD_RULES, EVOLUTION_ITEMS, RANK_GROUPS,
 } from '../data/shadowData.js';
 import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+import { STONE } from '../data/ascensionData.js';
 
 const REASONS = {
   rank: 'Cấp bậc chưa đủ (cần Nguyên soái trở lên).',
@@ -14,6 +15,9 @@ const REASONS = {
   empty: 'Hết sách.',
   cap: 'Đã đạt cấp tối đa.',
   invalid: 'Thao tác không hợp lệ.',
+  busy: 'Quân đang viễn chinh.',
+  level: 'Quân chưa đủ cấp để thăng bậc.',
+  stones: `Không đủ ${STONE.name}.`,
   active: 'Đang có một cuộc viễn chinh.',
   floor: 'Chỉ viễn chinh được tầng đã vượt qua.',
   commander: 'Chỉ huy không hợp lệ.',
@@ -106,6 +110,13 @@ export class ShadowScene {
         const left = result.left.includes('normal');
         this.message = `Tiến hóa thành ${SHADOW_RANKS[result.rank].name}!${left ? ' Đã rời đội vì hết ô.' : ''}`;
       }
+    } else if (action === 'promote') {
+      const result = shadows.promote(shadow, progression.level);
+      if (!result.ok) this.message = REASONS[result.reason];
+      else if (result.success) {
+        const left = result.left.includes('normal');
+        this.message = `Thăng bậc thành công: ${SHADOW_RANKS[result.rank].name}! (-${result.spent} đá)${left ? ' Đã rời đội vì hết ô.' : ''}`;
+      } else this.message = `Thăng bậc thất bại, quân vẫn giữ bậc ${SHADOW_RANKS[result.rank].name} (mất ${result.spent} đá).`;
     } else if (action === 'dismiss') {
       // Giải tán không hoàn tác được: bấm lần hai mới thực hiện
       if (this.confirmDismiss !== shadow) {
@@ -218,7 +229,7 @@ export class ShadowScene {
         <span class="card-marks">${marks}</span></button></li>`;
     });
     const books = Object.values(SHADOW_EXP_BOOKS)
-      .map((book) => `${book.name}: <b class="exp">${shadows.books[book.id]}</b>`).join(' | ');
+      .map((book) => `${book.name}: <b class="exp">${shadows.books[book.id]}</b>`).join(' | ') + ` | ${STONE.name}: <b class="exp">${shadows.stones}</b>`;
     return `
       <div class="status-box">
         <h3>Kho quân bóng (${shadows.size}/${shadows.storageSize})</h3>
@@ -248,6 +259,17 @@ export class ShadowScene {
     const groups = shadows.getGroupUsage('normal', progression.level)
       .map((g) => `${g.name} ${g.used}/${g.limit}${g.limit < g.max ? ` (tối đa ${g.max})` : ''}`).join(', ');
     return `<p class="exp-line"><b>${SQUAD_RULES.normal.name}</b>: ${groups}</p>`;
+  }
+
+  /** Thăng bậc bằng Đá Bóng Tối: bậc kế, giá, cấp yêu cầu và tỉ lệ. */
+  promotionHtml(record, busy) {
+    const { shadows } = this.game;
+    const step = shadows.getPromotion(record);
+    if (!step) return '';
+    const enoughLevel = record.level >= step.minLevel;
+    const refund = step.failRefund > 0 ? `, thất bại hoàn ${Math.round(step.failRefund * 100)}% đá` : '';
+    return `<p><button class="menu-btn small" data-action="promote" data-shadow="${record.id}" ${busy || !enoughLevel || shadows.stones < step.cost ? 'disabled' : ''}>Thăng bậc lên ${SHADOW_RANKS[step.to].name}</button>
+      <small>${step.cost} ${STONE.name} (có ${shadows.stones}), cần Lv ${step.minLevel}${enoughLevel ? '' : ` (đang Lv ${record.level})`}, tỉ lệ ${Math.round(step.rate * 100)}%${refund}.</small></p>`;
   }
 
   evolutionHtml(record, busy) {
@@ -289,6 +311,7 @@ export class ShadowScene {
         <p class="rename-row"><input data-role="name" maxlength="${SHADOW_NAME_MAX}" value="${record.name}" aria-label="Tên quân bóng">
         <button class="menu-btn small" data-action="rename">Đặt tên</button></p>
         ${this.evolutionHtml(record, busy)}
+        ${this.promotionHtml(record, busy)}
         <p>${squadButtons}
         <button class="menu-btn small" data-action="dismiss" data-shadow="${record.id}" ${busy ? 'disabled' : ''}>${dismissLabel}</button></p>
         ${rank.canEquip ? this.gearHtml(record) : ''}

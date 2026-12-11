@@ -35,6 +35,8 @@ export class ModeBattleScene extends BattleScene {
     this.guards = [];
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
+    this.boost = false;
+    this.extracted = [];
     this.finished = false;
     this.spawnShadows();
     this.state = 'playing';
@@ -151,6 +153,8 @@ export class ModeBattleScene extends BattleScene {
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     shadows.addBooks(summary.books);
     shadows.addItems(summary.items);
+    this.game.quests?.record('kill', this.rewards.kills);
+    if (this.mode.id === 'boss_rush') this.game.quests?.record('boss', cleared);
     summary.shadowLevelUps = victory || cleared > 0
       ? shadows.levelUpAfterVictory(progression.level, this.formation)
       : [];

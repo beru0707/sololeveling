@@ -1,6 +1,6 @@
 // Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
 //
-// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition, modes }.
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition, modes, quests }.
 // Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
 // (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
 //
@@ -13,9 +13,10 @@ import { EquipmentSystem } from './EquipmentSystem.js';
 import { ShadowSystem } from './ShadowSystem.js';
 import { ExpeditionSystem } from './ExpeditionSystem.js';
 import { ModeSystem } from './ModeSystem.js';
+import { QuestSystem } from './QuestSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 // MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
 const MIGRATIONS = {
@@ -57,6 +58,8 @@ const MIGRATIONS = {
       modes: data.modes ?? {},
     };
   },
+  // v5 -> v6: nhiệm vụ ngày (rỗng, rút lần đầu khi dùng); Đá Bóng Tối và dòng phụ tái rèn có mặc định an toàn khi thiếu
+  5: (data) => ({ ...data, quests: data.quests ?? {} }),
 };
 
 /** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */
@@ -91,6 +94,7 @@ export class SaveSystem {
       shadows: state.shadows.toData(),
       expedition: state.expedition.toData(),
       modes: state.modes.toData(),
+      quests: state.quests?.toData() ?? {},
     };
   }
 
@@ -167,6 +171,7 @@ export class SaveSystem {
       shadows,
       expedition: ExpeditionSystem.fromData(data.expedition, shadows),
       modes: ModeSystem.fromData(data.modes),
+      quests: QuestSystem.fromData(data.quests),
     };
   }
 
