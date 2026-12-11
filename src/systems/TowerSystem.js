@@ -3,6 +3,7 @@
 
 import { TOWER_FLOORS } from '../data/towerData.js';
 import { EQUIPMENT } from '../data/equipmentData.js';
+import { floorStones } from '../data/ascensionData.js';
 import { pickWeighted } from '../utils/RandomUtils.js';
 import { toInteger } from '../utils/MathUtils.js';
 
@@ -105,6 +106,7 @@ export class TowerSystem {
       gold: 0,
       equipment: [],
       books: {},
+      stones: 0,
       firstClear: false,
       nextFloor: floor,
       towerComplete: false,
@@ -122,6 +124,7 @@ export class TowerSystem {
     summary.exp = killExp + data.expReward;
     summary.gold = killGold + data.goldReward;
     summary.books = { ...(data.bookReward ?? {}) };
+    summary.stones = floorStones(data, floor, summary.firstClear);
 
     const equipmentId = data.equipmentReward;
     if (equipmentId && !this.claimedEquipment.has(equipmentId)) {

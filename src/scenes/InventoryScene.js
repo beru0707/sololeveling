@@ -4,7 +4,7 @@
 import { PROGRESSION, STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
 import { SLOTS, SLOT_NAMES, RARITIES, EQUIPMENT } from '../data/equipmentData.js';
 import { SKILLS } from '../data/skillData.js';
-import { getEnhanceInfo, enhanceItem } from '../systems/ForgeSystem.js';
+import { getEnhanceInfo, enhanceItem, getReforgeInfo, reforgeItem, applyReforge } from '../systems/ForgeSystem.js';
 
 export class InventoryScene {
   constructor(game) {
@@ -12,6 +12,7 @@ export class InventoryScene {
     this.panel = null;
     this.message = ''; // Kết quả cường hóa gần nhất
     this.lastStat = null; // Chỉ số vừa cộng, để hiện mức tăng ngay trên dòng đó
+    this.pending = null; // Kết quả tái rèn đang chờ Giữ / Bỏ: { itemId, next }
   }
 
   /** @param {{from?: string}} [params] `from: 'hub'` thì thoát về Sảnh thay vì Tháp. */
@@ -68,6 +69,12 @@ export class InventoryScene {
     }
     else if (action === 'unequip') equipment.unequip(slot);
     else if (action === 'enhance') this.message = this.enhance(item);
+    else if (action === 'reforge') this.message = this.reforge(item);
+    else if (action === 'reforge_keep') this.message = this.keepReforge();
+    else if (action === 'reforge_drop') {
+      this.pending = null;
+      this.message = 'Đã bỏ kết quả tái rèn, giữ các dòng cũ.';
+    }
     else if (action === 'shadows') {
       scenes.change('shadows', this.navParams());
       return;
@@ -79,9 +86,35 @@ export class InventoryScene {
     this.refresh();
   }
 
+  /** Tái rèn một món: trừ vàng, tung dòng phụ mới và chờ người chơi Giữ / Bỏ. Trả về dòng thông báo. */
+  reforge(itemId, rng = Math.random) {
+    if (this.pending) return 'Hãy Giữ hoặc Bỏ kết quả tái rèn hiện tại trước.';
+    const result = reforgeItem(itemId, this.game, rng);
+    if (!result.ok) return { gold: 'Không đủ vàng để tái rèn.', missing: 'Món đồ không có trong túi.' }[result.reason];
+    this.game.quests?.record('reforge');
+    this.pending = { itemId, next: result.next };
+    return `Tái rèn ${EQUIPMENT[itemId].name} (mất ${result.cost} vàng). Giữ kết quả mới hay bỏ?`;
+  }
+
+  keepReforge() {
+    if (!this.pending) return '';
+    const { itemId, next } = this.pending;
+    this.pending = null;
+    return applyReforge(itemId, next, this.game) ? `Đã giữ các dòng mới cho ${EQUIPMENT[itemId].name}.` : '';
+  }
+
+  /** Mô tả các dòng chỉ số phụ: "ATK +2, Chí mạng +1.5%". */
+  affixText(lines) {
+    const names = { atk: 'ATK', def: 'DEF', hp: 'HP' };
+    const parts = Object.entries(lines ?? {}).map(([stat, value]) => (stat === 'crit'
+      ? `Chí mạng +${+(value * 100).toFixed(1)}%` : `${names[stat]} +${value}`));
+    return parts.length ? parts.join(', ') : '(trống)';
+  }
+
   /** Cường hóa một món bằng vàng; trả về dòng thông báo. */
   enhance(itemId, rng = Math.random) {
     const result = enhanceItem(itemId, this.game, rng);
+    if (result.ok) this.game.quests?.record('enhance');
     const name = EQUIPMENT[itemId]?.name ?? '';
     if (!result.ok) {
       return { gold: 'Không đủ vàng để cường hóa.', max: 'Đã đạt cấp tối đa.', missing: 'Món đồ không có trong túi.' }[result.reason];
@@ -197,7 +230,7 @@ export class InventoryScene {
           ? `<small>${owner.name} đang mang</small>`
           : `<button class="menu-btn small" data-action="equip" data-item="${item.id}">Mặc</button>`;
       return `<li class="bag-item ${worn ? 'worn' : ''}" data-item="${item.id}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}
-        <span class="bag-actions">${button}${this.enhanceButton(item.id)}</span></li>`;
+        <span class="bag-actions">${button}${this.enhanceButton(item.id)}${this.reforgeButton(item.id)}</span>${this.reforgeBlock(item.id)}</li>`;
     });
     return `
       <div class="status-box">
@@ -214,6 +247,28 @@ export class InventoryScene {
     const poor = this.game.progression.gold < info.cost;
     return `<button class="menu-btn small forge-btn" data-action="enhance" data-item="${itemId}" ${poor ? 'disabled' : ''}
       title="Thất bại: giữ nguyên cấp, mất vàng">Cường hóa +${info.level + 1} <small>${info.cost} vàng, ${Math.round(info.rate * 100)}%</small></button>`;
+  }
+
+  /** Nút tái rèn: ghi giá vàng. Đang chờ Giữ / Bỏ một món thì khóa nút của các món khác. */
+  reforgeButton(itemId) {
+    const info = getReforgeInfo(itemId, this.game);
+    if (!info) return '';
+    const locked = Boolean(this.pending) || this.game.progression.gold < info.cost;
+    return `<button class="menu-btn small forge-btn" data-action="reforge" data-item="${itemId}" ${locked ? 'disabled' : ''}
+      title="Tung lại các dòng chỉ số phụ">Tái rèn <small>${info.cost} vàng</small></button>`;
+  }
+
+  /** Dòng phụ hiện tại và (nếu đang chờ) kết quả mới để so sánh. */
+  reforgeBlock(itemId) {
+    const info = getReforgeInfo(itemId, this.game);
+    if (!info) return '';
+    const current = Object.keys(info.affixes).length ? `<small>Dòng tái rèn: ${this.affixText(info.affixes)}</small>` : '';
+    const waiting = this.pending?.itemId === itemId;
+    if (!current && !waiting) return '';
+    const next = waiting ? `<small>Kết quả mới: <b class="exp">${this.affixText(this.pending.next)}</b></small>
+      <span class="bag-actions"><button class="menu-btn small" data-action="reforge_keep">Giữ kết quả mới</button>
+      <button class="menu-btn small" data-action="reforge_drop">Bỏ</button></span>` : '';
+    return `<div class="reforge-line">${current}${next}</div>`;
   }
 
   shadowsHtml() {

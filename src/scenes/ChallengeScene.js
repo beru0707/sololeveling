@@ -2,6 +2,8 @@
 
 import { MODES, BOSS_RUSH, ARENA } from '../data/modeData.js';
 import { EVOLUTION_ITEMS, SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES } from '../data/shadowData.js';
+import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
+import { STONE } from '../data/ascensionData.js';
 import { formatTime } from './ShadowScene.js';
 
 export class ChallengeScene {
@@ -31,8 +33,8 @@ export class ChallengeScene {
     this.panel = null;
   }
 
-  handleAction({ action, mode, shadow }) {
-    const { scenes, modes, tower, shadows, progression } = this.game;
+  handleAction({ action, mode, shadow, quest }) {
+    const { scenes, modes, tower, shadows, progression, quests } = this.game;
     if (action === 'start' && modes.isUnlocked(mode, tower)) {
       if (MODES[mode].formation === 'large') {
         // Mỗi lượt Tháp Vô Tận chọn lại đội, khởi đầu từ đội quân bóng mặc định
@@ -40,6 +42,12 @@ export class ChallengeScene {
         this.picking = true;
         this.refresh();
       } else scenes.change('challenge_battle', { mode });
+    } else if (action === 'claim_quest') {
+      const result = quests?.claim(quest, this.game);
+      if (result?.ok) {
+        this.game.save();
+        this.refresh();
+      }
     } else if (action === 'go') scenes.change('challenge_battle', { mode: 'endless' });
     else if (action === 'pick_add') {
       shadows.addToSquad(shadow, progression.level, 'large');
@@ -84,6 +92,25 @@ export class ChallengeScene {
       </div>`;
   }
 
+  /** Nhiệm vụ ngày: tiến độ, thưởng và nút Nhận. Trống nếu game chưa có hệ thống nhiệm vụ. */
+  questsHtml() {
+    const { quests } = this.game;
+    if (!quests) return '';
+    const rows = quests.getQuests().map(({ quest, progress, claimed, done }) => {
+      const reward = [
+        quest.reward.gold ? `${quest.reward.gold} vàng` : '',
+        quest.reward.exp ? `${quest.reward.exp} EXP` : '',
+        quest.reward.stones ? `${quest.reward.stones} ${STONE.name}` : '',
+        ...Object.entries(quest.reward.books ?? {}).map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`),
+      ].filter(Boolean).join(', ');
+      const button = claimed
+        ? '<small class="ok">✓ Đã nhận</small>'
+        : `<button class="menu-btn small" data-action="claim_quest" data-quest="${quest.id}" ${done ? '' : 'disabled'}>Nhận</button>`;
+      return `<li><span class="item-name">${quest.name} <small>${progress}/${quest.target}</small><small class="desc">Thưởng: ${reward}</small></span>${button}</li>`;
+    });
+    return `<div class="status-box"><h3>Nhiệm vụ ngày</h3><ul class="stat-list">${rows.join('')}</ul></div>`;
+  }
+
   recordText(modeId) {
     const { records } = this.game.modes;
     if (modeId === 'endless') {
@@ -116,8 +143,9 @@ export class ChallengeScene {
     const items = Object.values(EVOLUTION_ITEMS).map((item) => `${item.name}: <b class="exp">${shadows.items[item.id]}</b>`).join(', ');
     this.panel.innerHTML = `
       <h2 class="panel-title">THỬ THÁCH</h2>
-      <p>Đội quân bóng: <b class="exp">${army}/${shadows.getCapacity('normal', progression.level)}</b> (Tháp Vô Tận cho chọn lại đội với sức chứa lớn hơn). ${items}</p>
+      <p>Đội quân bóng: <b class="exp">${army}/${shadows.getCapacity('normal', progression.level)}</b> (Tháp Vô Tận cho chọn lại đội với sức chứa lớn hơn). ${items}, ${STONE.name}: <b class="exp">${shadows.stones}</b></p>
       <p class="exp-line">Danh hiệu: ${modes.titles.join(', ') || 'chưa có (đạt đợt 5 ở Tháp Vô Tận)'}</p>
+      ${this.questsHtml()}
       <div class="mode-grid">${cards.join('')}</div>
       <div class="tower-footer">
         <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>

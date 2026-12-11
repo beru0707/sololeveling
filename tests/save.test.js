@@ -368,13 +368,13 @@ test('Save v1 (trước khi có quân bóng) vẫn tải được, đội hình 
   assert.ok(result.state.equipment.isEquipped('ironfang_blade'));
 });
 
-test('Save hiện tại có version 5 và chứa quân bóng; tải lại giữ cấp quân bóng', () => {
-  assert.equal(SAVE_VERSION, 5);
+test('Save hiện tại có version 6 và chứa quân bóng; tải lại giữ cấp quân bóng', () => {
+  assert.equal(SAVE_VERSION, 6);
   const storage = fakeStorage();
   const saves = new SaveSystem(storage);
   saves.save(progressedState());
   const raw = JSON.parse(storage.getItem(SAVE_KEY));
-  assert.equal(raw.version, 5);
+  assert.equal(raw.version, 6);
   assert.equal(raw.shadows.army.length, 2);
   const { state } = saves.load();
   assert.deepEqual(state.shadows.army.map((r) => r.sourceId), ['orc', 'wolf']);

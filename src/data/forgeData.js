@@ -38,3 +38,43 @@ export function enhanceCost(item, level) {
 export function enhanceRate(level) {
   return FORGE.rates[level] ?? 0;
 }
+
+/**
+ * Tái rèn: đổi các dòng chỉ số phụ (affix) của một món bằng vàng. Mỗi dòng là một chỉ số khác nhau,
+ * giá trị tung trong khoảng `pool` x hệ số độ hiếm. Kết quả mới chỉ thay dòng cũ khi người chơi chọn Giữ.
+ */
+export const REFORGE = {
+  baseCost: 150,
+  rarityCost: { common: 1, rare: 1.5, epic: 2.2, legendary: 3.5, mythic: 5 },
+  lines: { common: 1, rare: 1, epic: 2, legendary: 2, mythic: 3 }, // Số dòng theo độ hiếm
+  scale: { common: 1, rare: 1.5, epic: 2, legendary: 3, mythic: 4 }, // Hệ số giá trị theo độ hiếm
+  pool: { atk: [1, 4], def: [1, 3], hp: [5, 20], crit: [0.005, 0.02] },
+};
+
+/** Giá trị tối đa của một dòng chỉ số phụ ở độ hiếm này. */
+export function affixMax(stat, rarity) {
+  const [, max] = REFORGE.pool[stat];
+  const value = max * (REFORGE.scale[rarity] ?? 1);
+  return stat === 'crit' ? Math.round(value * 10000) / 10000 : Math.round(value);
+}
+
+/** Chi phí một lần tái rèn. */
+export function reforgeCost(item) {
+  return Math.round(REFORGE.baseCost * (REFORGE.rarityCost[item.rarity] ?? 1));
+}
+
+/** Tung các dòng chỉ số phụ cho món `item`. Trả về { stat: giá trị }. */
+export function rollAffixes(item, rng = Math.random) {
+  const stats = Object.keys(REFORGE.pool);
+  const count = Math.min(stats.length, REFORGE.lines[item.rarity] ?? 1);
+  const scale = REFORGE.scale[item.rarity] ?? 1;
+  const picked = {};
+  for (let i = 0; i < count; i += 1) {
+    const index = Math.min(stats.length - 1, Math.floor(rng() * stats.length));
+    const stat = stats.splice(index, 1)[0];
+    const [lo, hi] = REFORGE.pool[stat];
+    const raw = (lo + rng() * (hi - lo)) * scale;
+    picked[stat] = stat === 'crit' ? Math.round(raw * 10000) / 10000 : Math.max(1, Math.round(raw));
+  }
+  return picked;
+}

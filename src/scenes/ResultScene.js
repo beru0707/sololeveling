@@ -4,6 +4,7 @@
 import { EQUIPMENT, RARITIES } from '../data/equipmentData.js';
 import { SHADOW_EXP_BOOKS, EVOLUTION_ITEMS } from '../data/shadowData.js';
 import { MODES } from '../data/modeData.js';
+import { STONE } from '../data/ascensionData.js';
 
 export class ResultScene {
   constructor(game) {
@@ -57,6 +58,10 @@ export class ResultScene {
         highlights.push(`<p class="highlight" style="border-color:${rarity.color}"><span>Trang bị mới (${rarity.name})</span>
           <b style="color:${rarity.color}">${item.name}</b></p>`);
       });
+    }
+    if (s.victory && s.stones > 0) highlights.push(`<p class="highlight"><span>${STONE.name}</span><b class="exp">+${s.stones}</b></p>`);
+    for (const x of s.extracted ?? []) {
+      highlights.push(`<p class="highlight level"><span>Trích xuất bóng${x.boss ? ' (boss)' : ''}</span><b>${x.name} [${x.rankName}]</b></p>`);
     }
     if (s.victory && s.towerComplete) highlights.push('<p class="highlight unlock"><b>Bạn đã chinh phục toàn bộ tháp của phiên bản này!</b></p>');
     else if (s.victory && s.firstClear) highlights.push(`<p class="highlight unlock"><b>Đã mở khóa Tầng ${s.nextFloor}.</b></p>`);

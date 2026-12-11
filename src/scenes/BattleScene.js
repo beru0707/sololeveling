@@ -16,6 +16,7 @@ import { ShadowAISystem } from '../systems/ShadowAISystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
+import { EXTRACTION } from '../data/ascensionData.js';
 import { createBossStats, bossScaleForFloor } from '../data/bossData.js';
 import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
@@ -80,6 +81,8 @@ export class BattleScene {
     this.banner = null;
     this.finished = false;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
+    this.boost = false; // Đã bật trích xuất tăng cường (Q): lần Arise kế tốn đá, cộng tỉ lệ
+    this.extracted = []; // Quân bóng thu phục được trong trận: { name, rankName, boss }
   }
 
   /** @param {{floor?: number}} [params] Tầng cần đánh; mặc định là tầng đang chọn trong tháp */
@@ -104,6 +107,8 @@ export class BattleScene {
     this.spawnShadows();
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
+    this.boost = false;
+    this.extracted = [];
     this.finished = false;
 
     const bossId = this.encounter.takeBoss();
@@ -230,7 +235,14 @@ export class BattleScene {
 
     const attempt = corpse.attempt ?? 0;
     const attemptsMax = shadows.getAriseAttempts(corpse.sourceId);
-    if (!shadows.rollArise(corpse.sourceId, attempt)) {
+    // Trích xuất tăng cường (Q): tốn đá, cộng tỉ lệ cho đúng lần thử này; không đủ đá thì thử thường
+    let boosted = false;
+    if (this.boost) {
+      this.boost = false;
+      boosted = shadows.spendBoost(corpse.sourceId);
+      if (!boosted) this.effects.addText(corpse.x, corpse.y - 20, 'Không đủ Đá Bóng Tối', { color: '#e8c35a', size: 13, life: 1.2 });
+    }
+    if (!shadows.rollArise(corpse.sourceId, attempt, boosted)) {
       this.effects.addRing(corpse.x, corpse.y, 50, '#5a4d85', 0.5);
       corpse.attempt = attempt + 1;
       if (corpse.attempt < attemptsMax) {
@@ -249,6 +261,8 @@ export class BattleScene {
     const level = this.game.progression.level;
     const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) }, level);
     const stats = shadows.getCombatStats(record);
+    this.extracted?.push({ name: stats.name, rankName: stats.rankName, boss: Boolean(SHADOW_SOURCES[corpse.sourceId].unique) });
+    this.game.quests?.record('arise');
     // Đội đầy mà có quân đã gục cùng nhóm cấp bậc thì quân mới thế chỗ; không thì về kho
     const { joined: inSquad, replaced } = shadows.addToSquadReplacing(record.id, this.fallen, level, this.formation);
     if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
@@ -431,6 +445,12 @@ export class BattleScene {
       onArise: (corpse) => this.tryArise(corpse),
     };
 
+    // Q: bật / tắt trích xuất tăng cường cho lần Arise kế (cần đã mở Arise)
+    if (input.wasPressed(EXTRACTION.key) && this.game.progression.isSkillUnlocked(ARISE_SKILL_ID)) {
+      this.boost = !this.boost;
+      if (this.boost) this.effects.addText(this.player.x, this.player.y - 50, 'Trích xuất tăng cường: BẬT', { color: '#d9b8ff', size: 14, life: 1.1 });
+    }
+
     // Giữ J để đánh liên tục (cooldown vẫn giới hạn tốc độ); kỹ năng cần nhấn từng lần
     if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.skills.use(this.player, BASIC_ATTACK_ID, context);
     for (const skillId of SKILL_BAR) {
@@ -497,6 +517,14 @@ export class BattleScene {
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
     summary.equipment.forEach((itemId) => inventory.add(itemId));
     this.game.shadows.addBooks(summary.books); // Sách EXP cho quân bóng (rỗng khi thua)
+    this.game.shadows.addStones(summary.stones); // Đá Bóng Tối (0 khi thua)
+    summary.extracted = [...(this.extracted ?? [])];
+    const { quests } = this.game;
+    quests?.record('kill', this.rewards.kills);
+    if (summary.victory) {
+      quests?.record('clear');
+      if (this.floorData?.boss) quests?.record('boss');
+    }
     summary.shadowLevelUps = summary.victory ? this.game.shadows.levelUpAfterVictory(progression.level, this.formation) : [];
     this.game.save();
     this.game.scenes.change('result', { summary });
@@ -583,10 +611,14 @@ export class BattleScene {
         ctx.fillStyle = '#d9b8ff';
         ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'center';
-        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId, corpse.attempt ?? 0) * 100);
+        const chance = Math.round(this.game.shadows.getAriseChance(corpse.sourceId, corpse.attempt ?? 0, this.boost) * 100);
         const attemptsMax = this.game.shadows.getAriseAttempts(corpse.sourceId);
         const tries = attemptsMax > 1 ? `, lần ${(corpse.attempt ?? 0) + 1}/${attemptsMax}` : '';
         ctx.fillText(`[R] Arise ${corpse.name} (${chance}%${tries}, ${skill.mpCost} MP)`, corpse.x, corpse.y - 18);
+        const { shadows } = this.game;
+        const cost = shadows.getBoostCost(corpse.sourceId);
+        ctx.fillStyle = this.boost ? '#ffd84d' : '#8f88b5';
+        ctx.fillText(`[${EXTRACTION.key.replace('Key', '')}] Trích xuất tăng cường ${this.boost ? 'BẬT' : 'tắt'} (+${Math.round(EXTRACTION.bonus * 100)}%, ${cost} đá, có ${shadows.stones})`, corpse.x, corpse.y - 34);
       }
       ctx.restore();
     }
