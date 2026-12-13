@@ -10,6 +10,8 @@
 //   summon   - gọi quái hỗ trợ (minions: { type, count })
 //   shield   - gọi vệ binh; boss không nhận sát thương khi còn vệ binh (minions)
 //   hazard   - biến đổi sàn đấu: vùng cảnh báo rồi bốc cháy (count, radius, delay, duration)
+// sprite (tùy chọn): khóa trong CREATURE_SPRITES (assetManifest.js). glow: màu quầng sáng quanh hình, sang phase 2 đổi đỏ.
+//   Không có ảnh (hoặc ảnh lỗi) thì boss vẽ bằng hình tròn dự phòng.
 // dodgeChance (tùy chọn): tỉ lệ boss né đòn khi đang di chuyển (không né lúc gồng / hồi chiêu).
 // minDist/maxDist: khoảng cách tới người chơi để chiêu được chọn. cooldown: hồi chiêu riêng (giây).
 // Lưu ý: người chơi cận chiến luôn đứng sát boss, nên chiêu nào đặt minDist lớn sẽ gần như không bao giờ xuất hiện.
@@ -73,6 +75,101 @@ export const BOSSES = {
       },
     },
   },
+  // ---- Boss tháp có hình riêng (thử nghiệm 2026-12-13). Tầng nào dùng boss nào nằm ở BOSS_FLOORS trong towerData.js ----
+  frost_bear: {
+    id: 'frost_bear', name: 'Gấu Băng Khổng Lồ', color: '#8fc7ff', sprite: 'bear_boss', glow: '#8fd8ff',
+    hp: 340, atk: 21, def: 7, expReward: 90, goldReward: 55,
+    speed: 70, radius: 34, knockbackResist: 0.1,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.9, patterns: ['claw_swipe', 'frost_slam'] },
+      {
+        id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.3, attackDelay: 0.6,
+        announce: 'Gấu Băng gầm lên, băng giá phủ kín sàn!', patterns: ['claw_swipe', 'frost_slam', 'glacier_rush', 'ice_field'],
+      },
+    ],
+    patterns: {
+      claw_swipe: {
+        id: 'claw_swipe', type: 'melee', range: 48, windup: 0.55, recover: 0.5,
+        damageMultiplier: 1, knockback: 260, minDist: 0, maxDist: 115,
+      },
+      frost_slam: {
+        id: 'frost_slam', type: 'aoe', radius: 120, windup: 0.85, recover: 0.7,
+        damageMultiplier: 1.4, knockback: 380, minDist: 0, maxDist: 175, cooldown: 3,
+      },
+      glacier_rush: {
+        id: 'glacier_rush', type: 'charge', windup: 0.7, recover: 0.8, speed: 470, duration: 0.55,
+        damageMultiplier: 1.5, knockback: 320, minDist: 0, maxDist: 700, cooldown: 4,
+      },
+      ice_field: {
+        id: 'ice_field', type: 'hazard', windup: 0.7, recover: 0.5, cooldown: 9, count: 3, radius: 56, delay: 1.2, duration: 3,
+        damageMultiplier: 0.6, minDist: 0, maxDist: 9999,
+      },
+    },
+  },
+
+  swarm_king: {
+    id: 'swarm_king', name: 'Vua Kiến Hắc Giáp', color: '#3b2a5e', sprite: 'ant_boss', glow: '#ff4d5e',
+    hp: 720, atk: 26, def: 9, expReward: 210, goldReward: 155,
+    speed: 105, radius: 32, knockbackResist: 0.1,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.8, patterns: ['mandible_slash', 'venom_burst', 'skitter'] },
+      {
+        id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.25, attackDelay: 0.55,
+        announce: 'Vua Kiến triệu hồi bầy đàn!',
+        patterns: ['mandible_slash', 'venom_burst', 'skitter', 'call_swarm'],
+      },
+    ],
+    patterns: {
+      mandible_slash: {
+        id: 'mandible_slash', type: 'melee', range: 52, windup: 0.45, recover: 0.45,
+        damageMultiplier: 1, knockback: 220, minDist: 0, maxDist: 120,
+      },
+      venom_burst: {
+        id: 'venom_burst', type: 'aoe', radius: 130, windup: 0.9, recover: 0.7,
+        damageMultiplier: 1.5, knockback: 420, minDist: 0, maxDist: 190, cooldown: 3.5,
+      },
+      skitter: {
+        id: 'skitter', type: 'teleport', windup: 0.6, strikeDelay: 0.35, recover: 0.6, radius: 70,
+        damageMultiplier: 1.3, knockback: 300, minDist: 0, maxDist: 700, cooldown: 4,
+      },
+      call_swarm: {
+        id: 'call_swarm', type: 'summon', windup: 1, recover: 0.6, cooldown: 20,
+        minDist: 0, maxDist: 9999, minions: { type: 'wolf', count: 3 },
+      },
+    },
+  },
+
+  crimson_knight: {
+    id: 'crimson_knight', name: 'Hiệp Sĩ Huyết Giáp', color: '#a3262f', sprite: 'knight_boss', glow: '#ffb347',
+    hp: 1000, atk: 30, def: 10, expReward: 300, goldReward: 220,
+    speed: 125, radius: 26, knockbackResist: 0.15, dodgeChance: 0.25,
+    phases: [
+      { id: 'phase1', hpBelow: 1, speedMultiplier: 1, attackDelay: 0.7, patterns: ['blade_slash', 'blood_nova', 'phase_step'] },
+      {
+        id: 'phase2', hpBelow: 0.5, speedMultiplier: 1.25, attackDelay: 0.45,
+        announce: 'Hiệp Sĩ Huyết Giáp rút thanh kiếm thật sự!', patterns: ['blade_slash', 'blood_nova', 'phase_step', 'crimson_lunge'],
+      },
+    ],
+    patterns: {
+      blade_slash: {
+        id: 'blade_slash', type: 'melee', range: 54, windup: 0.42, recover: 0.5,
+        damageMultiplier: 1, knockback: 200, minDist: 0, maxDist: 120,
+      },
+      blood_nova: {
+        id: 'blood_nova', type: 'aoe', radius: 125, windup: 0.9, recover: 0.7,
+        damageMultiplier: 1.5, knockback: 400, minDist: 0, maxDist: 185, cooldown: 3.5,
+      },
+      phase_step: {
+        id: 'phase_step', type: 'teleport', windup: 0.5, strikeDelay: 0.35, recover: 0.65, radius: 70,
+        damageMultiplier: 1.3, knockback: 280, minDist: 0, maxDist: 700, cooldown: 3.5,
+      },
+      crimson_lunge: {
+        id: 'crimson_lunge', type: 'charge', windup: 0.55, recover: 0.8, speed: 540, duration: 0.48,
+        damageMultiplier: 1.5, knockback: 320, minDist: 0, maxDist: 700, cooldown: 4,
+      },
+    },
+  },
+
   // ---- Boss săn (chỉ xuất hiện ở chế độ Săn Boss) ----
   wraith_duelist: {
     id: 'wraith_duelist', name: 'Kiếm Hồn Sylas', color: '#2f7f8f',
@@ -123,7 +220,7 @@ export const BOSSES = {
 // hpWeight bù cho cơ chế riêng (né đòn, lá chắn) khiến boss lâu chết hơn lượng máu.
 export const BOSS_FLOOR_SCALING = {
   pivotFloor: 10, hp: 720, atk: 26, hpPerFloor: 0.065, atkPerFloor: 0.05,
-  hpWeight: { wraith_duelist: 0.7, iron_colossus: 0.85 },
+  hpWeight: { wraith_duelist: 0.7, iron_colossus: 0.85, crimson_knight: 0.85 },
 };
 
 /** Hệ số nhân HP / ATK của boss khi đứng ở tầng `floor`. Tới tầng 10 giữ nguyên chỉ số gốc. */

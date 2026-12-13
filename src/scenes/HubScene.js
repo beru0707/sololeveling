@@ -110,7 +110,7 @@ export class HubScene {
       const kept = existing.get(record.id);
       if (kept) return kept;
       const slot = followSlot(index, this.player, this.facingSign);
-      const soldier = new ShadowSoldier(shadows.getCombatStats(record), slot.x, slot.y);
+      const soldier = new ShadowSoldier(shadows.getCombatStats(record), slot.x, slot.y, this.game.assets);
       if (!silent) this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
       return soldier;
     });

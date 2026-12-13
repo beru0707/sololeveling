@@ -9,10 +9,10 @@ import { createBossStats } from '../data/bossData.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
 
 export class Boss extends Monster {
-  constructor(bossId, x, y, { hpScale = 1, atkScale = 1 } = {}) {
+  constructor(bossId, x, y, { hpScale = 1, atkScale = 1 } = {}, assets = null) {
     const base = createBossStats(bossId);
     const stats = { ...base, maxHp: Math.round(base.maxHp * hpScale), atk: Math.round(base.atk * atkScale) };
-    super(bossId, 1, x, y, stats);
+    super(bossId, 1, x, y, stats, assets);
     this.isBoss = true;
     this.dodgeChance = stats.dodgeChance ?? 0;
     this.shielded = false; // Còn vệ binh thì không nhận sát thương
@@ -87,7 +87,7 @@ export class Boss extends Monster {
   }
 
   render(ctx) {
-    if (!this.isDead) {
+    if (!this.isDead && !this.art) {
       // Hào quang tím phía sau thân; sang phase 2 sáng đỏ hơn
       ctx.save();
       ctx.globalAlpha = 0.35 * this.bodyAlpha;

@@ -1,7 +1,22 @@
 // Danh sách ảnh cần tải trước khi vào game: { khóa: đường dẫn }.
 // Thêm ảnh mới ở đây; AssetManager tự tải. Ảnh lỗi chỉ làm game dùng hình vẽ dự phòng.
 
+// Hình boss và quân bóng (người dùng cung cấp, 2026-12-13): đã cắt sát viền, bàn chân nằm sát đáy ảnh.
+// Boss / quân bóng tham chiếu bằng khóa ở đây (`sprite: 'bear_boss'` trong bossData, shadowData) nên đổi tầng hay đổi boss
+// chỉ cần sửa bảng dữ liệu, không đụng code vẽ. height: chiều cao vẽ trong game (pixel logic); anchorX: vị trí bàn chân theo chiều ngang (0..1).
+export const CREATURE_SPRITES = {
+  bear_boss: { src: 'assets/sprites/creatures/bear_boss.png', height: 128, anchorX: 0.5 },
+  ant_boss: { src: 'assets/sprites/creatures/ant_boss.png', height: 116, anchorX: 0.5 },
+  knight_boss: { src: 'assets/sprites/creatures/knight_boss.png', height: 124, anchorX: 0.5 },
+  bear_shadow: { src: 'assets/sprites/creatures/bear_shadow.png', height: 70, anchorX: 0.5 },
+  ant_shadow: { src: 'assets/sprites/creatures/ant_shadow.png', height: 62, anchorX: 0.5 },
+  knight_shadow: { src: 'assets/sprites/creatures/knight_shadow.png', height: 68, anchorX: 0.5 },
+};
+
+export const creatureKey = (id) => `sprite_${id}`;
+
 export const ASSET_MANIFEST = {
+  ...Object.fromEntries(Object.entries(CREATURE_SPRITES).map(([id, sprite]) => [creatureKey(id), sprite.src])),
   player: 'assets/sprites/player.png', // Ảnh đơn nhân vật gốc: menu, màn Nhân vật, dự phòng khi chưa có bảng đi bộ
   menu_bg: 'assets/backgrounds/menu.jpg', // Ảnh nền menu chính (người dùng cung cấp, đã có sẵn logo, nhân vật, quân bóng): vẽ phủ kín, UI đè lên
   battle_bg: 'assets/backgrounds/battle.jpg', // Nền phòng chiến đấu (người dùng cung cấp), vẽ phủ kín sàn đấu

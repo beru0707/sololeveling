@@ -81,7 +81,7 @@ test('Encounter: đúng số quái, tôn trọng maxAlive, boss chỉ lấy mộ
   const tower = new TowerSystem();
   const encounter = tower.createEncounter(5);
   assert.equal(encounter.remaining, tower.getFloor(5).monsterCount);
-  assert.equal(encounter.takeBoss(), 'orc_warlord');
+  assert.equal(encounter.takeBoss(), 'frost_bear');
   assert.equal(encounter.takeBoss(), null);
 
   const maxAlive = tower.getFloor(5).maxAlive;

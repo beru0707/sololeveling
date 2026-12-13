@@ -3,6 +3,7 @@
 
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
+import { CREATURE_SPRITES } from '../data/assetManifest.js';
 import { EQUIPMENT, RARITIES, SLOT_NAMES } from '../data/equipmentData.js';
 import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
 import { TOWER_REGIONS, regionIndexOf } from '../data/towerData.js';
@@ -166,6 +167,7 @@ export class TowerScene {
     const books = Object.entries(data.bookReward ?? {})
       .map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`).join(', ');
     const art = boss ?? MONSTERS[data.monsters[0].type];
+    const bossArt = boss?.sprite ? CREATURE_SPRITES[boss.sprite] : null;
     const region = TOWER_REGIONS[regionIndexOf(data.floor)];
     let equip = '';
     const item = data.equipmentReward ? EQUIPMENT[data.equipmentReward] : null;
@@ -181,8 +183,8 @@ export class TowerScene {
     const cleared = this.selected <= tower.highestCleared;
 
     this.panel.querySelector('[data-role="detail"]').innerHTML = `
-      <div class="floor-art ${boss ? 'is-boss' : ''}" style="--art:${art.color}">
-        <span class="art-emblem" aria-hidden="true">${boss ? '♛' : '☠'}</span>
+      <div class="floor-art ${boss ? 'is-boss' : ''} ${bossArt ? 'has-art' : ''}" style="--art:${art.color}">
+        ${bossArt ? `<img class="art-sprite" src="${bossArt.src}" alt="${boss.name}">` : `<span class="art-emblem" aria-hidden="true">${boss ? '♛' : '☠'}</span>`}
         <span class="art-name">${boss ? `Boss: ${boss.name}` : art.name}</span>
         <small>${region.label}: ${region.name}</small>
       </div>
