@@ -113,7 +113,7 @@ export class BattleScene {
 
     const bossId = this.encounter.takeBoss();
     if (bossId) {
-      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, bossScaleForFloor(bossId, this.floor));
+      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, bossScaleForFloor(bossId, this.floor), this.game.assets);
       this.monsters.push(this.boss);
     }
 
@@ -140,6 +140,7 @@ export class BattleScene {
         shadows.getCombatStats(record),
         clamp(this.player.x + offsetX, 20, this.bounds.width - 20),
         clamp(this.player.y + 36 - row * 70, 20, this.bounds.height - 20),
+        this.game.assets,
       );
       soldier.clampTo(this.bounds);
       this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
@@ -266,7 +267,7 @@ export class BattleScene {
     // Đội đầy mà có quân đã gục cùng nhóm cấp bậc thì quân mới thế chỗ; không thì về kho
     const { joined: inSquad, replaced } = shadows.addToSquadReplacing(record.id, this.fallen, level, this.formation);
     if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
-    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y));
+    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y, this.game.assets));
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
     this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
     if (replaced) this.effects.addText(corpse.x, corpse.y + 18, `Thế chỗ ${shadows.get(replaced)?.name ?? 'quân đã gục'}, quân cũ về kho hồi phục`, { color: '#e8c35a', size: 13, life: 1.8 });

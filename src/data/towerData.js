@@ -9,6 +9,14 @@
 
 import { REWARD_GROWTH_PER_FLOOR } from './monsterData.js';
 
+// Boss cố định theo tầng (ghi đè mọi quy tắc khác). Muốn đổi boss của một tầng thì sửa ở đây, không cần đụng code.
+// Boss ở đây có ảnh riêng (`sprite` trong bossData.js); tầng boss còn lại xoay vòng theo BOSS_ROTATION.
+export const BOSS_FLOORS = {
+  5: 'frost_bear',
+  10: 'swarm_king',
+  15: 'crimson_knight',
+};
+
 const FIRST_FLOORS = [
   {
     floor: 1, name: 'Sảnh Đầu Tiên',
@@ -32,9 +40,9 @@ const FIRST_FLOORS = [
     boss: null, expReward: 80, goldReward: 55, equipmentReward: null, bookReward: { small: 1 },
   },
   {
-    floor: 5, name: 'Đại Điện Orc',
+    floor: 5, name: 'Hang Gấu Băng',
     monsters: [{ type: 'goblin', weight: 1 }, { type: 'wolf', weight: 1 }], monsterCount: 4, maxAlive: 2,
-    boss: 'orc_warlord', expReward: 200, goldReward: 150, equipmentReward: 'ironfang_blade', bookReward: { medium: 1 },
+    boss: BOSS_FLOORS[5], expReward: 200, goldReward: 150, equipmentReward: 'ironfang_blade', bookReward: { medium: 1 },
   },
   {
     floor: 6, name: 'Pháo Đài Đổ Nát',
@@ -60,9 +68,9 @@ const FIRST_FLOORS = [
     boss: null, expReward: 210, goldReward: 150, equipmentReward: 'shade_ring', bookReward: { small: 2 },
   },
   {
-    floor: 10, name: 'Ngai Vàng Bóng Tối',
+    floor: 10, name: 'Tổ Kiến Hắc Giáp',
     monsters: [{ type: 'shadow_knight', weight: 1 }, { type: 'skeleton', weight: 1 }], monsterCount: 4, maxAlive: 2,
-    boss: 'shadow_sovereign', expReward: 500, goldReward: 400, equipmentReward: 'monarch_dagger', bookReward: { medium: 1, large: 1 },
+    boss: BOSS_FLOORS[10], expReward: 500, goldReward: 400, equipmentReward: 'monarch_dagger', bookReward: { medium: 1, large: 1 },
   },
 ];
 
@@ -88,7 +96,7 @@ function createUpperFloor(floor) {
   const zone = ZONES[Math.floor((floor - 11) / 10)];
   const step = ((floor - 1) % 10) + 1; // 1..10 trong vùng
   const rotated = floor % 5 === 0 ? BOSS_ROTATION[((floor - 15) / 5) % BOSS_ROTATION.length] : null;
-  const boss = floor === TOTAL_FLOORS ? 'abyss_titan' : rotated;
+  const boss = floor === TOTAL_FLOORS ? 'abyss_titan' : BOSS_FLOORS[floor] ?? rotated;
   const growth = REWARD_GROWTH_PER_FLOOR ** (floor - 9);
   const rewardScale = boss ? BOSS_REWARD_MULTIPLIER : 1;
   const books = floor <= 30 ? { small: 3 } : floor <= 60 ? { medium: 1 } : { medium: 2 };

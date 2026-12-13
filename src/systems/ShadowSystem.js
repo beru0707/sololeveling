@@ -545,6 +545,7 @@ export class ShadowSystem {
       rankColor: rank.color,
       rankTier: this.getRankOrder(record),
       color: role.color,
+      sprite: SHADOW_SOURCES[record.sourceId].sprite ?? null,
       ranged: Boolean(role.ranged),
       maxHp: Math.round(record.base.maxHp * growth) + gear.hp,
       atk: Math.round(record.base.atk * growth) + gear.atk,

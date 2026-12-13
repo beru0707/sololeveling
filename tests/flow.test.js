@@ -739,7 +739,7 @@ test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra bậc hi�
   boss.invincibleTime = 0;
   scene.combat.dealDamage(scene.player, boss, { multiplier: 10000 });
   assert.ok(boss.isDead);
-  const corpse = scene.corpses.find((c) => c.sourceId === 'orc_warlord');
+  const corpse = scene.corpses.find((c) => c.sourceId === 'frost_bear');
   assert.ok(corpse, 'boss để lại xác bóng');
   assert.ok(corpse.life > CORPSE_LIFETIME, 'xác boss tồn tại lâu hơn quái thường');
 
@@ -748,7 +748,7 @@ test('Arise boss: boss gục để lại xác lâu hơn, thu phục ra bậc hi�
   env.pressed.add('KeyR');
   scene.update(DT);
   const record = env.game.shadows.army[0];
-  assert.equal(record.sourceId, 'orc_warlord');
+  assert.equal(record.sourceId, 'frost_bear');
   assert.equal(env.game.shadows.getRank(record).name, 'Tướng', 'rng = 0 rơi bậc đầu bảng rankRoll');
   assert.equal(env.game.shadows.getCombatStats(record).rankName, 'Tướng');
 });
@@ -1336,7 +1336,7 @@ function bossCorpseSetup(rolls) {
   scene.player.mp = 200;
   scene.boss.invincibleTime = 0;
   scene.combat.dealDamage(scene.player, scene.boss, { multiplier: 10000 });
-  const corpse = scene.corpses.find((c) => c.sourceId === 'orc_warlord');
+  const corpse = scene.corpses.find((c) => c.sourceId === 'frost_bear');
   corpse.x = scene.player.x + 20;
   corpse.y = scene.player.y;
   return { env, scene, corpse };
@@ -1596,7 +1596,7 @@ test('Boss unique: lưu / tải giữ trạng thái; save cũ có sẵn quân bo
 
 test('Boss unique: đã thu phục thì lần gặp sau boss gục không để lại xác', () => {
   const { env, scene } = ariseSetup({ rng: () => 0 });
-  env.game.shadows.recruit(ORC_WARLORD);
+  env.game.shadows.recruit({ ...ORC_WARLORD, sourceId: 'frost_bear', name: 'Gấu Băng Khổng Lồ' });
   scene.exit();
   scene.enter({ floor: 5 });
   scene.state = 'playing';
@@ -1604,5 +1604,5 @@ test('Boss unique: đã thu phục thì lần gặp sau boss gục không để 
   boss.invincibleTime = 0;
   scene.combat.dealDamage(scene.player, boss, { multiplier: 10000 });
   assert.ok(boss.isDead);
-  assert.equal(scene.corpses.some((c) => c.sourceId === 'orc_warlord'), false);
+  assert.equal(scene.corpses.some((c) => c.sourceId === 'frost_bear'), false);
 });

@@ -155,4 +155,17 @@ export const SHADOW_SOURCES = {
     role: 'mage', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 6,
     rankRoll: { general: 30, marshal: 45, grand_marshal: 25 },
   },
+  // Boss tháp có hình riêng (thử nghiệm 2026-12-13). sprite: khóa trong CREATURE_SPRITES, là bản màu tím khi đã Arise.
+  frost_bear: {
+    role: 'tank', rank: 'general', ariseChance: 0.35, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 4,
+    rankRoll: { general: 65, marshal: 30, grand_marshal: 5 }, sprite: 'bear_shadow',
+  },
+  swarm_king: {
+    role: 'assassin', rank: 'general', ariseChance: 0.25, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 6,
+    rankRoll: { general: 30, marshal: 45, grand_marshal: 25 }, sprite: 'ant_shadow',
+  },
+  crimson_knight: {
+    role: 'damage_dealer', rank: 'general', ariseChance: 0.2, ariseAttempts: 3, attemptBonus: 0.1, corpseLife: 12, unique: true, boostCost: 8,
+    rankRoll: { general: 15, marshal: 45, grand_marshal: 40 }, sprite: 'knight_shadow',
+  },
 };

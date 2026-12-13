@@ -3,13 +3,17 @@
 
 import { Entity } from './Entity.js';
 import { drawBar } from '../ui/HealthBar.js';
+import { loadCreatureArt, artHeight, drawCreature, nextFlip } from '../ui/creatureSprite.js';
 
 const DEATH_FADE_TIME = 0.7;
 const SHADOW_HIT_INVINCIBILITY = 0.25;
 
 export class ShadowSoldier extends Entity {
-  /** @param {object} stats Kết quả của ShadowSystem.getCombatStats() */
-  constructor(stats, x, y) {
+  /**
+   * @param {object} stats Kết quả của ShadowSystem.getCombatStats()
+   * @param {object} [assets] AssetManager để lấy ảnh theo `stats.sprite` (không có thì vẽ khối bóng dự phòng)
+   */
+  constructor(stats, x, y, assets = null) {
     super({ x, y, radius: stats.radius, maxHp: stats.maxHp });
     this.id = stats.id;
     this.name = stats.name;
@@ -19,6 +23,8 @@ export class ShadowSoldier extends Entity {
     this.rankColor = stats.rankColor ?? stats.color;
     this.rankTier = stats.rankTier ?? 0;
     this.ranged = stats.ranged;
+    this.art = loadCreatureArt(stats.sprite, assets);
+    this.flip = false;
 
     this.atk = stats.atk;
     this.def = stats.def;
@@ -39,6 +45,7 @@ export class ShadowSoldier extends Entity {
 
   /** Gồm thanh máu và vương miện trên đầu. */
   get topExtent() {
+    if (this.art) return Math.max(this.radius, artHeight(this.art) - this.radius) + 13;
     return this.radius + 13;
   }
 
@@ -59,6 +66,30 @@ export class ShadowSoldier extends Entity {
     this.deathTimer = DEATH_FADE_TIME;
   }
 
+  /** Vẽ bằng ảnh: quầng sáng theo màu cấp bậc (từ Hiệp sĩ trở lên), vương miện từ Tướng trở lên, thanh máu trên đầu ảnh. */
+  renderArt(ctx, bob) {
+    this.flip = nextFlip(this.flip, this.facing.x);
+    const glow = this.rankTier >= 2 ? this.rankColor : this.color;
+    drawCreature(ctx, this.art, this.x, this.y + this.radius + bob, {
+      flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 8 + (this.attackFlash > 0 ? 10 : 0),
+    });
+    const top = this.y + this.radius + bob - artHeight(this.art);
+    if (this.rankTier >= 4) {
+      ctx.fillStyle = this.rankColor;
+      ctx.beginPath();
+      ctx.moveTo(this.x - 7, top - 1);
+      ctx.lineTo(this.x - 7, top - 7);
+      ctx.lineTo(this.x - 3.5, top - 3);
+      ctx.lineTo(this.x, top - 9);
+      ctx.lineTo(this.x + 3.5, top - 3);
+      ctx.lineTo(this.x + 7, top - 7);
+      ctx.lineTo(this.x + 7, top - 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (this.state !== 'dead') drawBar(ctx, this.x - 18, top - (this.rankTier >= 4 ? 16 : 8), 36, 4, this.hp / this.maxHp, this.color);
+  }
+
   render(ctx) {
     ctx.save();
     ctx.globalAlpha = this.state === 'dead' ? this.deathTimer / DEATH_FADE_TIME : 1;
@@ -69,8 +100,14 @@ export class ShadowSoldier extends Entity {
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Thân bóng: khối đen tím có quầng sáng màu vai trò, nhấp nhô nhẹ
     const bob = Math.sin(this.age * 4) * 1.5;
+    if (this.art) {
+      this.renderArt(ctx, bob);
+      ctx.restore();
+      return;
+    }
+
+    // Thân bóng: khối đen tím có quầng sáng màu vai trò, nhấp nhô nhẹ
     ctx.shadowColor = this.color;
     ctx.shadowBlur = 12 + (this.attackFlash > 0 ? 10 : 0);
     ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#120c26';

@@ -6,6 +6,7 @@ import {
 } from '../data/shadowData.js';
 import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
 import { STONE } from '../data/ascensionData.js';
+import { CREATURE_SPRITES } from '../data/assetManifest.js';
 
 const REASONS = {
   rank: 'Cấp bậc chưa đủ (cần Nguyên soái trở lên).',
@@ -214,7 +215,9 @@ export class ShadowScene {
     const rows = this.sortedArmy().map((record) => {
       const rank = shadows.getRank(record);
       const role = SHADOW_ROLES[SHADOW_SOURCES[record.sourceId].role];
+      const art = CREATURE_SPRITES[SHADOW_SOURCES[record.sourceId].sprite];
       const classes = ['shadow-card'];
+      if (art) classes.push('has-art');
       if (record.id === this.selectedId) classes.push('selected');
       if (shadows.isInSquad(record.id)) classes.push('in-squad');
       const marks = [
@@ -223,6 +226,7 @@ export class ShadowScene {
       ].join('');
       return `<li><button class="${classes.join(' ')}" style="--rank:${rank.color}" data-action="select" data-shadow="${record.id}" aria-label="Chọn ${record.name}">
         <span class="role-badge" style="background:${role.color}">${role.name}</span>
+        ${art ? `<img class="card-art" src="${art.src}" alt="" aria-hidden="true">` : ''}
         <b class="card-name">${record.name}</b>
         <span class="card-rank">${rank.name}</span>
         <span class="card-level">Lv ${record.level}</span>

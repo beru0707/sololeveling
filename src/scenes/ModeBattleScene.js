@@ -62,7 +62,7 @@ export class ModeBattleScene extends BattleScene {
 
   spawn(order) {
     if (order.boss) {
-      this.boss = new Boss(order.boss, this.bounds.width / 2, 110, order);
+      this.boss = new Boss(order.boss, this.bounds.width / 2, 110, order, this.game.assets);
       this.monsters.push(this.boss);
       this.banner = { title: this.boss.name, subtitle: '', time: 1.8 };
       this.effects.addRing(this.boss.x, this.boss.y, 120, '#e0475b', 0.7);

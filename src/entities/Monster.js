@@ -6,6 +6,7 @@ import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
+import { loadCreatureArt, artHeight, drawCreature, nextFlip } from '../ui/creatureSprite.js';
 
 const DEATH_FADE_TIME = 0.6;
 const MONSTER_HIT_INVINCIBILITY = 0.08; // Ngắn: chặn một nhát trúng 2 lần, không chặn combo
@@ -15,8 +16,9 @@ export class Monster extends Entity {
    * @param {string} typeId Khóa trong MONSTERS
    * @param {number} floor Tầng hiện tại (để tăng chỉ số)
    * @param {object} [stats] Chỉ số tùy chỉnh (Boss truyền vào); mặc định tính theo tầng
+   * @param {object} [assets] AssetManager để lấy ảnh theo `stats.sprite` (không có thì vẽ hình tròn)
    */
-  constructor(typeId, floor, x, y, stats = createMonsterStats(typeId, floor)) {
+  constructor(typeId, floor, x, y, stats = createMonsterStats(typeId, floor), assets = null) {
     super({ x, y, radius: stats.radius, maxHp: stats.maxHp });
     this.typeId = typeId;
     this.name = stats.name;
@@ -45,10 +47,16 @@ export class Monster extends Entity {
     this.bodyAlpha = 1; // Boss hạ xuống khi biến mất (dịch chuyển)
     this.isBoss = false;
     this.summoned = false; // Quái do boss triệu hồi: không cho phần thưởng
+
+    // Hình ảnh (tùy chọn): có `sprite` trong dữ liệu và ảnh đã tải thì vẽ ảnh, không thì dùng hình tròn dự phòng
+    this.art = loadCreatureArt(stats.sprite, assets);
+    this.glowColor = stats.glow ?? null;
+    this.flip = false;
   }
 
   /** Gồm cả thanh máu trên đầu (boss không có, thanh của boss nằm trên HUD). */
   get topExtent() {
+    if (this.art) return Math.max(this.radius, artHeight(this.art) - this.radius) + (this.isBoss ? 0 : 13);
     return this.isBoss ? this.radius : this.radius + 13;
   }
 
@@ -114,6 +122,17 @@ export class Monster extends Entity {
     ctx.beginPath();
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (this.art) {
+      this.flip = nextFlip(this.flip, this.facing.x);
+      const glow = this.glowColor ? (this.phaseIndex > 0 ? '#ff4d5e' : this.glowColor) : null;
+      drawCreature(ctx, this.art, this.x, this.y + this.radius, { flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 16 });
+      if (!this.isBoss && this.state !== 'dead') {
+        drawBar(ctx, this.x - 24, this.y + this.radius - artHeight(this.art) - 8, 48, 6, this.hp / this.maxHp, '#d6334a');
+      }
+      ctx.restore();
+      return;
+    }
 
     // Thân quái
     if (this.typeId === 'shadow_knight') {
