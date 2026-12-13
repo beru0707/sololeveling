@@ -1444,6 +1444,77 @@ test('Arise boss: thất bại trong lúc chờ sau chiến thắng thì gia h�
   assert.ok(scene.stateTimer > 4, 'được chờ thêm để thử lần sau');
 });
 
+/** Chạy trận thêm `seconds` giây (không bấm phím). */
+function runFor(scene, seconds) {
+  for (let t = 0; t < seconds; t += DT) scene.update(DT);
+}
+
+test('Chờ Arise boss: boss còn lượt thử thì không sang màn kết quả, xác không tự tan', () => {
+  const { scene, corpse } = bossCorpseSetup([]);
+  scene.update(DT);
+  assert.equal(scene.state, 'victory');
+  runFor(scene, 40); // lâu hơn xác thường (7 s), xác boss (12 s) và thời gian chờ mặc định (4.5 s)
+  assert.equal(scene.finished, false, 'vẫn đang chờ Arise');
+  assert.equal(scene.corpses.includes(corpse), true, 'xác boss không tự tan');
+  assert.match(scene.ariseWaitMessage(), /lần 1\/3/);
+});
+
+test('Chờ Arise boss: thất bại 3 lần thì mới sang màn kết quả', () => {
+  const { env, scene, corpse } = bossCorpseSetup([0.99, 0.99, 0.99]);
+  scene.update(DT);
+  pressR(env, scene);
+  pressR(env, scene);
+  runFor(scene, 10);
+  assert.equal(scene.finished, false, 'mới thất bại 2 lần, còn lượt cuối');
+  assert.match(scene.ariseWaitMessage(), /lần 3\/3/);
+  pressR(env, scene);
+  assert.equal(corpse.consumed, true);
+  runFor(scene, 2);
+  assert.equal(scene.finished, true, 'hết lượt thử thì sang kết quả');
+});
+
+test('Chờ Arise boss: thu phục thành công thì sang màn kết quả ngay sau đó', () => {
+  const { env, scene } = bossCorpseSetup([0]);
+  scene.update(DT);
+  runFor(scene, 10);
+  assert.equal(scene.finished, false);
+  pressR(env, scene);
+  assert.equal(env.game.shadows.army.length, 1);
+  runFor(scene, 2);
+  assert.equal(scene.finished, true);
+});
+
+test('Chờ Arise boss: Enter hoặc Esc bỏ qua lượt chờ nhưng vẫn nhận thưởng', () => {
+  for (const key of ['Enter', 'Escape']) {
+    const { env, scene } = bossCorpseSetup([]);
+    scene.update(DT);
+    runFor(scene, 5);
+    assert.equal(scene.finished, false);
+    env.pressed.add(key);
+    scene.update(DT);
+    env.pressed.clear();
+    assert.equal(scene.finished, true, `${key} bỏ qua`);
+    assert.equal(env.game.tower.highestCleared >= 5, true, 'vẫn tính là thắng tầng 5');
+  }
+});
+
+test('Chờ Arise boss: không chờ khi chưa mở kỹ năng Arise hoặc kho quân bóng đã đầy', () => {
+  const locked = ariseSetup({ rng: () => 0, unlock: false });
+  locked.scene.enter({ floor: 5 });
+  locked.scene.state = 'playing';
+  locked.scene.boss.invincibleTime = 0;
+  locked.scene.combat.dealDamage(locked.scene.player, locked.scene.boss, { multiplier: 10000 });
+  locked.scene.update(DT);
+  assert.equal(locked.scene.holdingForBossArise(), false);
+  runFor(locked.scene, 2);
+  assert.equal(locked.scene.finished, true, 'chưa có Arise thì kết thúc như cũ');
+
+  const { env, scene } = bossCorpseSetup([]);
+  while (env.game.shadows.hasRoom) env.game.shadows.recruit(GOBLIN_CORPSE);
+  scene.update(DT);
+  assert.equal(scene.holdingForBossArise(), false, 'kho đầy thì không chờ');
+});
+
 test('Record: cấp bậc rơi được lưu theo từng quân; chỉ số theo bậc; save cũ thiếu rank dùng bậc mặc định', () => {
   const shadows = new ShadowSystem();
   const low = shadows.recruit({ ...ORC_WARLORD, rank: 'general' });

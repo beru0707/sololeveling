@@ -30,6 +30,7 @@ const SPAWN_MIN_DISTANCE = 260; // Quái không xuất hiện sát người chơ
 const BOSS_SPAWN_Y = 95;
 const ARISE_GRACE = 4.5; // Sau chiến thắng, chờ thêm để kịp Arise xác cuối cùng
 const ARISE_GRACE_MIN = 0.8; // Hết xác để Arise thì rút ngắn thời gian chờ về mức này
+const ARISE_SKIP_KEYS = ['Enter', 'Escape']; // Bỏ qua lượt chờ Arise boss để sang màn kết quả (vẫn nhận thưởng)
 const ARISE_SKILL_ID = 'arise';
 const HAZARD_TICK = 0.6; // Giây giữa hai lần gây sát thương của vùng nguy hiểm
 
@@ -365,7 +366,10 @@ export class BattleScene {
 
   update(deltaTime) {
     const { input } = this.game;
-    if (input.wasPressed('Escape')) {
+    if (this.state === 'victory' && this.holdingForBossArise()) {
+      // Đang chờ Arise boss: Esc / Enter chỉ bỏ qua lượt chờ, không bỏ mất phần thưởng
+      if (ARISE_SKIP_KEYS.some((key) => input.wasPressed(key))) this.stateTimer = 0;
+    } else if (input.wasPressed('Escape')) {
       this.abandon();
       return;
     }
@@ -397,7 +401,9 @@ export class BattleScene {
         if (this.state === 'victory' && !this.canAriseNow() && this.stateTimer > ARISE_GRACE_MIN) {
           this.stateTimer = ARISE_GRACE_MIN;
         }
-        this.stateTimer -= deltaTime;
+        // Boss còn lượt Arise: chờ tới khi thu phục được hoặc dùng hết lượt thử mới sang màn kết quả
+        if (this.state === 'victory' && this.stateTimer > 0 && this.holdingForBossArise()) this.stateTimer = Math.max(this.stateTimer, ARISE_GRACE_MIN);
+        else this.stateTimer -= deltaTime;
         if (this.stateTimer <= 0) this.finish();
         break;
     }
@@ -425,8 +431,20 @@ export class BattleScene {
     }
   }
 
+  /** Xác còn nhiều lượt thử (boss) không tự tan theo thời gian: chỉ mất khi thu phục xong hoặc hết lượt thử. */
+  isHeldCorpse(corpse) {
+    return !corpse.consumed && this.game.shadows.getAriseAttempts(corpse.sourceId) > 1;
+  }
+
+  /** Đang chờ người chơi Arise xác boss (có kỹ năng, còn chỗ trong kho, xác còn lượt thử). */
+  holdingForBossArise() {
+    return this.canAriseNow() && this.corpses.some((corpse) => this.isHeldCorpse(corpse));
+  }
+
   updateCorpses(deltaTime) {
-    for (const corpse of this.corpses) corpse.life -= deltaTime;
+    for (const corpse of this.corpses) {
+      if (!this.isHeldCorpse(corpse)) corpse.life -= deltaTime;
+    }
     this.corpses = this.corpses.filter((corpse) => !corpse.consumed && corpse.life > 0);
   }
 
@@ -573,8 +591,16 @@ export class BattleScene {
     });
     renderBanner(ctx, width, this.banner);
 
-    if (this.state === 'victory') renderCenterMessage(ctx, width, this.bounds.height, 'CHIẾN THẮNG', '');
+    if (this.state === 'victory') renderCenterMessage(ctx, width, this.bounds.height, 'CHIẾN THẮNG', this.ariseWaitMessage());
     else if (this.state === 'defeat') renderCenterMessage(ctx, width, this.bounds.height, 'BẠN ĐÃ GỤC', '');
+  }
+
+  /** Dòng phụ khi chờ Arise boss: lượt thử hiện tại và phím bỏ qua. Rỗng khi không chờ. */
+  ariseWaitMessage() {
+    if (!this.holdingForBossArise()) return '';
+    const corpse = this.corpses.find((c) => this.isHeldCorpse(c));
+    const attemptsMax = this.game.shadows.getAriseAttempts(corpse.sourceId);
+    return `Đứng gần xác ${corpse.name} và bấm R để Arise (lần ${(corpse.attempt ?? 0) + 1}/${attemptsMax}) - Enter: bỏ qua`;
   }
 
   hudProgress(alive) {
