@@ -23,8 +23,8 @@ export const CREATURE_SPRITES = {
   ant_shadow: { src: 'assets/sprites/creatures/ant_shadow.png', height: 62, anchorX: 0.5,
     walk: { src: 'assets/sprites/creatures/ant_shadow_walk.png', fps: 16, height: 64.7, anchorX: 0.521, footDrop: 1.5 },
   },
-  knight_shadow: { src: 'assets/sprites/creatures/knight_shadow.png', height: 68, anchorX: 0.5,
-    walk: { src: 'assets/sprites/creatures/knight_shadow_walk.png', fps: 12, height: 70.3, anchorX: 0.47, footDrop: 1.8 },
+  knight_shadow: { src: 'assets/sprites/creatures/knight_shadow.png', height: 81.6, anchorX: 0.5,
+    walk: { src: 'assets/sprites/creatures/knight_shadow_walk.png', fps: 12, height: 84.4, anchorX: 0.47, footDrop: 2.2 },
   },
 };
 
