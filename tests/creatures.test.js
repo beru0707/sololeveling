@@ -107,3 +107,85 @@ test('Monster thường không có sprite: không bị ảnh hưởng', () => {
   const goblin = new Monster('goblin', 1, 10, 10);
   assert.equal(goblin.art, null);
 });
+
+// ---- Bảng đi bộ (người dùng gửi 2026-12-14) ----
+
+import { CREATURE_WALK, creatureWalkKey } from '../src/data/assetManifest.js';
+import { walkFrameIndex, trackWalk } from '../src/ui/creatureSprite.js';
+
+const BOUNDS = { width: 960, height: 540 };
+
+test('Bảng đi bộ: mọi sprite khai báo walk có file và nằm trong manifest', () => {
+  for (const [id, spec] of Object.entries(CREATURE_SPRITES)) {
+    assert.ok(spec.walk, `${id} có bảng đi bộ`);
+    assert.equal(ASSET_MANIFEST[creatureWalkKey(id)], spec.walk.src);
+    assert.ok(existsSync(new URL(`../${spec.walk.src}`, import.meta.url)), `thiếu file đi bộ ${id}`);
+    assert.ok(spec.walk.fps > 0 && spec.walk.height > 0 && spec.walk.anchorX > 0 && spec.walk.anchorX < 1);
+  }
+});
+
+test('walkFrameIndex: đứng yên = không phát, đi thì chạy vòng 16 khung', () => {
+  const art = { spec: CREATURE_SPRITES.bear_boss, walk: {} };
+  assert.equal(walkFrameIndex(art, 0), -1);
+  assert.equal(walkFrameIndex({ spec: art.spec, walk: null }, 5), -1, 'thiếu bảng thì dùng ảnh đơn');
+  const fps = art.spec.walk.fps;
+  assert.equal(walkFrameIndex(art, 0.001), 0);
+  assert.equal(walkFrameIndex(art, 1.5 / fps), 1);
+  assert.equal(walkFrameIndex(art, CREATURE_WALK.frames / fps + 0.001), 0, 'quay lại khung đầu');
+});
+
+test('trackWalk: dời chỗ thì walkTime tăng, đứng yên thì về 0', () => {
+  const entity = { x: 100, y: 100 };
+  trackWalk(entity, 0.1);
+  assert.equal(entity.walkTime, 0, 'lần đầu chưa có vị trí cũ');
+  entity.x += 10;
+  trackWalk(entity, 0.1);
+  assert.ok(entity.walkTime > 0);
+  trackWalk(entity, 0.1);
+  assert.equal(entity.walkTime, 0, 'không dời chỗ');
+});
+
+test('Boss đi bộ: dời chỗ thì vẽ một khung của bảng (9 tham số drawImage), đứng yên thì vẽ ảnh đơn', () => {
+  const boss = new Boss('frost_bear', 400, 200, {}, fakeAssets);
+  boss.update(0.016, BOUNDS);
+  boss.x += 5; // AI dời boss giữa hai lần update
+  boss.update(0.016, BOUNDS);
+  const moving = recordingCtx();
+  boss.render(moving.ctx);
+  const walkDraw = moving.calls.find(([name]) => name === 'drawImage');
+  assert.equal(walkDraw.length - 1, 9, 'drawImage có vùng cắt khung');
+
+  boss.update(0.016, BOUNDS);
+  const still = recordingCtx();
+  boss.render(still.ctx);
+  assert.equal(still.calls.find(([name]) => name === 'drawImage').length - 1, 5, 'đứng yên dùng ảnh đơn');
+});
+
+test('Quân bóng đi bộ: dời chỗ thì phát bảng đi bộ; gục thì không', () => {
+  const shadows = new ShadowSystem();
+  const record = shadows.recruit({ sourceId: 'crimson_knight', name: 'Hiệp sĩ', maxHp: 900, atk: 30, def: 10, rank: 'general' }, 30);
+  const soldier = new ShadowSoldier(shadows.getCombatStats(record), 100, 100, fakeAssets);
+  soldier.update(0.016, BOUNDS);
+  soldier.x += 4;
+  soldier.update(0.016, BOUNDS);
+  const a = recordingCtx();
+  soldier.render(a.ctx);
+  assert.equal(a.calls.find(([name]) => name === 'drawImage').length - 1, 9);
+
+  soldier.die();
+  const b = recordingCtx();
+  soldier.render(b.ctx);
+  assert.equal(b.calls.find(([name]) => name === 'drawImage').length - 1, 5, 'gục thì không phát đi bộ');
+});
+
+test('Sprite chỉ có ảnh đơn (thiếu bảng đi bộ): vẫn vẽ bình thường khi di chuyển', () => {
+  const assets = { getImage: (key) => (key.endsWith('_walk') ? null : fakeAssets.getImage(key)), getFlash: () => null };
+  const boss = new Boss('frost_bear', 400, 200, {}, assets);
+  assert.equal(boss.art.walk, null);
+  boss.update(0.016, BOUNDS);
+  boss.x += 5;
+  boss.update(0.016, BOUNDS);
+  const { ctx, calls } = recordingCtx();
+  boss.render(ctx);
+  assert.equal(calls.find(([name]) => name === 'drawImage').length - 1, 5);
+});

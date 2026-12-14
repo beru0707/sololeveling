@@ -6,7 +6,7 @@ import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
-import { loadCreatureArt, artHeight, drawCreature, nextFlip } from '../ui/creatureSprite.js';
+import { loadCreatureArt, artHeight, drawCreature, nextFlip, trackWalk } from '../ui/creatureSprite.js';
 
 const DEATH_FADE_TIME = 0.6;
 const MONSTER_HIT_INVINCIBILITY = 0.08; // Ngắn: chặn một nhát trúng 2 lần, không chặn combo
@@ -72,6 +72,7 @@ export class Monster extends Entity {
   }
 
   update(deltaTime, bounds) {
+    if (this.art?.walk) trackWalk(this, deltaTime);
     this.attackCooldownLeft = Math.max(0, this.attackCooldownLeft - deltaTime);
     if (this.state === 'dead') this.deathTimer = Math.max(0, this.deathTimer - deltaTime);
     this.tickCombatTimers(deltaTime, bounds);
@@ -126,7 +127,7 @@ export class Monster extends Entity {
     if (this.art) {
       this.flip = nextFlip(this.flip, this.facing.x);
       const glow = this.glowColor ? (this.phaseIndex > 0 ? '#ff4d5e' : this.glowColor) : null;
-      drawCreature(ctx, this.art, this.x, this.y + this.radius, { flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 16 });
+      drawCreature(ctx, this.art, this.x, this.y + this.radius, { flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 16, walkTime: this.state === 'dead' ? 0 : this.walkTime });
       if (!this.isBoss && this.state !== 'dead') {
         drawBar(ctx, this.x - 24, this.y + this.radius - artHeight(this.art) - 8, 48, 6, this.hp / this.maxHp, '#d6334a');
       }
