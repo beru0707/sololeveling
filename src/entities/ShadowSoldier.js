@@ -101,14 +101,15 @@ export class ShadowSoldier extends Entity {
     ctx.ellipse(this.x, this.y + this.radius, this.radius, this.radius * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const bob = Math.sin(this.age * 4) * 1.5;
+    // Không nhấp nhô khi đứng yên (người dùng yêu cầu 2026-12-14); chuyển động chỉ đến từ bảng đi bộ
+    const bob = 0;
     if (this.art) {
       this.renderArt(ctx, bob);
       ctx.restore();
       return;
     }
 
-    // Thân bóng: khối đen tím viền màu vai trò (không có quầng sáng), nhấp nhô nhẹ
+    // Thân bóng: khối đen tím viền màu vai trò (không có quầng sáng)
     ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#120c26';
     ctx.strokeStyle = this.color;
     ctx.lineWidth = 2;

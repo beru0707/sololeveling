@@ -231,3 +231,19 @@ test('Quân bóng đi chậm hơn người chơi (trừ Sát thủ chỉ nhanh h
     assert.ok(role.speed <= limit, `${roleId}: ${role.speed} <= ${limit}`);
   }
 });
+
+test('Quân bóng đứng yên: hình vẽ không nhấp nhô theo thời gian', () => {
+  const shadows = new ShadowSystem();
+  const record = shadows.recruit({ sourceId: 'swarm_king', name: 'Kiến', maxHp: 700, atk: 26, def: 9, rank: 'grand_marshal' }, 40);
+  for (const assets of [fakeAssets, null]) {
+    const soldier = new ShadowSoldier(shadows.getCombatStats(record), 100, 100, assets);
+    const snapshot = (age) => {
+      soldier.age = age;
+      const { ctx, calls } = recordingCtxWithSets();
+      soldier.render(ctx);
+      return JSON.stringify(calls);
+    };
+    assert.equal(snapshot(0), snapshot(0.4), assets ? 'bản ảnh' : 'bản dự phòng');
+    assert.equal(snapshot(0), snapshot(1.1));
+  }
+});
