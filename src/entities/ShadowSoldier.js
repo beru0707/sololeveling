@@ -3,7 +3,7 @@
 
 import { Entity } from './Entity.js';
 import { drawBar } from '../ui/HealthBar.js';
-import { loadCreatureArt, artHeight, drawCreature, nextFlip } from '../ui/creatureSprite.js';
+import { loadCreatureArt, artHeight, drawCreature, nextFlip, trackWalk } from '../ui/creatureSprite.js';
 
 const DEATH_FADE_TIME = 0.7;
 const SHADOW_HIT_INVINCIBILITY = 0.25;
@@ -54,6 +54,7 @@ export class ShadowSoldier extends Entity {
   }
 
   update(deltaTime, bounds) {
+    if (this.art?.walk) trackWalk(this, deltaTime);
     this.age += deltaTime;
     this.attackCooldownLeft = Math.max(0, this.attackCooldownLeft - deltaTime);
     this.attackFlash = Math.max(0, this.attackFlash - deltaTime);
@@ -72,6 +73,7 @@ export class ShadowSoldier extends Entity {
     const glow = this.rankTier >= 2 ? this.rankColor : this.color;
     drawCreature(ctx, this.art, this.x, this.y + this.radius + bob, {
       flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 8 + (this.attackFlash > 0 ? 10 : 0),
+      walkTime: this.state === 'dead' ? 0 : this.walkTime,
     });
     const top = this.y + this.radius + bob - artHeight(this.art);
     if (this.rankTier >= 4) {
