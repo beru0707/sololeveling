@@ -189,3 +189,45 @@ test('Sprite chỉ có ảnh đơn (thiếu bảng đi bộ): vẫn vẽ bình t
   boss.render(ctx);
   assert.equal(calls.find(([name]) => name === 'drawImage').length - 1, 5);
 });
+
+// ---- Quân bóng: bỏ quầng sáng, giảm tốc độ (2026-12-14) ----
+
+import { SHADOW_ROLES } from '../src/data/shadowData.js';
+import { PLAYER_BASE } from '../src/data/playerData.js';
+
+/** ctx ghi lại cả lệnh gọi lẫn thuộc tính được gán (shadowBlur, shadowColor...). */
+function recordingCtxWithSets() {
+  const sets = [];
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get: (_t, prop) => (...args) => {
+      calls.push([prop, ...args]);
+      return /Gradient$/.test(String(prop)) ? { addColorStop() {} } : undefined;
+    },
+    set: (_t, prop, value) => { sets.push([prop, value]); return true; },
+  });
+  return { ctx, calls, sets };
+}
+
+test('Quân bóng: không vẽ quầng sáng (shadowBlur) hay vòng cấp bậc, cả bản ảnh lẫn bản dự phòng', () => {
+  const shadows = new ShadowSystem();
+  const record = shadows.recruit({ sourceId: 'swarm_king', name: 'Kiến', maxHp: 700, atk: 26, def: 9, rank: 'grand_marshal' }, 40);
+  for (const assets of [fakeAssets, null]) {
+    const soldier = new ShadowSoldier(shadows.getCombatStats(record), 100, 100, assets);
+    soldier.attackFlash = 0.2; // trước đây đòn đánh làm quầng sáng mạnh hơn
+    const { ctx, calls, sets } = recordingCtxWithSets();
+    soldier.render(ctx);
+    assert.equal(sets.some(([prop, value]) => prop === 'shadowBlur' && value > 0), false, assets ? 'bản ảnh' : 'bản dự phòng');
+    assert.equal(sets.some(([prop]) => prop === 'shadowColor'), false);
+    const ring = calls.some(([name, , , r]) => name === 'arc' && r === soldier.radius + 3);
+    assert.equal(ring, false, 'không còn vòng ngoài màu cấp bậc');
+    assert.ok(calls.some(([name]) => name === 'fill'), 'vương miện / thân vẫn được vẽ');
+  }
+});
+
+test('Quân bóng đi chậm hơn người chơi (trừ Sát thủ chỉ nhanh hơn chút)', () => {
+  for (const [roleId, role] of Object.entries(SHADOW_ROLES)) {
+    const limit = roleId === 'assassin' ? PLAYER_BASE.spd * 1.1 : PLAYER_BASE.spd;
+    assert.ok(role.speed <= limit, `${roleId}: ${role.speed} <= ${limit}`);
+  }
+});

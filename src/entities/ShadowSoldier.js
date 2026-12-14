@@ -67,12 +67,11 @@ export class ShadowSoldier extends Entity {
     this.deathTimer = DEATH_FADE_TIME;
   }
 
-  /** Vẽ bằng ảnh: quầng sáng theo màu cấp bậc (từ Hiệp sĩ trở lên), vương miện từ Tướng trở lên, thanh máu trên đầu ảnh. */
+  /** Vẽ bằng ảnh, không có quầng sáng (người dùng yêu cầu 2026-12-14): vương miện từ Tướng trở lên, thanh máu trên đầu ảnh. */
   renderArt(ctx, bob) {
     this.flip = nextFlip(this.flip, this.facing.x);
-    const glow = this.rankTier >= 2 ? this.rankColor : this.color;
     drawCreature(ctx, this.art, this.x, this.y + this.radius + bob, {
-      flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 8 + (this.attackFlash > 0 ? 10 : 0),
+      flip: this.flip, flashing: this.hitFlash > 0,
       walkTime: this.state === 'dead' ? 0 : this.walkTime,
     });
     const top = this.y + this.radius + bob - artHeight(this.art);
@@ -109,9 +108,7 @@ export class ShadowSoldier extends Entity {
       return;
     }
 
-    // Thân bóng: khối đen tím có quầng sáng màu vai trò, nhấp nhô nhẹ
-    ctx.shadowColor = this.color;
-    ctx.shadowBlur = 12 + (this.attackFlash > 0 ? 10 : 0);
+    // Thân bóng: khối đen tím viền màu vai trò (không có quầng sáng), nhấp nhô nhẹ
     ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#120c26';
     ctx.strokeStyle = this.color;
     ctx.lineWidth = 2;
@@ -119,16 +116,8 @@ export class ShadowSoldier extends Entity {
     ctx.arc(this.x, this.y + bob, this.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    // Cấp bậc: từ Hiệp sĩ trở lên có vòng ngoài màu cấp bậc; Tướng trở lên thêm vương miện nhỏ
-    if (this.rankTier >= 2) {
-      ctx.strokeStyle = this.rankColor;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y + bob, this.radius + 3, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    // Cấp bậc: Tướng trở lên có vương miện nhỏ (đã bỏ vòng ngoài màu cấp bậc)
     if (this.rankTier >= 4) {
       const top = this.y + bob - this.radius - 3;
       ctx.fillStyle = this.rankColor;
