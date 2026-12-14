@@ -108,23 +108,24 @@ export const EXPEDITION = {
 /**
  * Vai trò: hp / atk / def là hệ số nhân lên chỉ số quái gốc.
  * attackRange: tính từ mép quân bóng tới mép mục tiêu. ranged: đứng xa bắn.
+ * speed: px/giây (giảm khoảng 30% ngày 2026-12-14; người chơi 160, quân bóng đi chậm hơn hoặc ngang, riêng Sát thủ nhanh hơn một chút).
  */
 export const SHADOW_ROLES = {
   tank: {
     name: 'Tanker', color: '#4da3ff', hp: 1.5, atk: 0.7, def: 1.6,
-    speed: 150, attackRange: 18, attackCooldown: 1.3, knockback: 160, radius: 17, crit: 0.02,
+    speed: 105, attackRange: 18, attackCooldown: 1.3, knockback: 160, radius: 17, crit: 0.02,
   },
   damage_dealer: {
     name: 'Sát thương', color: '#b36bff', hp: 1, atk: 1.2, def: 1,
-    speed: 175, attackRange: 20, attackCooldown: 1.0, knockback: 120, radius: 14, crit: 0.08,
+    speed: 120, attackRange: 20, attackCooldown: 1.0, knockback: 120, radius: 14, crit: 0.08,
   },
   assassin: {
     name: 'Sát thủ', color: '#ff5d8a', hp: 0.7, atk: 1.1, def: 0.6,
-    speed: 240, attackRange: 16, attackCooldown: 0.6, knockback: 60, radius: 12, crit: 0.2,
+    speed: 165, attackRange: 16, attackCooldown: 0.6, knockback: 60, radius: 12, crit: 0.2,
   },
   mage: {
     name: 'Pháp sư', color: '#5de0d0', hp: 0.7, atk: 1.4, def: 0.6,
-    speed: 150, attackRange: 190, attackCooldown: 1.5, knockback: 40, radius: 13, crit: 0.1,
+    speed: 105, attackRange: 190, attackCooldown: 1.5, knockback: 40, radius: 13, crit: 0.1,
     ranged: true,
   },
 };
