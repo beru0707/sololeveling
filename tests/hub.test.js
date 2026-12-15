@@ -446,3 +446,30 @@ test('Điều hướng: Tháp có nút và phím Esc về Sảnh, đứng cạnh
   assert.deepEqual(env.changes.at(-1), { name: 'hub', params: { from: 'tower' } });
   assert.match(tower.panel.innerHTML, /Về Sảnh/);
 });
+
+test('HubScene: quân nhanh hơn chủ vẫn chạy liên tục, bảng đi bộ không bị đặt lại về khung đầu', () => {
+  installFakeDocument();
+  const env = makeGame();
+  addSoldiers(env, 1);
+  const hub = enterHub(env);
+  const [soldier] = hub.followers;
+  soldier.speed = hub.player.stats.spd * 1.1; // như Sát thủ (165 so với 160)
+  soldier.art = { spec: { height: 60, anchorX: 0.5, walk: { fps: 16 } }, image: {}, flash: null, walk: { image: {}, flash: null } };
+  env.axis.x = 1;
+  run(hub, env, 0.5); // cho quân vào nhịp chạy
+  let previous = soldier.walkTime;
+  let resets = 0;
+  for (let t = 0; t < 3; t += DT) {
+    hub.update(DT);
+    env.pressed.clear();
+    if (soldier.walkTime < previous) resets += 1;
+    previous = soldier.walkTime;
+  }
+  assert.equal(resets, 0, 'đồng hồ đi bộ chỉ tăng khi chủ còn chạy');
+  assert.ok(soldier.walkTime > 2.5);
+  // Chủ dừng thì quân dừng hẳn ở ô theo sau
+  env.axis.x = 0;
+  run(hub, env, 1);
+  assert.equal(soldier.walkTime, 0);
+  hub.render(fakeCtx());
+});
