@@ -29,11 +29,8 @@ function drawBackground(ctx, image, width, height, bossRoom) {
   return frame; // Vị trí cả ảnh trên khung, để đặt trang trí khớp với ảnh sau khi cắt
 }
 
-/**
- * @param {boolean} bossRoom Phòng boss dùng ma trận ánh đỏ
- * @param {HTMLImageElement|null} [background] Ảnh nền; không có thì dùng sàn gạch vẽ bằng code
- */
-export function renderArena(ctx, width, height, bossRoom = false, background = null) {
+/** Vẽ toàn bộ lớp nền tĩnh (nền, vignette, rune / tường) trực tiếp lên ctx. */
+function paintArena(ctx, width, height, bossRoom, background) {
   ctx.save();
   ctx.fillStyle = '#0d0a1a';
   ctx.fillRect(0, 0, width, height);
@@ -55,6 +52,48 @@ export function renderArena(ctx, width, height, bossRoom = false, background = n
   if (frame) drawRunes(ctx, frame, bossRoom ? '255, 110, 150' : '205, 140, 255');
   else drawWalls(ctx, width, height);
   ctx.restore();
+}
+
+// Lớp nền không đổi giữa các khung hình nên dựng một lần vào canvas phụ rồi dán lại (hình giống hệt).
+let cache = null;
+
+function makeLayer(width, height) {
+  if (typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas.getContext?.('2d') ? canvas : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {boolean} bossRoom Phòng boss dùng ma trận ánh đỏ
+ * @param {HTMLImageElement|null} [background] Ảnh nền; không có thì dùng sàn gạch vẽ bằng code
+ */
+export function renderArena(ctx, width, height, bossRoom = false, background = null) {
+  const scale = ctx.getTransform?.()?.a || 1;
+  const pixelW = Math.round(width * scale);
+  const pixelH = Math.round(height * scale);
+  const ready = !background || (background.complete !== false && background.width > 0);
+  const key = { width, height, bossRoom, background, pixelW, pixelH };
+  const hit = cache && ready && Object.keys(key).every((name) => cache.key[name] === key[name]);
+  if (!hit) {
+    const layer = ready ? makeLayer(pixelW, pixelH) : null;
+    if (!layer) {
+      paintArena(ctx, width, height, bossRoom, background);
+      return;
+    }
+    const layerCtx = layer.getContext('2d');
+    layerCtx.imageSmoothingEnabled = true;
+    layerCtx.imageSmoothingQuality = 'high';
+    layerCtx.scale(pixelW / width, pixelH / height);
+    paintArena(layerCtx, width, height, bossRoom, background);
+    cache = { key, layer };
+  }
+  ctx.drawImage(cache.layer, 0, 0, width, height);
 }
 
 // Nét của vài ký tự rune trong ô -1..1
