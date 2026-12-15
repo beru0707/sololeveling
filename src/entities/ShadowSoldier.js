@@ -43,7 +43,7 @@ export class ShadowSoldier extends Entity {
     this.age = Math.random() * Math.PI * 2; // Lệch pha để các quân bóng không nhấp nhô giống hệt nhau
   }
 
-  /** Gồm thanh máu và vương miện trên đầu. */
+  /** Gồm thanh máu trên đầu. */
   get topExtent() {
     if (this.art) return Math.max(this.radius, artHeight(this.art) - this.radius) + 13;
     return this.radius + 13;
@@ -67,7 +67,7 @@ export class ShadowSoldier extends Entity {
     this.deathTimer = DEATH_FADE_TIME;
   }
 
-  /** Vẽ bằng ảnh, không có quầng sáng (người dùng yêu cầu 2026-12-14): vương miện từ Tướng trở lên, thanh máu trên đầu ảnh. */
+  /** Vẽ bằng ảnh, không có quầng sáng (người dùng yêu cầu 2026-12-14): không vương miện (người dùng yêu cầu 2026-12-15), thanh máu trên đầu ảnh. */
   renderArt(ctx, bob) {
     this.flip = nextFlip(this.flip, this.facing.x);
     drawCreature(ctx, this.art, this.x, this.y + this.radius + bob, {
@@ -75,20 +75,7 @@ export class ShadowSoldier extends Entity {
       walkTime: this.state === 'dead' ? 0 : this.walkTime,
     });
     const top = this.y + this.radius + bob - artHeight(this.art);
-    if (this.rankTier >= 4) {
-      ctx.fillStyle = this.rankColor;
-      ctx.beginPath();
-      ctx.moveTo(this.x - 7, top - 1);
-      ctx.lineTo(this.x - 7, top - 7);
-      ctx.lineTo(this.x - 3.5, top - 3);
-      ctx.lineTo(this.x, top - 9);
-      ctx.lineTo(this.x + 3.5, top - 3);
-      ctx.lineTo(this.x + 7, top - 7);
-      ctx.lineTo(this.x + 7, top - 1);
-      ctx.closePath();
-      ctx.fill();
-    }
-    if (this.state !== 'dead') drawBar(ctx, this.x - 18, top - (this.rankTier >= 4 ? 16 : 8), 36, 4, this.hp / this.maxHp, this.color);
+    if (this.state !== 'dead') drawBar(ctx, this.x - 18, top - 8, 36, 4, this.hp / this.maxHp, this.color);
   }
 
   render(ctx) {
@@ -117,22 +104,6 @@ export class ShadowSoldier extends Entity {
     ctx.arc(this.x, this.y + bob, this.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
-    // Cấp bậc: Tướng trở lên có vương miện nhỏ (đã bỏ vòng ngoài màu cấp bậc)
-    if (this.rankTier >= 4) {
-      const top = this.y + bob - this.radius - 3;
-      ctx.fillStyle = this.rankColor;
-      ctx.beginPath();
-      ctx.moveTo(this.x - 7, top);
-      ctx.lineTo(this.x - 7, top - 6);
-      ctx.lineTo(this.x - 3.5, top - 2);
-      ctx.lineTo(this.x, top - 8);
-      ctx.lineTo(this.x + 3.5, top - 2);
-      ctx.lineTo(this.x + 7, top - 6);
-      ctx.lineTo(this.x + 7, top);
-      ctx.closePath();
-      ctx.fill();
-    }
 
     // Mắt tím phát sáng nhìn về hướng đang quay
     ctx.fillStyle = '#d9b8ff';

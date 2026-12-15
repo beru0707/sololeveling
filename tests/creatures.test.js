@@ -221,7 +221,7 @@ test('Quân bóng: không vẽ quầng sáng (shadowBlur) hay vòng cấp bậc,
     assert.equal(sets.some(([prop]) => prop === 'shadowColor'), false);
     const ring = calls.some(([name, , , r]) => name === 'arc' && r === soldier.radius + 3);
     assert.equal(ring, false, 'không còn vòng ngoài màu cấp bậc');
-    assert.ok(calls.some(([name]) => name === 'fill'), 'vương miện / thân vẫn được vẽ');
+    assert.ok(calls.some(([name]) => name === 'fill'), 'thân vẫn được vẽ');
   }
 });
 
@@ -245,5 +245,17 @@ test('Quân bóng đứng yên: hình vẽ không nhấp nhô theo thời gian',
     };
     assert.equal(snapshot(0), snapshot(0.4), assets ? 'bản ảnh' : 'bản dự phòng');
     assert.equal(snapshot(0), snapshot(1.1));
+  }
+});
+
+test('Quân bóng: không vẽ vương miện ở bất kỳ cấp bậc nào', () => {
+  const shadows = new ShadowSystem();
+  const record = shadows.recruit({ sourceId: 'swarm_king', name: 'Kiến', maxHp: 700, atk: 26, def: 9, rank: 'grand_marshal' }, 40);
+  for (const assets of [fakeAssets, null]) {
+    const soldier = new ShadowSoldier(shadows.getCombatStats(record), 100, 100, assets);
+    assert.ok(soldier.rankTier >= 4);
+    const { ctx, calls } = recordingCtxWithSets();
+    soldier.render(ctx);
+    assert.equal(calls.some(([name]) => name === 'moveTo'), false, assets ? 'bản ảnh' : 'bản dự phòng');
   }
 });
