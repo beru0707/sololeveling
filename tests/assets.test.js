@@ -233,3 +233,36 @@ test('Arena: có ảnh nền thì vẽ phủ kín (cover), không có thì dùng
   renderArena(without.ctx, 960, 476, false, null);
   assert.ok(!without.calls.some((c) => c[0] === 'drawImage'));
 });
+
+test('Arena: lớp nền tĩnh chỉ dựng một lần, các khung sau chỉ dán lại', async () => {
+  const { renderArena } = await import('../src/ui/Arena.js');
+  const layers = [];
+  const layerCalls = [];
+  globalThis.document = {
+    createElement: () => {
+      const calls = [];
+      const ctx = new Proxy({}, {
+        get: (_t, prop) => (...args) => { calls.push([prop, ...args]); return /Gradient$/.test(String(prop)) ? { addColorStop() {} } : undefined; },
+        set: () => true,
+      });
+      const canvas = { width: 0, height: 0, getContext: () => ctx };
+      layers.push(canvas); layerCalls.push(calls);
+      return canvas;
+    },
+  };
+  try {
+    const image = { width: 1672, height: 941, complete: true };
+    const frame = recordingCtx();
+    renderArena(frame.ctx, 960, 540, false, image);
+    renderArena(frame.ctx, 960, 540, false, image);
+    renderArena(frame.ctx, 960, 540, false, image);
+    assert.equal(layers.length, 1, 'chỉ tạo một canvas phụ');
+    const pastes = frame.calls.filter((c) => c[0] === 'drawImage' && c[1] === layers[0]);
+    assert.equal(pastes.length, 3, 'mỗi khung dán lại lớp nền');
+    assert.equal(frame.calls.some((c) => c[0] === 'drawImage' && c[1] === image), false, 'không vẽ lại ảnh gốc trên khung chính');
+    renderArena(frame.ctx, 960, 540, true, image); // đổi phòng boss thì dựng lại
+    assert.equal(layers.length, 2);
+  } finally {
+    delete globalThis.document;
+  }
+});

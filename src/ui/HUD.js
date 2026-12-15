@@ -72,6 +72,20 @@ function plate(ctx, points) {
 }
 
 /** Thanh vát đầu phải (HP/MP/EXP). */
+// Gradient dọc của thanh chỉ phụ thuộc vị trí và màu, nên tạo một lần rồi dùng lại (hình giống hệt).
+const barGradients = new Map();
+function barGradient(ctx, y, height, light, dark) {
+  const key = `${y}|${height}|${light}|${dark}`;
+  let gradient = barGradients.get(key);
+  if (!gradient) {
+    gradient = ctx.createLinearGradient(0, y, 0, y + height);
+    gradient.addColorStop(0, light);
+    gradient.addColorStop(1, dark);
+    barGradients.set(key, gradient);
+  }
+  return gradient;
+}
+
 function slantBar(ctx, x, y, width, height, ratio, [light, dark], label) {
   const clamped = Math.max(0, Math.min(1, ratio));
   const shape = [[x, y], [x + width, y], [x + width - height * 0.9, y + height], [x, y + height]];
@@ -81,10 +95,7 @@ function slantBar(ctx, x, y, width, height, ratio, [light, dark], label) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const gradient = ctx.createLinearGradient(0, y, 0, y + height);
-  gradient.addColorStop(0, light);
-  gradient.addColorStop(1, dark);
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = barGradient(ctx, y, height, light, dark);
   ctx.fillRect(x, y, width * clamped, height);
   ctx.restore();
   polygon(ctx, shape);
