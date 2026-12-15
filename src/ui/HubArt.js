@@ -10,27 +10,70 @@ function numberText(value) {
   return Math.round(value).toLocaleString('vi-VN');
 }
 
+// Ảnh nền Sảnh thu nhỏ bằng bộ lọc chất lượng cao rất tốn nếu làm mỗi khung. Dựng sẵn một dải gồm hai ô
+// (ô thường + ô lật gương) ở đúng độ phân giải màn hình, rồi mỗi khung chỉ dán lại theo độ lệch cuộn.
+let stripCache = null;
+
+function makeStrip(image, tilePx, heightPx) {
+  if (typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = tilePx * 2;
+    canvas.height = heightPx;
+    const c = canvas.getContext?.('2d');
+    if (!c) return null;
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(image, 0, 0, tilePx, heightPx);
+    c.translate(tilePx * 2, 0);
+    c.scale(-1, 1);
+    c.drawImage(image, 0, 0, tilePx, heightPx);
+    return canvas;
+  } catch {
+    return null;
+  }
+}
+
+function drawBackdropTiles(ctx, image, offset, width, height) {
+  const scale = ctx.getTransform?.()?.a || 1;
+  const tilePx = Math.round(((image.width / image.height) * height) * scale);
+  const heightPx = Math.round(height * scale);
+  const ready = image.complete !== false && image.width > 0;
+  if (ready && tilePx > 0 && (!stripCache || stripCache.image !== image || stripCache.tilePx !== tilePx || stripCache.heightPx !== heightPx)) {
+    const canvas = makeStrip(image, tilePx, heightPx);
+    stripCache = canvas ? { image, tilePx, heightPx, canvas } : null;
+  }
+  if (stripCache && stripCache.image === image && stripCache.tilePx === tilePx && stripCache.heightPx === heightPx) {
+    // Cuộn theo điểm ảnh thật của màn hình để ảnh không bị lấy mẫu lại giữa hai điểm ảnh
+    const periodPx = tilePx * 2;
+    const offsetPx = Math.round(offset * scale);
+    const first = Math.floor(offsetPx / periodPx);
+    for (let i = first; (i * periodPx - offsetPx) / scale < width; i += 1) {
+      ctx.drawImage(stripCache.canvas, (i * periodPx - offsetPx) / scale, 0, periodPx / scale, height);
+    }
+    return;
+  }
+  const tileWidth = (image.width / image.height) * height;
+  const firstTile = Math.floor(offset / tileWidth);
+  for (let i = firstTile; i * tileWidth - offset < width; i += 1) {
+    const x = i * tileWidth - offset;
+    ctx.save();
+    if (((i % 2) + 2) % 2 === 1) {
+      ctx.translate(x + tileWidth, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(image, 0, 0, tileWidth, height);
+    } else {
+      ctx.drawImage(image, x, 0, tileWidth, height);
+    }
+    ctx.restore();
+  }
+}
+
 /** Nền cuộn chậm hơn nhân vật (hiệu ứng chiều sâu): ảnh nền lật gương nối tiếp nhau để không thấy mối nối. */
 export function renderHubBackdrop(ctx, { image, cameraX, width, height }) {
   ctx.fillStyle = '#07060d';
   ctx.fillRect(0, 0, width, height);
-  if (image) {
-    const tileWidth = (image.width / image.height) * height;
-    const offset = cameraX * 0.55;
-    const first = Math.floor(offset / tileWidth);
-    for (let i = first; i * tileWidth - offset < width; i += 1) {
-      const x = i * tileWidth - offset;
-      ctx.save();
-      if (((i % 2) + 2) % 2 === 1) {
-        ctx.translate(x + tileWidth, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(image, 0, 0, tileWidth, height);
-      } else {
-        ctx.drawImage(image, x, 0, tileWidth, height);
-      }
-      ctx.restore();
-    }
-  }
+  if (image) drawBackdropTiles(ctx, image, cameraX * 0.55, width, height);
   ctx.fillStyle = 'rgba(8, 5, 20, 0.45)';
   ctx.fillRect(0, 0, width, height);
   const top = ctx.createLinearGradient(0, 0, 0, height * 0.4);
