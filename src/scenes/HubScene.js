@@ -23,6 +23,8 @@ import {
 } from '../ui/HubArt.js';
 import { clamp } from '../utils/MathUtils.js';
 
+const FOLLOW_STOP_DISTANCE = 0.5; // px: gần hơn mức này coi như đã tới ô
+const FOLLOW_FACE_DISTANCE = 4; // px: xa hơn mức này mới quay mặt theo hướng chạy
 const FORMATION = 'normal'; // Đội quân bóng mặc định (đặc tả: đội hình chính)
 const ARISE_SKILL_ID = 'arise';
 const HUD_RIGHT_EDGE = 460; // Mép phải của khối chân dung / thanh HP trong HUD
@@ -124,14 +126,14 @@ export class HubScene {
       const dx = slot.x - soldier.x;
       const dy = slot.y - soldier.y;
       const distance = Math.hypot(dx, dy);
-      if (distance > 4) {
+      // Quân luôn bám sát ô theo sau (không có vùng chết): quân nhanh bằng / hơn chủ mà dừng lại mỗi lần chạm ô
+      // sẽ làm bảng đi bộ bị đặt lại về khung đầu và giật. Hướng nhìn chỉ đổi theo hướng chạy khi còn xa ô.
+      if (distance > FOLLOW_STOP_DISTANCE) {
         const step = Math.min(distance, followSpeed(soldier.speed, distance) * deltaTime);
         soldier.x += (dx / distance) * step;
         soldier.y += (dy / distance) * step;
-        soldier.facing = { x: dx / distance, y: dy / distance };
-      } else {
-        soldier.facing = { x: this.facingSign, y: 0 };
       }
+      soldier.facing = distance > FOLLOW_FACE_DISTANCE ? { x: dx / distance, y: dy / distance } : { x: this.facingSign, y: 0 };
       soldier.x = clamp(soldier.x, soldier.radius, this.worldWidth - soldier.radius);
       soldier.y = clamp(soldier.y, HUB.floor.minY, HUB.floor.maxY);
     });
