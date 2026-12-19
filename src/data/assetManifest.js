@@ -21,9 +21,11 @@ export const CREATURE_SPRITES = {
   // Ảnh đơn cắt sát viền (chân sát đáy); anchorX là trọng tâm thân (để chuyển giữa ảnh đơn và bảng đi bộ không bị nhảy ngang).
   wolf: { src: 'assets/sprites/creatures/wolf.png', height: 48, anchorX: 0.561,
     walk: { src: 'assets/sprites/creatures/wolf_walk.png', fps: 14, height: 49.9, anchorX: 0.574, footDrop: 0.9 },
+    attack: { src: 'assets/sprites/creatures/wolf_attack.png', height: 48.7, anchorX: 0.531, footDrop: 0.2 },
   },
   goblin: { src: 'assets/sprites/creatures/goblin.png', height: 60, anchorX: 0.413,
     walk: { src: 'assets/sprites/creatures/goblin_walk.png', fps: 12, height: 66.2, anchorX: 0.436, footDrop: 1.6 },
+    attack: { src: 'assets/sprites/creatures/goblin_attack.png', height: 71.2, anchorX: 0.397, footDrop: 0.4 },
   },
   bear_shadow: { src: 'assets/sprites/creatures/bear_shadow.png', height: 70, anchorX: 0.5,
     walk: { src: 'assets/sprites/creatures/bear_shadow_walk.png', fps: 10, height: 73.0, anchorX: 0.481, footDrop: 1.5 },
@@ -38,11 +40,16 @@ export const CREATURE_SPRITES = {
 
 export const creatureKey = (id) => `sprite_${id}`;
 export const creatureWalkKey = (id) => `sprite_${id}_walk`;
+export const creatureAttackKey = (id) => `sprite_${id}_attack`;
 export const CREATURE_WALK = { cols: 4, rows: 4, frames: 16 };
+// Bảng tấn công (tùy chọn `attack`, cùng lưới 4x4): khung 0..7 là gồng đòn (phát theo tiến độ windup), khung 8 là lúc đòn trúng,
+// khung 8..15 là ra đòn và hồi chiêu (phát theo tiến độ recover). Cắt cùng cách bảng đi bộ (height / anchorX / footDrop quy đổi cùng cỡ thân).
+export const CREATURE_ATTACK = { cols: 4, rows: 4, frames: 16, windupFrames: 8 };
 
 export const ASSET_MANIFEST = {
   ...Object.fromEntries(Object.entries(CREATURE_SPRITES).map(([id, sprite]) => [creatureKey(id), sprite.src])),
   ...Object.fromEntries(Object.entries(CREATURE_SPRITES).filter(([, sprite]) => sprite.walk).map(([id, sprite]) => [creatureWalkKey(id), sprite.walk.src])),
+  ...Object.fromEntries(Object.entries(CREATURE_SPRITES).filter(([, sprite]) => sprite.attack).map(([id, sprite]) => [creatureAttackKey(id), sprite.attack.src])),
   player: 'assets/sprites/player.png', // Ảnh đơn nhân vật gốc: menu, màn Nhân vật, dự phòng khi chưa có bảng đi bộ
   menu_bg: 'assets/backgrounds/menu.jpg', // Ảnh nền menu chính (người dùng cung cấp, đã có sẵn logo, nhân vật, quân bóng): vẽ phủ kín, UI đè lên
   battle_bg: 'assets/backgrounds/battle.jpg', // Nền phòng chiến đấu (người dùng cung cấp), vẽ phủ kín sàn đấu

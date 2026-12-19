@@ -9,6 +9,7 @@ import { CREATURE_SPRITES, ASSET_MANIFEST, creatureKey } from '../src/data/asset
 import { Boss } from '../src/entities/Boss.js';
 import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
 import { Monster } from '../src/entities/Monster.js';
+import { attackFrameIndex } from '../src/ui/creatureSprite.js';
 import { MONSTERS } from '../src/data/monsterData.js';
 import { BattleScene } from '../src/scenes/BattleScene.js';
 import { ShadowSystem } from '../src/systems/ShadowSystem.js';
@@ -327,4 +328,40 @@ test('BattleScene truyền assets cho quái sinh ra (quái thường và quái b
     assert.ok(m.art, 'sói triệu hồi có hình');
     assert.equal(m.summoned, true);
   }
+});
+
+test('Bảng tấn công: sói và goblin có khai báo + file; khung theo giai đoạn gồng / hồi chiêu', () => {
+  for (const id of ['goblin', 'wolf']) {
+    const spec = CREATURE_SPRITES[id].attack;
+    assert.ok(spec, id);
+    assert.equal(ASSET_MANIFEST[`sprite_${id}_attack`], spec.src);
+    assert.ok(existsSync(new URL(`../${spec.src}`, import.meta.url)), `thiếu bảng tấn công ${id}`);
+  }
+  const art = { attack: {} };
+  assert.equal(attackFrameIndex(art, 'windup', 0), 0);
+  assert.equal(attackFrameIndex(art, 'windup', 0.99), 7);
+  assert.equal(attackFrameIndex(art, 'recover', 0), 8, 'khung ra đòn ngay khi đòn trúng');
+  assert.equal(attackFrameIndex(art, 'recover', 1), 15);
+  assert.equal(attackFrameIndex(art, null, 0), -1);
+  assert.equal(attackFrameIndex({}, 'windup', 0.5), -1, 'không có bảng thì -1');
+});
+
+test('Quái đang đánh: vẽ khung bảng tấn công theo tiến độ gồng; boss / quái không bảng tấn công không bị ảnh hưởng', () => {
+  const m = new Monster('goblin', 1, 300, 300, undefined, fakeAssets);
+  assert.equal(m.attackFrame, -1);
+  m.state = 'attack';
+  m.attackPhase = 'windup';
+  m.stateTimer = m.windup; // vừa bắt đầu gồng
+  assert.equal(m.attackFrame, 0);
+  m.stateTimer = m.windup * 0.5;
+  assert.equal(m.attackFrame, 4);
+  m.attackPhase = 'recover';
+  m.stateTimer = m.recoverTime;
+  assert.equal(m.attackFrame, 8);
+  const { ctx, calls } = recordingCtx();
+  m.render(ctx);
+  assert.ok(calls.some(([name, ...args]) => name === 'drawImage' && args.length === 9));
+  const boss = new Boss('frost_bear', 400, 120, {}, fakeAssets);
+  boss.state = 'attack'; boss.attackPhase = 'windup'; boss.stateTimer = 0.2;
+  assert.equal(boss.attackFrame, -1);
 });
