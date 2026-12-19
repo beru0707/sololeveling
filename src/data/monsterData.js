@@ -9,13 +9,13 @@ export const MONSTERS = {
   goblin: {
     id: 'goblin', name: 'Goblin', color: '#4c8f4a', sprite: 'goblin',
     hp: 36, atk: 12, def: 1, expReward: 10, goldReward: 5,
-    speed: 90, attackRange: 16, attackCooldown: 1.4, windup: 0.45, aggroRange: 320,
+    speed: 80, attackRange: 16, attackCooldown: 1.4, windup: 0.45, aggroRange: 320,
     radius: 12, stunTime: 0.14, knockbackResist: 1,
   },
   wolf: {
     id: 'wolf', name: 'Sói', color: '#8a8fa3', sprite: 'wolf',
     hp: 28, atk: 10, def: 0, expReward: 12, goldReward: 6,
-    speed: 170, attackRange: 14, attackCooldown: 0.9, windup: 0.3, aggroRange: 380,
+    speed: 155, attackRange: 14, attackCooldown: 0.9, windup: 0.3, aggroRange: 380,
     radius: 12, stunTime: 0.12, knockbackResist: 1,
   },
   skeleton: {
