@@ -9,6 +9,8 @@ import { CREATURE_SPRITES, ASSET_MANIFEST, creatureKey } from '../src/data/asset
 import { Boss } from '../src/entities/Boss.js';
 import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
 import { Monster } from '../src/entities/Monster.js';
+import { MONSTERS } from '../src/data/monsterData.js';
+import { BattleScene } from '../src/scenes/BattleScene.js';
 import { ShadowSystem } from '../src/systems/ShadowSystem.js';
 
 function recordingCtx() {
@@ -257,5 +259,72 @@ test('Quân bóng: không vẽ vương miện ở bất kỳ cấp bậc nào', 
     const { ctx, calls } = recordingCtxWithSets();
     soldier.render(ctx);
     assert.equal(calls.some(([name]) => name === 'moveTo'), false, assets ? 'bản ảnh' : 'bản dự phòng');
+  }
+});
+
+test('Quái thường: sói và goblin có hình + bảng đi bộ, file tồn tại, nằm trong manifest', () => {
+  for (const id of ['goblin', 'wolf']) {
+    assert.equal(MONSTERS[id].sprite, id);
+    const spec = CREATURE_SPRITES[id];
+    assert.ok(spec?.walk, `${id} có bảng đi bộ`);
+    assert.equal(ASSET_MANIFEST[creatureKey(id)], spec.src);
+    assert.ok(existsSync(new URL(`../${spec.src}`, import.meta.url)), `thiếu ảnh đơn ${id}`);
+    assert.ok(existsSync(new URL(`../${spec.walk.src}`, import.meta.url)), `thiếu bảng đi bộ ${id}`);
+  }
+  // Quái chưa có hình (orc, bộ xương, hiệp sĩ bóng) vẫn dùng hình tròn dự phòng
+  for (const id of ['orc', 'skeleton', 'shadow_knight']) assert.equal(MONSTERS[id].sprite, undefined);
+});
+
+test('Quái thường có ảnh: vẽ bằng drawImage, đang đi thì phát khung đi bộ, không có ảnh thì dùng hình tròn', () => {
+  for (const id of ['goblin', 'wolf']) {
+    const withArt = new Monster(id, 1, 300, 300, undefined, fakeAssets);
+    assert.ok(withArt.art, id);
+    const idle = recordingCtx();
+    withArt.render(idle.ctx);
+    assert.ok(idle.calls.some(([name]) => name === 'drawImage'));
+
+    // Di chuyển -> trackWalk tăng walkTime -> vẽ bằng cắt khung (drawImage 9 tham số)
+    const bounds = { width: 960, height: 540 };
+    withArt.update(0.05, bounds); // lần đầu chỉ ghi nhận vị trí
+    withArt.x += 10;
+    withArt.update(0.05, bounds);
+    assert.ok(withArt.walkTime > 0, 'đang đi');
+    const moving = recordingCtx();
+    withArt.render(moving.ctx);
+    assert.ok(moving.calls.some(([name, ...args]) => name === 'drawImage' && args.length === 9), 'phát khung đi bộ');
+
+    const without = new Monster(id, 1, 300, 300);
+    assert.equal(without.art, null);
+    const plain = recordingCtx();
+    without.render(plain.ctx);
+    assert.ok(!plain.calls.some(([name]) => name === 'drawImage'));
+    assert.ok(plain.calls.some(([name]) => name === 'arc'));
+  }
+});
+
+test('BattleScene truyền assets cho quái sinh ra (quái thường và quái boss triệu hồi)', () => {
+  const assets = fakeAssets;
+  const game = {
+    width: 960, height: 540, assets,
+    tower: { highestCleared: 0 },
+    progression: { getCombatStats: () => ({ maxHp: 100, maxMp: 50, atk: 10, def: 0, crit: 0, spd: 160 }), skills: {} },
+    equipment: { getBonus: () => ({}) },
+    shadows: { squadRecords: () => [], getCombatStats: () => null, getSquad: () => [] },
+    input: { isDown: () => false, wasPressed: () => false, getMoveAxis: () => ({ x: 0, y: 0 }) },
+    scenes: { change() {} },
+    save: () => true,
+  };
+  const scene = Object.create(BattleScene.prototype);
+  scene.game = game;
+  scene.floor = 1;
+  scene.bounds = { width: 960, height: 540 };
+  scene.monsters = [];
+  scene.effects = { addRing() {} };
+  const boss = { x: 480, y: 120, radius: 30 };
+  scene.handleBossSummon(boss, { type: 'wolf', count: 2 });
+  assert.equal(scene.monsters.length, 2);
+  for (const m of scene.monsters) {
+    assert.ok(m.art, 'sói triệu hồi có hình');
+    assert.equal(m.summoned, true);
   }
 });

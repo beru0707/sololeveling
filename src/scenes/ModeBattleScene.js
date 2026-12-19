@@ -69,7 +69,7 @@ export class ModeBattleScene extends BattleScene {
       return;
     }
     const { x, y } = order.edge ? this.pickEdgePoint() : this.pickSpawnPoint();
-    const monster = new Monster(order.typeId, order.statFloor, x, y);
+    const monster = new Monster(order.typeId, order.statFloor, x, y, undefined, this.game.assets);
     // Tháp Vô Tận cộng thêm đà tăng theo đợt để cuối cùng người chơi chắc chắn gục
     monster.maxHp = Math.round(monster.maxHp * (order.hpScale ?? 1));
     monster.hp = monster.maxHp;

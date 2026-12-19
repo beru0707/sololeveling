@@ -2,17 +2,18 @@
 //
 // attackRange: khoảng cách từ mép quái tới mép người chơi mà quái bắt đầu đánh.
 // windup: thời gian "gồng" trước khi đòn đánh trúng (người chơi có thể né trong lúc này).
+// sprite (tùy chọn): khóa trong CREATURE_SPRITES (assetManifest.js); thiếu thì vẽ hình tròn dự phòng.
 // stunTime: thời gian khựng khi bị trúng đòn. knockbackResist: nhân với lực đẩy nhận vào.
 
 export const MONSTERS = {
   goblin: {
-    id: 'goblin', name: 'Goblin', color: '#4c8f4a',
+    id: 'goblin', name: 'Goblin', color: '#4c8f4a', sprite: 'goblin',
     hp: 36, atk: 12, def: 1, expReward: 10, goldReward: 5,
     speed: 90, attackRange: 16, attackCooldown: 1.4, windup: 0.45, aggroRange: 320,
     radius: 12, stunTime: 0.14, knockbackResist: 1,
   },
   wolf: {
-    id: 'wolf', name: 'Sói', color: '#8a8fa3',
+    id: 'wolf', name: 'Sói', color: '#8a8fa3', sprite: 'wolf',
     hp: 28, atk: 10, def: 0, expReward: 12, goldReward: 6,
     speed: 170, attackRange: 14, attackCooldown: 0.9, windup: 0.3, aggroRange: 380,
     radius: 12, stunTime: 0.12, knockbackResist: 1,

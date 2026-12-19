@@ -17,6 +17,14 @@ export const CREATURE_SPRITES = {
   knight_boss: { src: 'assets/sprites/creatures/knight_boss.png', height: 124, anchorX: 0.5,
     walk: { src: 'assets/sprites/creatures/knight_boss_walk.png', fps: 12, height: 126.7, anchorX: 0.464, footDrop: 1.8 },
   },
+  // Quái thường (người dùng cung cấp 2026-12-19): ảnh đơn màu gốc + bảng đi bộ 4x4. Chỉ có hướng nhìn sang phải, lật theo hướng di chuyển.
+  // Ảnh đơn cắt sát viền (chân sát đáy); anchorX là trọng tâm thân (để chuyển giữa ảnh đơn và bảng đi bộ không bị nhảy ngang).
+  wolf: { src: 'assets/sprites/creatures/wolf.png', height: 48, anchorX: 0.561,
+    walk: { src: 'assets/sprites/creatures/wolf_walk.png', fps: 14, height: 49.9, anchorX: 0.574, footDrop: 0.9 },
+  },
+  goblin: { src: 'assets/sprites/creatures/goblin.png', height: 60, anchorX: 0.413,
+    walk: { src: 'assets/sprites/creatures/goblin_walk.png', fps: 12, height: 66.2, anchorX: 0.436, footDrop: 1.6 },
+  },
   bear_shadow: { src: 'assets/sprites/creatures/bear_shadow.png', height: 70, anchorX: 0.5,
     walk: { src: 'assets/sprites/creatures/bear_shadow_walk.png', fps: 10, height: 73.0, anchorX: 0.481, footDrop: 1.5 },
   },
