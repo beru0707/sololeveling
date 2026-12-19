@@ -6,9 +6,10 @@ import { Entity } from './Entity.js';
 import { createMonsterStats } from '../data/monsterData.js';
 import { drawBar } from '../ui/HealthBar.js';
 import { strokeWarningPulse } from '../ui/telegraph.js';
-import { loadCreatureArt, artHeight, drawCreature, nextFlip, trackWalk } from '../ui/creatureSprite.js';
+import { loadCreatureArt, artHeight, drawCreature, nextFlip, trackWalk, attackFrameIndex } from '../ui/creatureSprite.js';
 
 const DEATH_FADE_TIME = 0.6;
+const DEFAULT_RECOVER_TIME = 0.35; // AI ghi đè `recoverTime` khi bắt đầu hồi chiêu
 const MONSTER_HIT_INVINCIBILITY = 0.08; // Ngắn: chặn một nhát trúng 2 lần, không chặn combo
 
 export class Monster extends Entity {
@@ -41,6 +42,7 @@ export class Monster extends Entity {
     this.state = 'idle';
     this.stateTimer = 0; // Bộ đếm dùng chung cho hurt / attack (do AI quản lý)
     this.attackPhase = null; // 'windup' | 'recover' khi state === 'attack'
+    this.recoverTime = DEFAULT_RECOVER_TIME; // Tổng thời gian hồi chiêu (để vẽ khung tấn công)
     this.attackCooldownLeft = 0;
     this.attackTarget = null; // Người chơi hoặc quân bóng mà đòn đang gồng nhắm tới
     this.deathTimer = 0;
@@ -69,6 +71,13 @@ export class Monster extends Entity {
   get telegraphProgress() {
     if (this.state !== 'attack' || this.attackPhase !== 'windup') return 0;
     return 1 - Math.max(0, this.stateTimer) / this.windup;
+  }
+
+  /** Khung bảng tấn công đang phát (-1 nếu không đánh hoặc quái không có bảng tấn công). */
+  get attackFrame() {
+    if (this.state !== 'attack' || !this.art?.attack) return -1;
+    const total = this.attackPhase === 'windup' ? this.windup : this.recoverTime;
+    return attackFrameIndex(this.art, this.attackPhase, total > 0 ? 1 - Math.max(0, this.stateTimer) / total : 1);
   }
 
   update(deltaTime, bounds) {
@@ -127,7 +136,7 @@ export class Monster extends Entity {
     if (this.art) {
       this.flip = nextFlip(this.flip, this.facing.x);
       const glow = this.glowColor ? (this.phaseIndex > 0 ? '#ff4d5e' : this.glowColor) : null;
-      drawCreature(ctx, this.art, this.x, this.y + this.radius, { flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 16, walkTime: this.state === 'dead' ? 0 : this.walkTime });
+      drawCreature(ctx, this.art, this.x, this.y + this.radius, { flip: this.flip, flashing: this.hitFlash > 0, glow, glowBlur: 16, walkTime: this.state === 'dead' ? 0 : this.walkTime, attackFrame: this.attackFrame });
       if (!this.isBoss && this.state !== 'dead') {
         drawBar(ctx, this.x - 24, this.y + this.radius - artHeight(this.art) - 8, 48, 6, this.hp / this.maxHp, '#d6334a');
       }

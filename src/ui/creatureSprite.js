@@ -1,6 +1,6 @@
 // Vẽ hình boss / quân bóng bằng ảnh (bảng CREATURE_SPRITES). Không có ảnh thì nơi gọi dùng hình vẽ dự phòng.
 
-import { CREATURE_SPRITES, CREATURE_WALK, creatureKey, creatureWalkKey } from '../data/assetManifest.js';
+import { CREATURE_SPRITES, CREATURE_WALK, CREATURE_ATTACK, creatureKey, creatureWalkKey, creatureAttackKey } from '../data/assetManifest.js';
 
 /** Gói hình của một sinh vật: { spec, image, flash, walk } hoặc null nếu chưa có ảnh đơn. `walk` null nếu chưa có bảng đi bộ. */
 export function loadCreatureArt(spriteId, assets) {
@@ -8,11 +8,13 @@ export function loadCreatureArt(spriteId, assets) {
   const image = spec ? assets?.getImage(creatureKey(spriteId)) : null;
   if (!image) return null;
   const walkImage = spec.walk ? assets.getImage(creatureWalkKey(spriteId)) : null;
+  const attackImage = spec.attack ? assets.getImage(creatureAttackKey(spriteId)) : null;
   return {
     spec,
     image,
     flash: assets.getFlash(creatureKey(spriteId)),
     walk: walkImage ? { image: walkImage, flash: assets.getFlash(creatureWalkKey(spriteId)) } : null,
+    attack: attackImage ? { image: attackImage, flash: assets.getFlash(creatureAttackKey(spriteId)) } : null,
   };
 }
 
@@ -35,6 +37,17 @@ export function trackWalk(entity, deltaTime) {
 
 const WALK_MIN_SPEED = 6; // px/giây: dưới mức này coi là đứng yên
 
+/**
+ * Khung của bảng tấn công theo giai đoạn đòn: gồng (progress 0..1 của windup) -> khung 0..7; ra đòn / hồi chiêu -> khung 8..15.
+ * Trả -1 nếu không đang đánh hoặc không có bảng tấn công.
+ */
+export function attackFrameIndex(art, phase, progress) {
+  if (!art?.attack || (phase !== 'windup' && phase !== 'recover')) return -1;
+  const p = Math.min(0.999, Math.max(0, progress));
+  const { windupFrames, frames } = CREATURE_ATTACK;
+  return phase === 'windup' ? Math.floor(p * windupFrames) : windupFrames + Math.floor(p * (frames - windupFrames));
+}
+
 /** Chiều cao hình tính từ bàn chân: dùng cho `topExtent` để đỉnh đầu không vượt mép trên phòng. */
 export function artHeight(art) {
   return art ? art.spec.height : 0;
@@ -45,7 +58,7 @@ export function artHeight(art) {
  * Đang di chuyển (`walkTime` > 0) và có bảng đi bộ thì phát khung đi bộ, không thì vẽ ảnh đơn.
  * @param {{flip?:boolean, flashing?:boolean, glow?:string|null, glowBlur?:number, walkTime?:number}} [opts]
  */
-export function drawCreature(ctx, art, x, footY, { flip = false, flashing = false, glow = null, glowBlur = 14, walkTime = 0 } = {}) {
+export function drawCreature(ctx, art, x, footY, { flip = false, flashing = false, glow = null, glowBlur = 14, walkTime = 0, attackFrame = -1 } = {}) {
   const { spec } = art;
   const frame = walkFrameIndex(art, walkTime);
   let source = art.image;
@@ -54,7 +67,16 @@ export function drawCreature(ctx, art, x, footY, { flip = false, flashing = fals
   let height = spec.height;
   let anchorX = spec.anchorX;
   let top = -spec.height;
-  if (frame >= 0) {
+  if (attackFrame >= 0 && art.attack) {
+    source = art.attack.image;
+    flashSource = art.attack.flash;
+    const sw = source.width / CREATURE_ATTACK.cols;
+    const sh = source.height / CREATURE_ATTACK.rows;
+    crop = [(attackFrame % CREATURE_ATTACK.cols) * sw, Math.floor(attackFrame / CREATURE_ATTACK.cols) * sh, sw, sh];
+    height = spec.attack.height;
+    anchorX = spec.attack.anchorX;
+    top = -height + spec.attack.footDrop;
+  } else if (frame >= 0) {
     source = art.walk.image;
     flashSource = art.walk.flash;
     const sw = source.width / CREATURE_WALK.cols;

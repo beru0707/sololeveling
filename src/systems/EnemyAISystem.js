@@ -101,6 +101,7 @@ export class EnemyAISystem {
       }
       monster.attackCooldownLeft = monster.attackCooldown;
       monster.attackPhase = 'recover';
+      monster.recoverTime = RECOVER_TIME;
       monster.stateTimer = RECOVER_TIME;
     } else {
       monster.state = 'chase';
