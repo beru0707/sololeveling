@@ -110,7 +110,11 @@ export class Player extends Entity {
 
     // Animation đi bộ chạy khi đang di chuyển (kể cả né / lướt); đứng yên thì về khung idle
     const moving = isMoving || this.isDodging || Boolean(this.forcedMove);
-    this.walkTime = moving ? this.walkTime + deltaTime : 0;
+    // Nhịp bước theo tốc độ thật: lướt / né nhanh hơn đi bộ thì phát khung nhanh theo (tối đa gấp đôi) để chân không trượt
+    let walkRate = 1;
+    if (this.forcedMove) walkRate = Math.min(2, Math.max(1, this.forcedMove.speed / this.stats.spd));
+    else if (this.isDodging) walkRate = Math.min(2, DODGE.speedMultiplier);
+    this.walkTime = moving ? this.walkTime + deltaTime * walkRate : 0;
 
     if (this.forcedMove) {
       const move = this.forcedMove;

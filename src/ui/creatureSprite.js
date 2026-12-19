@@ -32,9 +32,20 @@ export function trackWalk(entity, deltaTime) {
   const moved = Math.hypot(entity.x - (entity.lastX ?? entity.x), entity.y - (entity.lastY ?? entity.y));
   entity.lastX = entity.x;
   entity.lastY = entity.y;
-  entity.walkTime = deltaTime > 0 && moved / deltaTime > WALK_MIN_SPEED ? (entity.walkTime ?? 0) + deltaTime : 0;
+  const speed = deltaTime > 0 ? moved / deltaTime : 0;
+  // Nhịp bước theo tốc độ thật: fps trong CREATURE_SPRITES chỉnh cho tốc độ gốc (`entity.speed`), đi nhanh hơn (đuổi kịp, bị đẩy lùi)
+  // thì phát nhanh theo để chân không trượt trên sàn.
+  entity.walkTime = speed > WALK_MIN_SPEED ? (entity.walkTime ?? 0) + deltaTime * walkRate(speed, entity.speed) : 0;
 }
 
+/** Hệ số nhịp bước = tốc độ thật / tốc độ gốc, kẹp để không quá chậm hay nhảy khung. */
+export function walkRate(speed, baseSpeed) {
+  if (!(baseSpeed > 0)) return 1;
+  return Math.min(WALK_RATE_MAX, Math.max(WALK_RATE_MIN, speed / baseSpeed));
+}
+
+const WALK_RATE_MIN = 0.4;
+const WALK_RATE_MAX = 2;
 const WALK_MIN_SPEED = 6; // px/giây: dưới mức này coi là đứng yên
 
 /**

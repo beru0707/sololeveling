@@ -9,7 +9,7 @@ import { CREATURE_SPRITES, ASSET_MANIFEST, creatureKey } from '../src/data/asset
 import { Boss } from '../src/entities/Boss.js';
 import { ShadowSoldier } from '../src/entities/ShadowSoldier.js';
 import { Monster } from '../src/entities/Monster.js';
-import { attackFrameIndex } from '../src/ui/creatureSprite.js';
+import { attackFrameIndex, walkRate } from '../src/ui/creatureSprite.js';
 import { MONSTERS } from '../src/data/monsterData.js';
 import { BattleScene } from '../src/scenes/BattleScene.js';
 import { ShadowSystem } from '../src/systems/ShadowSystem.js';
@@ -364,4 +364,21 @@ test('Quái đang đánh: vẽ khung bảng tấn công theo tiến độ gồng
   const boss = new Boss('frost_bear', 400, 120, {}, fakeAssets);
   boss.state = 'attack'; boss.attackPhase = 'windup'; boss.stateTimer = 0.2;
   assert.equal(boss.attackFrame, -1);
+});
+
+test('Nhịp bước theo tốc độ thật: đi nhanh hơn tốc độ gốc thì khung đi bộ phát nhanh theo (kẹp 0.4..2)', () => {
+  assert.equal(walkRate(100, 100), 1);
+  assert.equal(walkRate(150, 100), 1.5, 'đuổi kịp x1.5');
+  assert.equal(walkRate(900, 100), 2, 'bị đẩy lùi: kẹp tối đa');
+  assert.equal(walkRate(10, 100), 0.4);
+  assert.equal(walkRate(100, 0), 1, 'không có tốc độ gốc thì giữ nhịp cũ');
+
+  const fast = { x: 0, y: 0, speed: 100 };
+  const slow = { x: 0, y: 0, speed: 100 };
+  trackWalk(fast, 0.1); trackWalk(slow, 0.1);
+  for (let i = 0; i < 10; i += 1) {
+    fast.x += 15; slow.x += 10; // 150 px/s so với 100 px/s trong 0.1 s mỗi bước
+    trackWalk(fast, 0.1); trackWalk(slow, 0.1);
+  }
+  assert.ok(Math.abs(fast.walkTime / slow.walkTime - 1.5) < 1e-6);
 });
