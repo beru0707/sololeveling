@@ -290,6 +290,8 @@ export class BattleScene {
         this.floor,
         clamp(boss.x + Math.cos(angle) * offset, 20, this.bounds.width - 20),
         clamp(boss.y + Math.sin(angle) * offset, 20, this.bounds.height - 20),
+        undefined,
+        this.game.assets,
       );
       monster.summoned = true; // Quái triệu hồi không cho thưởng
       monster.state = 'chase';
@@ -487,7 +489,7 @@ export class BattleScene {
     if (!typeId) return;
 
     const { x, y } = this.pickSpawnPoint();
-    const monster = new Monster(typeId, this.floor, x, y);
+    const monster = new Monster(typeId, this.floor, x, y, undefined, this.game.assets);
     monster.state = 'chase'; // Vừa xuất hiện đã biết vị trí người chơi
     monster.clampTo(this.bounds);
     this.monsters.push(monster);
