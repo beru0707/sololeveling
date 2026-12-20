@@ -163,10 +163,11 @@ export class BattleScene {
 
   // ---- Sự kiện từ các system ----
 
-  handleCombatEvent({ type, target, damage, crit }) {
+  handleCombatEvent({ type, attacker, target, damage, crit }) {
     const isPlayerTarget = target === this.player;
     const isAllyTarget = Boolean(target.isAlly);
     this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
+    this.effects.addHit(target, { from: attacker, crit, hostile: isPlayerTarget || isAllyTarget });
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
       // Quân bóng gục: bậc thấp bị loại khỏi kho; bậc cao (survivesDeath) ở lại kho, trở lại trận sau
@@ -180,6 +181,7 @@ export class BattleScene {
       return;
     }
 
+    this.effects.addDeath(target);
     if (!target.summoned) {
       this.rewards.exp += target.expReward;
       this.rewards.gold += target.goldReward;
@@ -270,6 +272,7 @@ export class BattleScene {
     if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
     if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y, this.game.assets));
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
+    this.effects.addSummon(corpse.x, corpse.y + 14);
     this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
     if (replaced) this.effects.addText(corpse.x, corpse.y + 18, `Thế chỗ ${shadows.get(replaced)?.name ?? 'quân đã gục'}, quân cũ về kho hồi phục`, { color: '#e8c35a', size: 13, life: 1.8 });
     else if (!inSquad) this.effects.addText(corpse.x, corpse.y + 18, 'Đội hình đầy: đã cất vào kho', { color: '#e8c35a', size: 13, life: 1.6 });
@@ -304,6 +307,7 @@ export class BattleScene {
   handleBossImpact(boss, pattern) {
     if (pattern.type === 'aoe' || pattern.type === 'teleport') {
       this.effects.addRing(boss.x, boss.y, pattern.radius, '#e0475b', 0.4);
+      if (pattern.type === 'aoe') this.effects.addBossSlam(boss.x, boss.y + boss.radius, pattern.radius);
     } else if (pattern.type === 'melee') {
       this.effects.addRing(boss.x, boss.y, boss.radius + pattern.range, '#e0475b', 0.25);
     }
@@ -559,6 +563,7 @@ export class BattleScene {
 
     this.renderHazards(ctx); // Dưới xác bóng và thực thể
     this.renderCorpses(ctx);
+    this.effects.renderBehind(ctx); // Cổng Arise và sóng đất nằm dưới chân thực thể
 
     // Vẽ theo trục y để thực thể ở dưới che thực thể ở trên
     // Quân bóng vẽ trước, người chơi và địch vẽ sau: đại quân đông cũng không che mất boss

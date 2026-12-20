@@ -87,7 +87,10 @@ export class SkillSystem {
         this.hit(caster, enemy, skill);
       }
     }
-    this.effects.addArc(caster.x, caster.y, dir, skill.range, skill.effect.arc, skill.effect.color);
+    // Hiệu ứng pixel thay vệt vẽ bằng code khi bật (tắt trong Cài đặt thì vệt cũ trở lại)
+    if (!this.effects.playSkill?.(skill, caster, { dir })) {
+      this.effects.addArc(caster.x, caster.y, dir, skill.range, skill.effect.arc, skill.effect.color);
+    }
     return true;
   }
 
@@ -140,6 +143,7 @@ export class SkillSystem {
     // Gây sát thương ngay từ vị trí cũ để knockback đẩy địch ra xa khỏi hướng lao tới
     this.hit(caster, target, skill);
 
+    this.effects.playSkill?.(skill, { x: start.x, y: start.y, radius: caster.radius, facing: dir }, { dir });
     this.effects.addTrail(start.x, start.y, endX, endY, skill.effect.color);
     this.effects.addRing(target.x, target.y, 46, skill.effect.color, 0.3);
     return true;
@@ -151,6 +155,7 @@ export class SkillSystem {
       const d = distance(caster.x, caster.y, enemy.x, enemy.y);
       if (d - enemy.radius <= skill.range) this.hit(caster, enemy, skill);
     }
+    this.effects.playSkill?.(skill, caster);
     this.effects.addRing(caster.x, caster.y, skill.range, skill.effect.color);
     return true;
   }

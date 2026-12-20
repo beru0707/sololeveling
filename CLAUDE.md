@@ -26,17 +26,18 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 ```
 src/
   main.js                  đăng ký scene, tải ảnh, chạy game
-  core/      Game, GameLoop, SceneManager, InputManager, AssetManager
+  core/      Game, GameLoop, SceneManager, InputManager, AssetManager, Settings (thiết lập người chơi trong localStorage)
   scenes/    MenuScene, HubScene (Sảnh Quân Vương), TowerScene, BattleScene, ResultScene, InventoryScene (màn Nhân vật),
              ShadowScene (Kho quân bóng), ChallengeScene (Thử thách), ModeBattleScene (kế thừa BattleScene)
   entities/  Entity, Player, Monster, Boss, ShadowSoldier, TrainingDummy
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
              TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
-             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem, ForgeSystem, QuestSystem
+             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem, ForgeSystem, QuestSystem, PixelFxSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, shadowData, hubData, forgeData, ascensionData, questData, assetManifest
+             progressionData, equipmentData, shadowData, hubData, forgeData, ascensionData, questData, pixelFxData, assetManifest
   ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), HubArt (vẽ Sảnh), telegraph (canvas)
   utils/     MathUtils, RandomUtils, CollisionUtils
+  vendor/pixelfx/  bản sao thư viện pixelfx (MIT) + các hiệu ứng đang dùng; KHÔNG sửa tay, xem README ở đó
 tests/       *.test.js (node:test)
 css/         style.css, game-ui.css
 ```
@@ -175,6 +176,16 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - UI: ô minh họa tầng ở `TowerScene` hiện ảnh boss (`.art-sprite`), thẻ Kho quân bóng hiện ảnh quân bóng (`.card-art`). Tầng 5 / 10 đổi tên thành "Hang Gấu Băng" / "Tổ Kiến Hắc Giáp".
 - Test: `tests/creatures.test.js` (8), sửa 5 chỗ trong `flow.test.js` / `tower.test.js` từ `orc_warlord` sang `frost_bear` ở tầng 5. 280 test pass; đã chụp Chromium 1280x720 trận tầng 5 / 10 / 15, màn Tháp, Kho quân bóng, Sảnh (quân bóng đi theo), không lỗi console. Chưa có animation (ảnh tĩnh, chỉ lật theo hướng nhìn).
 
+## Hiệu ứng pixel art từ thư viện pixelfx (2026-12-20)
+
+- Nguồn: https://github.com/patch-gg/pixelfx (MIT, commit 5294518). Bản sao nằm ở `src/vendor/pixelfx/` (`core/` nguyên vẹn, `fx/` chỉ 9 hiệu ứng đang dùng, kèm LICENSE + NOTICE.md; README ở đó nói cách thêm hiệu ứng). Game vẫn không cần bước build hay gói ngoài.
+- `data/pixelFxData.js`: toàn bộ ánh xạ là dữ liệu. `PIXEL_FX` (id -> module, tuỳ chọn, lớp `front` / `behind`), `PIXEL_FX_EVENTS` (trúng đòn thường / chí mạng / bị đánh, địch gục, Arise thành công, boss đập diện rộng), `PIXEL_FX_SKILLS` (Đánh thường -> `sword-slash`, Chém -> `double-slash`, Đột kích bóng -> `thrust`, Bùng nổ bóng -> `mana-burst`; Lướt và Arise giữ vệt cũ). Một điểm ảnh pixelfx = `PIXEL_SCALE` (2) điểm ảnh game. Màu theo tông bóng tím của game.
+- `PixelFxSystem` (chỉ vẽ, không logic): mỗi hiệu ứng có khung điểm ảnh riêng, dựng thành ảnh rồi phóng bằng `imageSmoothingEnabled = false`; chân hiệu ứng đặt ở bàn chân thực thể (`y + radius`); hướng đánh -> lật trái/phải và nghiêng tối đa `maxTilt`; tối đa `MAX_PIXEL_FX` (24) cùng lúc (vượt thì bỏ cái cũ nhất); bề mặt vẽ tái sử dụng; không có DOM (test Node) thì chỉ cập nhật, bỏ qua vẽ.
+- `EffectSystem` có thêm `pixel`, `playSkill` (trả về true khi hiệu ứng pixel **thay** vệt vẽ bằng code, nơi gọi bỏ vệt cũ; tắt hiệu ứng pixel thì vệt cũ tự trở lại), `addHit`, `addDeath`, `addSummon`, `addBossSlam`, `renderBehind` (cổng Arise và sóng đất vẽ dưới chân thực thể: `BattleScene.render` gọi trước khi vẽ thực thể). Số sát thương, chữ bay, vòng cảnh báo đòn của boss và vòng sóng Bùng nổ bóng (chỉ tầm đánh thật) vẫn là hiệu ứng cũ.
+- Cài đặt: menu có công tắc "Hiệu ứng chiến đấu pixel" (`pixelFx`, mặc định bật). Thiết lập nay nằm ở `core/Settings.js` (MenuScene dùng chung, có bản sao trong bộ nhớ nên đọc mỗi lần trúng đòn không chạm localStorage).
+- Không dùng hiệu ứng pixelfx có `meta.actor` vẽ lên thân người (status, aura, death có hình nhân): chúng vẽ nhân vật mẫu xám của pixelfx. Muốn thêm hiệu ứng: copy file (cùng `_lib.js` của nhóm) vào `vendor/pixelfx/fx/<nhóm>/`, import ở `pixelFxData.js`, thêm vào test danh mục (`tests/pixelfx.test.js` tự kiểm mọi mục chạy hết thời lượng).
+- Đã chụp Chromium thật (sàn trận tầng 2, người chơi + sói + goblin): vệt chém, tia trúng đòn thường / chí mạng / bị đánh, nổ mana, thrust, cổng Arise, khói tan, sóng đất đều hiện đúng chỗ, không lỗi console. Chưa chơi thử bằng tay (cảm giác nhịp, mật độ hiệu ứng khi đại quân đông, FPS máy yếu).
+
 ## Việc tiếp theo
 
 00. Giai đoạn 3 đã xong (cần chơi thử và cân bằng giá / tỉ lệ đá, tái rèn, thưởng nhiệm vụ). Chưa có: đá từ chế độ Thử thách, nhiệm vụ tuần. Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
@@ -229,3 +240,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-19 (goblin 90%)**: Người dùng yêu cầu thu nhỏ goblin còn 90%. `goblin` trong `CREATURE_SPRITES`: height 60 -> 54, walk 66.2 -> 59.6 (footDrop 1.6 -> 1.4), attack 71.2 -> 64.1 (chỉ đổi hình vẽ, không đổi chỉ số / vùng va chạm).
 - **2026-12-19 (nhịp bước theo tốc độ thật)**: Người dùng báo khi tăng tốc thì khung ảnh bị lệch, di chuyển không chân thật (chân trượt). Nguyên nhân: nhịp phát bảng đi bộ cố định theo `fps`, trong khi quân bóng đuổi kịp chạy x1.5 (`CATCH_UP_BOOST`), quái bị đẩy lùi, người chơi lướt / né (x3 SPD) vẫn phát cùng nhịp. `trackWalk` giờ cộng `walkTime` theo `walkRate = tốc độ thật / entity.speed` (kẹp 0.4..2); `Player` nhân nhịp theo tốc độ lướt (`forcedMove.speed / spd`) hoặc né (kẹp tối đa 2). `fps` trong `CREATURE_SPRITES` được chỉnh cho tốc độ gốc. 1 test mới, 303 test pass; chưa chơi thử bằng tay.
 - **2026-12-19 (đổi tốc độ gốc)**: Người dùng chỉ định tốc độ gốc (px/giây): Sung Jin-Woo 160 -> 150 (`PLAYER_BASE.spd`), lính bóng Tanker 105 -> 90, Sát thương 120 -> 115, Sát thủ 165 -> 150, Pháp sư 105 -> 90 (`SHADOW_ROLES`), Goblin 90 -> 80, Sói 170 -> 155 (`MONSTERS`). Nhịp bước đi bộ tự theo tốc độ gốc mới (`walkRate`). Né vẫn nhân 3 theo SPD nên chậm theo. 303 test pass.
+- **2026-12-20 (dùng repo hiệu ứng pixelfx)**: Người dùng gửi repo patch-gg/pixelfx và yêu cầu dùng cho game. Nhánh `feature/pixelfx-effects`. Nhúng thư viện (vendor, MIT), thêm `PixelFxSystem` + `pixelFxData.js`, nối vào `EffectSystem` / `SkillSystem` / `BattleScene` / `HubScene`, công tắc trong Cài đặt (`core/Settings.js`). 15 test mới trong `tests/pixelfx.test.js`, tổng 318 pass; đã chụp Chromium; chưa chơi thử bằng tay. Việc kế tiếp gợi ý: chơi thử xem hiệu ứng nào rối mắt (đổi bảng dữ liệu là xong), thêm hiệu ứng cho Lướt / Arise khi thành công / lên cấp, hiệu ứng cho Sảnh.

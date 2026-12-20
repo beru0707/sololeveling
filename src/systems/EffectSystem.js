@@ -1,13 +1,69 @@
 // Hiệu ứng thị giác tạm thời: vệt chém, vòng nổ, vệt lướt và chữ sát thương bay lên.
 // Không chứa logic chiến đấu; chỉ được SkillSystem và scene thêm vào để vẽ.
+// Hiệu ứng pixel art (thư viện pixelfx) do `pixel` (PixelFxSystem) phát; bảng sự kiện -> hiệu ứng ở data/pixelFxData.js.
+
+import { PixelFxSystem } from './PixelFxSystem.js';
+import { PIXEL_FX_EVENTS, PIXEL_FX_SKILLS, PIXEL_SCALE } from '../data/pixelFxData.js';
+
+const DEFAULT_HIT_HEIGHT = 40; // px: độ cao điểm trúng khi thực thể không khai báo chiều cao
+const BOSS_SLAM_REACH = { min: 36, max: 110 }; // Tầm đập của hiệu ứng, tính bằng điểm ảnh pixelfx
 
 export class EffectSystem {
-  constructor() {
+  constructor(pixelOptions) {
     this.effects = [];
+    this.pixel = new PixelFxSystem(pixelOptions);
   }
 
   clear() {
     this.effects.length = 0;
+    this.pixel.clear();
+  }
+
+  // ---- Hiệu ứng pixel art (pixelfx) ----
+
+  /**
+   * Phát hiệu ứng của kỹ năng nếu bảng PIXEL_FX_SKILLS có và hiệu ứng pixel đang bật.
+   * Trả về true khi hiệu ứng pixel thay cho vệt vẽ bằng code (nơi gọi bỏ vệt cũ); false thì vẽ vệt cũ như trước.
+   */
+  playSkill(skill, caster, { dir = null } = {}) {
+    const mapping = PIXEL_FX_SKILLS[skill.id];
+    if (!mapping || !this.pixel.canPlay(mapping.fx)) return false;
+    this.pixel.play(mapping.fx, caster.x, caster.y + caster.radius, { dir: dir ?? caster.facing });
+    return mapping.replaces;
+  }
+
+  /** Tia trúng đòn tại `target`, hướng từ `from` (kẻ đánh). `hostile` = phe ta bị đánh. */
+  addHit(target, { from = null, crit = false, hostile = false } = {}) {
+    const id = hostile ? PIXEL_FX_EVENTS.hurt : crit ? PIXEL_FX_EVENTS.crit : PIXEL_FX_EVENTS.hit;
+    if (!this.pixel.canPlay(id)) return;
+    let dir = null;
+    if (from) {
+      const length = Math.hypot(target.x - from.x, target.y - from.y);
+      if (length > 0.001) dir = { x: (target.x - from.x) / length, y: (target.y - from.y) / length };
+    }
+    const bodyHeight = target.topExtent != null ? target.topExtent + target.radius : DEFAULT_HIT_HEIGHT * 2;
+    this.pixel.play(id, target.x, target.y + target.radius, { dir, height: bodyHeight * 0.5 });
+  }
+
+  /** Khói tan khi địch gục. */
+  addDeath(target) {
+    this.pixel.play(PIXEL_FX_EVENTS.kill, target.x, target.y + target.radius);
+  }
+
+  /** Cổng bóng mở dưới chân quân vừa được Arise (vẽ dưới nhân vật). */
+  addSummon(x, y) {
+    this.pixel.play(PIXEL_FX_EVENTS.arise, x, y);
+  }
+
+  /** Đòn đập diện rộng của boss: sóng đất bung ra theo bán kính `radius` (px game). */
+  addBossSlam(x, y, radius) {
+    const reach = Math.max(BOSS_SLAM_REACH.min, Math.min(BOSS_SLAM_REACH.max, Math.round(radius / PIXEL_SCALE)));
+    this.pixel.play(PIXEL_FX_EVENTS.bossSlam, x, y, { options: { reach } });
+  }
+
+  /** Hiệu ứng pixel nằm dưới chân nhân vật (cổng Arise, sóng đất). Gọi trước khi vẽ thực thể. */
+  renderBehind(ctx) {
+    this.pixel.render(ctx, 'behind');
   }
 
   /** Vệt chém hình quạt. `dir` là vector đơn vị, `arcDeg` là góc quạt (độ). */
@@ -37,9 +93,11 @@ export class EffectSystem {
   update(deltaTime) {
     for (const effect of this.effects) effect.age += deltaTime;
     this.effects = this.effects.filter((effect) => effect.age < effect.life);
+    this.pixel.update(deltaTime);
   }
 
   render(ctx) {
+    this.pixel.render(ctx, 'front');
     for (const effect of this.effects) {
       const progress = effect.age / effect.life;
       ctx.save();
