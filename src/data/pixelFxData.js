@@ -16,6 +16,10 @@ import * as poof from '../vendor/pixelfx/fx/spawn/poof.js';
 /** Một điểm ảnh pixelfx to bằng bấy nhiêu điểm ảnh của game (nhân vật 78 px ~ nhân vật mẫu 38 px của pixelfx). */
 export const PIXEL_SCALE = 2;
 
+/** Tia trúng đòn và khói địch gục nhỏ hơn cỡ chuẩn (người dùng yêu cầu 2026-12-20; chuẩn là PIXEL_SCALE = 2). */
+const HIT_SCALE = 1.25;
+const DEATH_SCALE = 1.25;
+
 /** Số hiệu ứng pixel sống cùng lúc tối đa; vượt thì bỏ cái cũ nhất (giữ game mượt trên máy yếu). */
 export const MAX_PIXEL_FX = 24;
 
@@ -26,18 +30,19 @@ const ASH_RAMP = ['#0c0718', '#171030', '#271a4d', '#3a2870', '#55409a', '#7d68c
 
 /**
  * Mỗi mục: module (file pixelfx), options (ghi đè mặc định), layer ('front' = trước nhân vật,
- * 'behind' = dưới chân nhân vật), maxTilt (độ nghiêng tối đa theo hướng đánh, radian; 0 = chỉ lật trái/phải).
+ * 'behind' = dưới chân nhân vật), maxTilt (độ nghiêng tối đa theo hướng đánh, radian; 0 = chỉ lật trái/phải),
+ * scale (điểm ảnh game cho mỗi điểm ảnh pixelfx; bỏ trống = PIXEL_SCALE; nhỏ hơn = hiệu ứng nhỏ lại, giữ nguyên hình).
  */
 export const PIXEL_FX = {
   slash_light: { module: swordSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, radius: 32 }, layer: 'front', maxTilt: 0.4 },
   slash_heavy: { module: doubleSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS }, layer: 'front', maxTilt: 0.4 },
   thrust: { module: thrust, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, reach: 70 }, layer: 'front', maxTilt: 0.3 },
-  hit_spark: { module: hitSpark, options: { palette: SHADOW_RAMP }, layer: 'front', aimOption: 'aim', heightOption: 'height' },
-  hit_spark_hurt: { module: hitSpark, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height' },
-  crit_hit: { module: critHit, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height' },
+  hit_spark: { module: hitSpark, options: { palette: SHADOW_RAMP }, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
+  hit_spark_hurt: { module: hitSpark, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
+  crit_hit: { module: critHit, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
   mana_burst: { module: manaBurst, options: {}, layer: 'front', maxTilt: 0 },
   summon_portal: { module: spawnPortal, options: {}, layer: 'behind', maxTilt: 0 },
-  death_puff: { module: poof, options: { palette: ASH_RAMP }, layer: 'front', maxTilt: 0 },
+  death_puff: { module: poof, options: { palette: ASH_RAMP }, layer: 'front', maxTilt: 0, scale: DEATH_SCALE },
   ground_slam: { module: groundSlam, options: {}, layer: 'behind', maxTilt: 0 },
 };
 

@@ -82,10 +82,14 @@ test('pixelfx: vẽ phóng đúng PIXEL_SCALE, đặt chân hiệu ứng tại v
   assert.equal(ctx.calls.length, 1);
   const [, dx, dy, dw, dh] = ctx.calls[0];
   const { geometry } = instance;
-  assert.equal(dw, geometry.w * PIXEL_SCALE);
-  assert.equal(dh, geometry.h * PIXEL_SCALE);
-  assert.equal(dx + geometry.ox * PIXEL_SCALE, 400);
-  assert.equal(dy + geometry.oy * PIXEL_SCALE, 250);
+  const scale = PIXEL_FX.hit_spark.scale ?? PIXEL_SCALE;
+  assert.equal(dw, geometry.w * scale);
+  assert.equal(dh, geometry.h * scale);
+  assert.equal(dx + geometry.ox * scale, 400);
+  assert.equal(dy + geometry.oy * scale, 250);
+  // Tia trúng đòn và khói địch gục nhỏ hơn cỡ chuẩn, các hiệu ứng khác giữ cỡ chuẩn
+  for (const id of ['hit_spark', 'hit_spark_hurt', 'crit_hit', 'death_puff']) assert.ok(PIXEL_FX[id].scale < PIXEL_SCALE, id);
+  assert.equal(PIXEL_FX.slash_light.scale ?? PIXEL_SCALE, PIXEL_SCALE);
 });
 
 test('pixelfx: chỉ vẽ đúng lớp (trước / dưới chân nhân vật)', () => {
