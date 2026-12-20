@@ -90,7 +90,8 @@ export class PixelFxSystem {
     const geometry = frameGeometry(meta, rotated);
     const own = { ...entry.options, ...options };
     if (entry.aimOption && dir) own[entry.aimOption] = Math.max(-0.6, Math.min(0.6, aim));
-    if (entry.heightOption && height != null) own[entry.heightOption] = Math.max(6, Math.round(height / PIXEL_SCALE));
+    const scale = entry.scale ?? PIXEL_SCALE;
+    if (entry.heightOption && height != null) own[entry.heightOption] = Math.max(6, Math.round(height / scale));
 
     const fx = createFx(entry.module, {
       ...own,
@@ -103,6 +104,7 @@ export class PixelFxSystem {
     const instance = {
       id,
       layer: entry.layer ?? 'front',
+      scale,
       x,
       y,
       geometry,
@@ -136,10 +138,10 @@ export class PixelFxSystem {
       const { geometry } = instance;
       ctx.drawImage(
         surface.canvas,
-        instance.x - geometry.ox * PIXEL_SCALE,
-        instance.y - geometry.oy * PIXEL_SCALE,
-        geometry.w * PIXEL_SCALE,
-        geometry.h * PIXEL_SCALE,
+        instance.x - geometry.ox * instance.scale,
+        instance.y - geometry.oy * instance.scale,
+        geometry.w * instance.scale,
+        geometry.h * instance.scale,
       );
     }
     ctx.restore();
