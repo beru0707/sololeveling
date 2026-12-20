@@ -7,6 +7,7 @@ import { TOTAL_FLOORS } from '../data/towerData.js';
 import { MAX_SHADOW_STORAGE } from '../data/shadowData.js';
 import { monarchTitle } from '../data/progressionData.js';
 import { PLAYER_PORTRAIT } from '../data/assetManifest.js';
+import { readSettings, writeSettings } from '../core/Settings.js';
 
 const LOAD_MESSAGES = {
   corrupt: 'Dữ liệu lưu bị hỏng nên không tải được (đã giữ lại bản sao dự phòng).',
@@ -14,7 +15,6 @@ const LOAD_MESSAGES = {
   unavailable: 'Trình duyệt không cho phép lưu: tiến trình sẽ mất khi đóng trang.',
 };
 
-const SETTINGS_KEY = 'shadow-tower-settings';
 const SLOT_LABEL = 'Hồ sơ #1';
 const VERSION_LABEL = 'Phiên bản 0.1.0';
 
@@ -36,24 +36,6 @@ const ICONS = {
   sword: '<svg class="btn-icon sword" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 2.3 21 3l-.4 6.2-7.7 7.7-1.8-1.8L18.8 7.4 15.6 4.2zM3.3 17.7l3-3 1.4 1.4-1 1 2.6 2.6-1.4 1.4-2.6-2.6-1 1zM5.4 14.6 9.4 18.6l-2.9 2.9-4-4z"/></svg>',
   helmet: '<svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4 5.6 4 10v7l3 3h3v-5H8v-3h8v3h-2v5h3l3-3v-7c0-4.4-3.6-8-8-8z"/></svg>',
 };
-
-function readSettings() {
-  const defaults = { effects: true };
-  try {
-    const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
-    return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
-  } catch {
-    return defaults;
-  }
-}
-
-function writeSettings(settings) {
-  try {
-    globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    // Không lưu được thì bỏ qua: thiết lập chỉ có hiệu lực trong phiên này
-  }
-}
 
 export class MenuScene {
   constructor(game) {
@@ -113,8 +95,9 @@ export class MenuScene {
       this.refresh();
       return;
     }
-    if (action === 'toggle-effects') {
-      this.settings.effects = !this.settings.effects;
+    if (action === 'toggle-effects' || action === 'toggle-pixelfx') {
+      const key = action === 'toggle-effects' ? 'effects' : 'pixelFx';
+      this.settings[key] = !this.settings[key];
       writeSettings(this.settings);
       this.refresh();
       return;
@@ -160,6 +143,7 @@ export class MenuScene {
     if (!this.modal) return '';
     if (this.modal === 'settings') {
       const on = this.settings.effects;
+      const pixelOn = this.settings.pixelFx;
       return `
         <div class="menu-modal" role="dialog" aria-label="Cài đặt">
           <div class="modal-window">
@@ -167,6 +151,10 @@ export class MenuScene {
             <div class="setting-row">
               <span>Hiệu ứng nền (khói mana, bụi sáng)<small>Tắt để game nhẹ hơn trên máy yếu.</small></span>
               <button class="toggle ${on ? 'on' : ''}" data-action="toggle-effects" aria-pressed="${on}">${on ? 'BẬT' : 'TẮT'}</button>
+            </div>
+            <div class="setting-row">
+              <span>Hiệu ứng chiến đấu pixel<small>Tia trúng đòn, vệt chém, cổng Arise (thư viện pixelfx). Tắt nếu game bị giật.</small></span>
+              <button class="toggle ${pixelOn ? 'on' : ''}" data-action="toggle-pixelfx" aria-pressed="${pixelOn}">${pixelOn ? 'BẬT' : 'TẮT'}</button>
             </div>
             <div class="setting-row disabled">
               <span>Âm lượng<small>Âm thanh sẽ có ở Phase 7 (Polish).</small></span>

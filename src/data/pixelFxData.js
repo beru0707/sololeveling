@@ -1,0 +1,63 @@
+// Danh mục hiệu ứng pixel art lấy từ thư viện pixelfx (src/vendor/pixelfx, giấy phép MIT).
+// Chỉ là dữ liệu: PixelFxSystem đọc bảng này để phát hiệu ứng, EffectSystem đọc PIXEL_FX_EVENTS /
+// PIXEL_FX_SKILLS để biết sự kiện nào gọi hiệu ứng nào. Muốn đổi hình một kỹ năng hay sự kiện: sửa bảng, không sửa code.
+// Muốn thêm hiệu ứng mới: copy file từ repo pixelfx vào src/vendor/pixelfx/fx/<nhóm>/ (xem README ở đó), import ở đây.
+
+import * as swordSlash from '../vendor/pixelfx/fx/melee/sword-slash.js';
+import * as doubleSlash from '../vendor/pixelfx/fx/melee/double-slash.js';
+import * as thrust from '../vendor/pixelfx/fx/melee/thrust.js';
+import * as hitSpark from '../vendor/pixelfx/fx/impacts/hit-spark.js';
+import * as critHit from '../vendor/pixelfx/fx/impacts/crit-hit.js';
+import * as groundSlam from '../vendor/pixelfx/fx/impacts/ground-slam.js';
+import * as manaBurst from '../vendor/pixelfx/fx/arcane/mana-burst.js';
+import * as spawnPortal from '../vendor/pixelfx/fx/spawn/spawn-portal.js';
+import * as poof from '../vendor/pixelfx/fx/spawn/poof.js';
+
+/** Một điểm ảnh pixelfx to bằng bấy nhiêu điểm ảnh của game (nhân vật 78 px ~ nhân vật mẫu 38 px của pixelfx). */
+export const PIXEL_SCALE = 2;
+
+/** Số hiệu ứng pixel sống cùng lúc tối đa; vượt thì bỏ cái cũ nhất (giữ game mượt trên máy yếu). */
+export const MAX_PIXEL_FX = 24;
+
+// Dải màu tối -> sáng theo tông bóng tím của game (thư viện tự co giãn nếu hiệu ứng cần số màu khác)
+const SHADOW_RAMP = ['#14082e', '#2d1466', '#5b2fb8', '#8b5cf6', '#b99cff', '#e6d9ff', '#ffffff'];
+const SHADOW_SPARKS = ['#ffffff', '#e6d9ff', '#b99cff', '#8b5cf6'];
+const ASH_RAMP = ['#0c0718', '#171030', '#271a4d', '#3a2870', '#55409a', '#7d68c4', '#c9b8f2'];
+
+/**
+ * Mỗi mục: module (file pixelfx), options (ghi đè mặc định), layer ('front' = trước nhân vật,
+ * 'behind' = dưới chân nhân vật), maxTilt (độ nghiêng tối đa theo hướng đánh, radian; 0 = chỉ lật trái/phải).
+ */
+export const PIXEL_FX = {
+  slash_light: { module: swordSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, radius: 32 }, layer: 'front', maxTilt: 0.4 },
+  slash_heavy: { module: doubleSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS }, layer: 'front', maxTilt: 0.4 },
+  thrust: { module: thrust, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, reach: 70 }, layer: 'front', maxTilt: 0.3 },
+  hit_spark: { module: hitSpark, options: { palette: SHADOW_RAMP }, layer: 'front', aimOption: 'aim', heightOption: 'height' },
+  hit_spark_hurt: { module: hitSpark, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height' },
+  crit_hit: { module: critHit, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height' },
+  mana_burst: { module: manaBurst, options: {}, layer: 'front', maxTilt: 0 },
+  summon_portal: { module: spawnPortal, options: {}, layer: 'behind', maxTilt: 0 },
+  death_puff: { module: poof, options: { palette: ASH_RAMP }, layer: 'front', maxTilt: 0 },
+  ground_slam: { module: groundSlam, options: {}, layer: 'behind', maxTilt: 0 },
+};
+
+/** Sự kiện chiến đấu -> hiệu ứng. */
+export const PIXEL_FX_EVENTS = {
+  hit: 'hit_spark', // Phe ta đánh trúng địch
+  crit: 'crit_hit', // Phe ta chí mạng
+  hurt: 'hit_spark_hurt', // Người chơi / quân bóng bị đánh
+  kill: 'death_puff', // Địch gục
+  arise: 'summon_portal', // Arise thành công, ở chỗ xác bóng
+  bossSlam: 'ground_slam', // Đòn đập diện rộng của boss
+};
+
+/**
+ * Kỹ năng -> hiệu ứng. `replaces`: thay vệt vẽ bằng code (vòng cung / vệt lướt / vòng sóng) khi hiệu ứng pixel bật;
+ * tắt hiệu ứng pixel trong Cài đặt thì vệt cũ tự trở lại.
+ */
+export const PIXEL_FX_SKILLS = {
+  basic_attack: { fx: 'slash_light', replaces: true },
+  slash: { fx: 'slash_heavy', replaces: true },
+  shadow_strike: { fx: 'thrust', replaces: false },
+  shadow_explosion: { fx: 'mana_burst', replaces: false },
+};

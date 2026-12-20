@@ -84,8 +84,9 @@ export class HubScene {
     this.effects.clear();
   }
 
-  handleCombatEvent({ target, damage, crit }) {
+  handleCombatEvent({ attacker, target, damage, crit }) {
     this.effects.addDamage(target.x, target.y - target.radius - 62, damage, { crit });
+    this.effects.addHit(target, { from: attacker, crit });
     if (target.isDummy) this.meter.record(damage, crit, this.time);
   }
 
