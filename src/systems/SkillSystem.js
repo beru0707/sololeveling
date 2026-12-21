@@ -114,6 +114,7 @@ export class SkillSystem {
     caster.facing = dir;
     caster.startForcedMove(normalize(endX - start.x, endY - start.y), length, skill.effect.duration);
     this.effects.addTrail(start.x, start.y, endX, endY, skill.effect.color);
+    this.effects.addDashDust?.(start, { x: endX, y: endY, radius: caster.radius });
     return true;
   }
 

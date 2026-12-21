@@ -8,6 +8,7 @@ import * as doubleSlash from '../vendor/pixelfx/fx/melee/double-slash.js';
 import * as thrust from '../vendor/pixelfx/fx/melee/thrust.js';
 import * as hitSpark from '../vendor/pixelfx/fx/impacts/hit-spark.js';
 import * as critHit from '../vendor/pixelfx/fx/impacts/crit-hit.js';
+import * as darkExplosion from '../vendor/pixelfx/fx/shadow/dark-explosion.js';
 import * as groundSlam from '../vendor/pixelfx/fx/impacts/ground-slam.js';
 import * as manaBurst from '../vendor/pixelfx/fx/arcane/mana-burst.js';
 import * as spawnPortal from '../vendor/pixelfx/fx/spawn/spawn-portal.js';
@@ -21,6 +22,8 @@ export const PIXEL_SCALE = 2;
 const SLASH_LIGHT_SCALE = 1.5;
 const SLASH_LIGHT_FORWARD = 16;
 const SLASH_HEAVY_SCALE = 1.2;
+const BOSS_DEATH_SCALE = 1.4; // vụ nổ bóng tối khi boss gục (nguyên cỡ pixelfx là 2)
+const DASH_DUST_SCALE = 1.1; // bụi nhỏ ở điểm xuất phát và điểm dừng của Lướt
 const HIT_SCALE = 1.25;
 const DEATH_SCALE = 1.25;
 
@@ -30,6 +33,7 @@ export const MAX_PIXEL_FX = 24;
 // Dải màu tối -> sáng theo tông bóng tím của game (thư viện tự co giãn nếu hiệu ứng cần số màu khác)
 const SHADOW_RAMP = ['#14082e', '#2d1466', '#5b2fb8', '#8b5cf6', '#b99cff', '#e6d9ff', '#ffffff'];
 const SHADOW_SPARKS = ['#ffffff', '#e6d9ff', '#b99cff', '#8b5cf6'];
+const DUST_RAMP = ['#0c0718', '#1c1438', '#33265e', '#4d3a88', '#6f58b0', '#9d89d6', '#d8cdf5'];
 const ASH_RAMP = ['#0c0718', '#171030', '#271a4d', '#3a2870', '#55409a', '#7d68c4', '#c9b8f2'];
 
 /**
@@ -46,6 +50,8 @@ export const PIXEL_FX = {
   crit_hit: { module: critHit, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
   mana_burst: { module: manaBurst, options: {}, layer: 'front', maxTilt: 0 },
   summon_portal: { module: spawnPortal, options: {}, layer: 'behind', maxTilt: 0 },
+  boss_death: { module: darkExplosion, options: {}, layer: 'front', maxTilt: 0, scale: BOSS_DEATH_SCALE },
+  dash_dust: { module: poof, options: { palette: DUST_RAMP }, layer: 'behind', maxTilt: 0, scale: DASH_DUST_SCALE },
   death_puff: { module: poof, options: { palette: ASH_RAMP }, layer: 'front', maxTilt: 0, scale: DEATH_SCALE },
   ground_slam: { module: groundSlam, options: {}, layer: 'behind', maxTilt: 0 },
 };
@@ -56,6 +62,8 @@ export const PIXEL_FX_EVENTS = {
   crit: 'crit_hit', // Phe ta chí mạng
   hurt: 'hit_spark_hurt', // Người chơi / quân bóng bị đánh
   kill: 'death_puff', // Địch gục
+  bossKill: 'boss_death', // Boss gục: vụ nổ bóng tối
+  dash: 'dash_dust', // Bụi ở hai đầu quãng Lướt
   arise: 'summon_portal', // Arise thành công, ở chỗ xác bóng
   bossSlam: 'ground_slam', // Đòn đập diện rộng của boss
 };
