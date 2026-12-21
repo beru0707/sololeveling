@@ -170,6 +170,16 @@ test('BattleScene.tryArise: bật tăng cường nhưng thiếu đá thì thử 
   assert.equal(scene.boost, false);
 });
 
+test('BattleScene.tryArise: cổng Arise pixel chỉ hiện khi thu phục boss đặc biệt, quái thường thì không', () => {
+  const { scene } = battleStub({ rng: () => 0 });
+  const portals = [];
+  scene.effects.addSummon = (x, y) => portals.push([x, y]);
+  scene.tryArise({ x: 0, y: 0, sourceId: 'goblin', name: 'Goblin', maxHp: 50, atk: 5, def: 1, attempt: 0, life: 7, lifeMax: 7 });
+  assert.equal(portals.length, 0);
+  scene.tryArise({ x: 0, y: 0, sourceId: 'orc_warlord', name: 'Gruum', maxHp: 500, atk: 40, def: 10, attempt: 0, life: 12, lifeMax: 12 });
+  assert.equal(portals.length, 1);
+});
+
 // ---------- Tái rèn ----------
 
 function forgeCtx(gold = 100000) {

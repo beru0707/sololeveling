@@ -272,7 +272,8 @@ export class BattleScene {
     if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
     if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y, this.game.assets));
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
-    this.effects.addSummon(corpse.x, corpse.y + 14);
+    // Cổng Arise pixel chỉ dành cho boss đặc biệt (nguồn `unique`); quái thường chỉ có vòng sáng và chữ
+    if (SHADOW_SOURCES[corpse.sourceId].unique) this.effects.addSummon(corpse.x, corpse.y + 14);
     this.effects.addText(corpse.x, corpse.y, `ARISE! ${stats.name} [${stats.rankName}]`, { color: '#d9b8ff', size: 18, life: 1.6 });
     if (replaced) this.effects.addText(corpse.x, corpse.y + 18, `Thế chỗ ${shadows.get(replaced)?.name ?? 'quân đã gục'}, quân cũ về kho hồi phục`, { color: '#e8c35a', size: 13, life: 1.8 });
     else if (!inSquad) this.effects.addText(corpse.x, corpse.y + 18, 'Đội hình đầy: đã cất vào kho', { color: '#e8c35a', size: 13, life: 1.6 });
