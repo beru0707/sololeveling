@@ -47,7 +47,15 @@ export class EffectSystem {
 
   /** Khói tan khi địch gục. */
   addDeath(target) {
-    this.pixel.play(PIXEL_FX_EVENTS.kill, target.x, target.y + target.radius);
+    const id = target.isBoss && this.pixel.canPlay(PIXEL_FX_EVENTS.bossKill) ? PIXEL_FX_EVENTS.bossKill : PIXEL_FX_EVENTS.kill;
+    this.pixel.play(id, target.x, target.y + target.radius);
+  }
+
+  /** Bụi ở điểm xuất phát và điểm dừng của quãng Lướt (vệt cũ vẫn giữ). */
+  addDashDust(from, to) {
+    if (!this.pixel.canPlay(PIXEL_FX_EVENTS.dash)) return;
+    this.pixel.play(PIXEL_FX_EVENTS.dash, from.x, from.y + (from.radius ?? 0));
+    this.pixel.play(PIXEL_FX_EVENTS.dash, to.x, to.y + (from.radius ?? 0));
   }
 
   /** Cổng bóng mở dưới chân quân vừa được Arise (vẽ dưới nhân vật). */

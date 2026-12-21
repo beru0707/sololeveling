@@ -272,3 +272,15 @@ test('pixelfx: bản sao thư viện đi kèm giấy phép MIT và ghi chú ngu�
     assert.ok(existsSync(new URL(`../src/vendor/pixelfx/${file}`, import.meta.url)), `thiếu ${file}`);
   }
 });
+
+test('EffectSystem: boss gục dùng vụ nổ bóng tối, quái thường dùng khói; Lướt thả bụi hai đầu', () => {
+  const effects = new EffectSystem({ pixel: { createSurface: fakeSurfaceFactory() } });
+  const ids = () => effects.pixel.instances.map((i) => i.id);
+  effects.addDeath({ x: 10, y: 10, radius: 10, isBoss: true });
+  effects.addDeath({ x: 20, y: 10, radius: 10 });
+  assert.deepEqual(ids(), ['boss_death', 'death_puff']);
+  effects.pixel.clear();
+  effects.addDashDust({ x: 0, y: 0, radius: 10 }, { x: 100, y: 0, radius: 10 });
+  assert.deepEqual(ids(), ['dash_dust', 'dash_dust']);
+});
+
