@@ -89,7 +89,19 @@ test('pixelfx: vẽ phóng đúng PIXEL_SCALE, đặt chân hiệu ứng tại v
   assert.equal(dy + geometry.oy * scale, 250);
   // Tia trúng đòn và khói địch gục nhỏ hơn cỡ chuẩn, các hiệu ứng khác giữ cỡ chuẩn
   for (const id of ['hit_spark', 'hit_spark_hurt', 'crit_hit', 'death_puff']) assert.ok(PIXEL_FX[id].scale < PIXEL_SCALE, id);
-  assert.equal(PIXEL_FX.slash_light.scale ?? PIXEL_SCALE, PIXEL_SCALE);
+  // Vệt chém nằm gọn trong tầm tay: nhỏ hơn cỡ chuẩn
+  for (const id of ['slash_light', 'slash_heavy']) assert.ok(PIXEL_FX[id].scale < PIXEL_SCALE, id);
+  assert.equal(PIXEL_FX.mana_burst.scale ?? PIXEL_SCALE, PIXEL_SCALE);
+});
+
+test('pixelfx: vệt chém dời ra trước mặt theo hướng nhìn (phải và trái đối xứng)', () => {
+  const fx = system();
+  const forward = PIXEL_FX.slash_light.forward;
+  assert.ok(forward > 0);
+  const right = fx.play('slash_light', 400, 250, { dir: { x: 1, y: 0 } });
+  const left = fx.play('slash_light', 400, 250, { dir: { x: -1, y: 0 } });
+  assert.equal(right.x, 400 + forward);
+  assert.equal(left.x, 400 - forward);
 });
 
 test('pixelfx: chỉ vẽ đúng lớp (trước / dưới chân nhân vật)', () => {
