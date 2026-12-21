@@ -105,7 +105,7 @@ export class PixelFxSystem {
       id,
       layer: entry.layer ?? 'front',
       scale,
-      x,
+      x: x + (flip ? -1 : 1) * (entry.forward ?? 0),
       y,
       geometry,
       fx,

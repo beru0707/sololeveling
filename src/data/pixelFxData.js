@@ -17,6 +17,10 @@ import * as poof from '../vendor/pixelfx/fx/spawn/poof.js';
 export const PIXEL_SCALE = 2;
 
 /** Tia trúng đòn và khói địch gục nhỏ hơn cỡ chuẩn (người dùng yêu cầu 2026-12-20; chuẩn là PIXEL_SCALE = 2). */
+// Vệt chém nằm gọn trong tầm tay nhân vật: thu nhỏ (scale) và dời ra trước mặt (forward, px game theo hướng nhìn)
+const SLASH_LIGHT_SCALE = 1.5;
+const SLASH_LIGHT_FORWARD = 16;
+const SLASH_HEAVY_SCALE = 1.2;
 const HIT_SCALE = 1.25;
 const DEATH_SCALE = 1.25;
 
@@ -34,8 +38,8 @@ const ASH_RAMP = ['#0c0718', '#171030', '#271a4d', '#3a2870', '#55409a', '#7d68c
  * scale (điểm ảnh game cho mỗi điểm ảnh pixelfx; bỏ trống = PIXEL_SCALE; nhỏ hơn = hiệu ứng nhỏ lại, giữ nguyên hình).
  */
 export const PIXEL_FX = {
-  slash_light: { module: swordSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, radius: 32 }, layer: 'front', maxTilt: 0.4 },
-  slash_heavy: { module: doubleSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS }, layer: 'front', maxTilt: 0.4 },
+  slash_light: { module: swordSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, radius: 28 }, layer: 'front', maxTilt: 0.4, scale: SLASH_LIGHT_SCALE, forward: SLASH_LIGHT_FORWARD },
+  slash_heavy: { module: doubleSlash, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS }, layer: 'front', maxTilt: 0.4, scale: SLASH_HEAVY_SCALE },
   thrust: { module: thrust, options: { palette: SHADOW_RAMP, sparks: SHADOW_SPARKS, reach: 70 }, layer: 'front', maxTilt: 0.3 },
   hit_spark: { module: hitSpark, options: { palette: SHADOW_RAMP }, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
   hit_spark_hurt: { module: hitSpark, options: {}, layer: 'front', aimOption: 'aim', heightOption: 'height', scale: HIT_SCALE },
