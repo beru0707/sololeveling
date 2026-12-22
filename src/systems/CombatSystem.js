@@ -3,6 +3,7 @@
 // Công thức: base = max(1, ATK - DEF × 0.5); nhân hệ số kỹ năng; chí mạng ×2.
 
 import { distance } from '../utils/MathUtils.js';
+import { StatusSystem } from './StatusSystem.js';
 
 export const CRIT_MULTIPLIER = 2;
 export const DEFENSE_FACTOR = 0.5;
@@ -12,12 +13,13 @@ export const HEAVY_HIT_MULTIPLIER = 1.5; // Từ mức này trở lên là đòn
 export class CombatSystem {
   /**
    * @param {{rng?: ()=>number, onEvent?: (event:object)=>void}} [options]
-   *   onEvent nhận { type: 'hit' | 'kill', attacker, target, damage, crit }
+   *   onEvent nhận { type: 'hit' | 'kill', attacker, target, damage, crit, status? } (status: id trạng thái / phản ứng gây ra sát thương)
    */
   constructor({ rng = Math.random, onEvent = () => {}, onDodge = () => {} } = {}) {
     this.rng = rng;
     this.onDodge = onDodge;
     this.onEvent = onEvent;
+    this.status = new StatusSystem(this, { rng });
   }
 
   static calculateDamage(atk, def, multiplier = 1, isCrit = false) {
@@ -78,7 +80,9 @@ export class CombatSystem {
     }
 
     const crit = this.rollCrit(attacker.crit ?? 0);
-    const damage = CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit);
+    const damage = Math.max(1, Math.round(
+      CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit) * this.status.damageTakenMultiplier(target),
+    ));
 
     target.hp = Math.max(0, target.hp - damage);
     target.hitFlash = 0.12;
@@ -90,6 +94,24 @@ export class CombatSystem {
     else target.onHit({ heavy: multiplier >= HEAVY_HIT_MULTIPLIER });
 
     this.onEvent({ type: killed ? 'kill' : 'hit', attacker, target, damage, crit });
+    // Gây trạng thái sau khi đòn trúng (kỹ năng / chiêu truyền `inflicts` riêng, không có thì dùng của kẻ tấn công)
+    const inflicts = options.inflicts ?? attacker.inflicts;
+    if (!killed && inflicts?.length) this.status.inflictAll(target, inflicts, attacker);
     return { hit: true, damage, crit, killed };
+  }
+
+  /**
+   * Sát thương do trạng thái (theo thời gian hoặc phản ứng): bỏ qua giáp và thời gian bất tử, không chí mạng.
+   * Boss đang có lá chắn không nhận.
+   */
+  dealStatusDamage(target, amount, source, statusId) {
+    if (target.isDead || target.shielded) return { hit: false };
+    const damage = Math.max(1, Math.round(amount));
+    target.hp = Math.max(0, target.hp - damage);
+    target.hitFlash = 0.06;
+    const killed = target.hp === 0;
+    if (killed) target.die();
+    this.onEvent({ type: killed ? 'kill' : 'hit', attacker: source, target, damage, crit: false, status: statusId });
+    return { hit: true, damage, killed };
   }
 }

@@ -7,6 +7,8 @@
 //   lunge - lao tới mục tiêu gần nhất trong tầm và chém (range = tầm tìm mục tiêu)
 //   blast - nổ vòng tròn quanh người (range = bán kính)
 //   arise - thu phục xác bóng gần nhất trong tầm (range); không gây sát thương, có thể thất bại
+//
+// inflicts (tùy chọn): trạng thái gây lên mục tiêu trúng đòn, xem statusData.js. Ví dụ [{ status: 'slow', chance: 0.3, duration: 1.5 }].
 
 export const BASIC_ATTACK_ID = 'basic_attack';
 
@@ -38,6 +40,7 @@ export const SKILLS = {
     key: 'KeyK',
     animation: 'slash_arc',
     effect: { type: 'arc', arc: 140, color: '#a58bff' },
+    inflicts: [{ status: 'slow', chance: 0.3, duration: 1.5 }],
   },
   dash: {
     id: 'dash',
@@ -66,6 +69,7 @@ export const SKILLS = {
     key: 'KeyU',
     animation: 'shadow_lunge',
     effect: { type: 'lunge', duration: 0.1, color: '#6d4aff' },
+    inflicts: [{ status: 'mark', duration: 5 }],
   },
   shadow_explosion: {
     id: 'shadow_explosion',
@@ -80,6 +84,7 @@ export const SKILLS = {
     key: 'KeyI',
     animation: 'shadow_blast',
     effect: { type: 'blast', color: '#8b5cf6' },
+    inflicts: [{ status: 'stun', chance: 0.6, duration: 0.8 }, { status: 'burn' }], // Choáng lên mục tiêu có Dấu bóng sẽ gây phản ứng Bóng vỡ
   },
   arise: {
     id: 'arise',

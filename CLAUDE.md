@@ -8,7 +8,7 @@ Game 2D Action RPG leo tháp lấy cảm hứng từ Solo Leveling. HTML5 Canvas
 
 - Giao diện chữ: **tiếng Việt**.
 - Điều khiển (bàn phím, ưu tiên desktop): WASD/mũi tên di chuyển, Space né, J đánh thường, K/L/U/I kỹ năng, R Arise (thu phục xác quái), Q bật trích xuất tăng cường (tốn Đá Bóng Tối, cho lần Arise kế), Esc thoát trận, C mở màn Nhân vật, V mở Kho quân bóng, T mở Thử thách (ở tháp).
-- Chạy thử: `npm run dev` (http://localhost:8080). Test: `npm test` (node --test, không cần cài gói nào).
+- Chạy thử: `npm run dev` (http://localhost:8080). Test: `npm test` (node --test, không cần cài gói nào). Cân bằng: `npm run sim` (mô hình kỳ vọng, xem nhật ký 2026-12-22).
 
 ## Quy tắc bất di bất dịch
 
@@ -32,10 +32,11 @@ src/
   entities/  Entity, Player, Monster, Boss, ShadowSoldier, TrainingDummy
   systems/   CombatSystem, SkillSystem, EnemyAISystem, BossAISystem, EffectSystem,
              TowerSystem, ProgressionSystem, InventorySystem, EquipmentSystem, SaveSystem,
-             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem, ForgeSystem, QuestSystem, PixelFxSystem
+             ShadowSystem, ShadowAISystem, ExpeditionSystem, ModeSystem, HubSystem, ForgeSystem, QuestSystem, PixelFxSystem, StatusSystem
   data/      playerData, monsterData, bossData, skillData, towerData,
-             progressionData, equipmentData, shadowData, hubData, forgeData, ascensionData, questData, pixelFxData, assetManifest
-  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), HubArt (vẽ Sảnh), telegraph (canvas)
+             progressionData, equipmentData, shadowData, hubData, forgeData, ascensionData, questData, pixelFxData, statusData, assetManifest
+  ui/        HUD, HealthBar, SkillBar, Arena (sàn đấu), HubArt (vẽ Sảnh), telegraph (canvas), statusIcons
+scripts/     sim.js + balanceModel.js (mô hình cân bằng, `npm run sim`)
   utils/     MathUtils, RandomUtils, CollisionUtils
   vendor/pixelfx/  bản sao thư viện pixelfx (MIT) + các hiệu ứng đang dùng; KHÔNG sửa tay, xem README ở đó
 tests/       *.test.js (node:test)
@@ -186,7 +187,24 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Không dùng hiệu ứng pixelfx có `meta.actor` vẽ lên thân người (status, aura, death có hình nhân): chúng vẽ nhân vật mẫu xám của pixelfx. Muốn thêm hiệu ứng: copy file (cùng `_lib.js` của nhóm) vào `vendor/pixelfx/fx/<nhóm>/`, import ở `pixelFxData.js`, thêm vào test danh mục (`tests/pixelfx.test.js` tự kiểm mọi mục chạy hết thời lượng).
 - Đã chụp Chromium thật (sàn trận tầng 2, người chơi + sói + goblin): vệt chém, tia trúng đòn thường / chí mạng / bị đánh, nổ mana, thrust, cổng Arise, khói tan, sóng đất đều hiện đúng chỗ, không lỗi console. Chưa chơi thử bằng tay (cảm giác nhịp, mật độ hiệu ứng khi đại quân đông, FPS máy yếu).
 
+## Hệ trạng thái (2026-12-22)
+
+- Dữ liệu ở `src/data/statusData.js`: `STATUSES` (Bỏng, Độc: sát thương theo nhịp = `atkRatio` x ATK của nguồn, bỏ qua giáp; Làm chậm: `speedMultiplier`; Choáng: `stun`; Dấu bóng: `damageTakenMultiplier` 1.25), `REACTIONS` (Bóng vỡ: choáng lên mục tiêu có Dấu bóng -> tiêu hao dấu + nổ 1.5 x ATK; Nổ độc: bỏng lên mục tiêu có Độc -> nổ 1 x ATK), `STATUS_RULES.bossDurationScale` 0.4 (boss chịu trạng thái ngắn hơn).
+- Nguồn gây trạng thái chỉ khai báo `inflicts: [{ status, chance?, duration? }]` trong dữ liệu: kỹ năng (`skillData`), quái (`monsterData`, kèm `statusImmune`), chiêu boss (`bossData.patterns[...]`). Không có điều kiện riêng từng trạng thái trong code. Hiện có: Chém làm chậm 30%, Đột kích bóng gây Dấu bóng, Bùng nổ bóng choáng 60% + bỏng (nên Đột kích -> Bùng nổ có thể gây Bóng vỡ); bộ xương làm chậm 25% (miễn Độc), orc choáng 15%, hiệp sĩ bóng gây Dấu bóng 20%; boss gấu băng `frost_slam` làm chậm, kiến `venom_burst` gây độc, hiệp sĩ huyết giáp `blood_nova` gây bỏng. Hazard của boss chưa gây trạng thái.
+- `StatusSystem` (`CombatSystem.status`): `apply / inflictAll / update(entities, dt) / damageTakenMultiplier / clear`. `CombatSystem.dealDamage` nhân `damageTakenMultiplier` và gây `inflicts` sau khi đòn trúng mà chưa chết; `dealStatusDamage` là sát thương trạng thái (bỏ qua giáp và thời gian bất tử, không chí mạng, boss có lá chắn không nhận) và phát sự kiện có trường `status`. Mỗi khung `BattleScene` (trạng thái `playing`) gọi `combat.status.update` cho người chơi + quái + quân bóng; `update` ghi `entity.statusSpeed` và `entity.stunned`, các hệ thống đọc: `EnemyAISystem`, `BossAISystem`, `ShadowAISystem` (bỏ qua khi choáng, nhân tốc độ), `Player.update` (choáng: không đi / né; lướt đang dở vẫn chạy nốt), `SkillSystem.canUse` (choáng: không dùng kỹ năng). Choáng ngắt đòn quái thường đang gồng.
+- Hiển thị: `ui/statusIcons.js` (chấm màu + ký hiệu + vòng thời gian trên đầu thực thể), chữ / vòng sáng khi có phản ứng (`BattleScene.handleReaction`); sát thương trạng thái hiện số nhưng không có tia trúng đòn pixelfx. Chưa có hiệu ứng pixelfx riêng cho từng trạng thái, chưa có trạng thái ở Sảnh / HUD.
+- Trạng thái không lưu trong save (chỉ tồn tại trong trận). `scripts/balanceModel.js` chưa mô phỏng trạng thái.
+- Test: `tests/status.test.js` (13) + 1 test chạy trận thật trong `flow.test.js`. 338 test pass; chưa chụp trình duyệt thật, chưa chơi thử bằng tay (cần xem ký hiệu có dễ đọc không, và cân bằng: orc choáng 15% có thể khó chịu).
+
+## Cấp độ và nhánh kỹ năng (2026-12-22)
+
+- Dữ liệu ở `src/data/skillUpgradeData.js`: `SKILL_LEVELING` (cấp 1..5, chi phí điểm kỹ năng [1,2,2,3], `perLevel`: sát thương x1.1, hồi chiêu x0.95, MP x0.97; nhánh mở ở cấp 3 tốn 3 điểm; đổi nhánh `respecGold` 300 vàng, hoàn điểm đã tiêu) và `SKILL_BRANCHES` (mỗi kỹ năng 2 nhánh: Chém = quét / xuyên, Lướt = bóng / xé, Đột kích bóng = thợ săn / sát thủ, Bùng nổ bóng = rộng / nghiền). Nhánh là bộ chỉnh `mul` / `add` / `set` theo đường dẫn (vd `effect.arc`).
+- `SkillUpgradeSystem.resolveSkill(base, level, branch)` là hàm thuần (có cache WeakMap). `SkillSystem.getSkill(id, caster)` trả kỹ năng đã áp cấp / nhánh; `SkillBar` dùng cách gọi này. `ProgressionSystem` có `skillLevels` / `skillBranches` (`upgradeSkill`, `chooseBranch`, `respecSkills`), nằm trong `toData()` và `fromData` làm sạch giá trị sai nên **không tăng `SAVE_VERSION`**.
+- UI: màn Nhân vật (`InventoryScene.skillUpgradeHtml`) có nút nâng cấp, chọn nhánh, đổi nhánh. Mô hình cân bằng `npm run sim` có thêm `--branch` / `--upgrade`; tường ở tầng 41 không đổi dù có nâng kỹ năng.
+- Test: `tests/skillUpgrade.test.js` (8). 346 test pass; đã chụp Chromium màn Nhân vật không lỗi console; chưa chơi thử bằng tay.
+
 ## Việc tiếp theo
+
 
 00. Giai đoạn 3 đã xong (cần chơi thử và cân bằng giá / tỉ lệ đá, tái rèn, thưởng nhiệm vụ). Chưa có: đá từ chế độ Thử thách, nhiệm vụ tuần. Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
 0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
@@ -245,3 +263,6 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-21 (vệt chém trong tầm tay)**: Người dùng yêu cầu vệt chém nằm ngay tầm tay nhân vật và theo hướng nhìn. Thêm trường `forward` (px game dời ra trước mặt theo hướng nhìn, `PixelFxSystem.play`) và thu nhỏ `scale`: Đánh thường (`slash_light`) scale 1.5, bán kính 28, dời 16 px; Chém (`slash_heavy`) scale 1.2 (hằng `SLASH_*` trong `pixelFxData.js`). 319 test pass; chưa chụp trình duyệt, chưa chơi thử bằng tay.
 - **2026-12-21 (cổng Arise chỉ cho boss đặc biệt)**: Người dùng yêu cầu hiệu ứng Arise chỉ dành cho boss đặc biệt. Cổng pixel `summon_portal` (`addSummon` trong `BattleScene.tryArise`) chỉ phát khi nguồn xác có cờ `unique` trong `SHADOW_SOURCES`; quái thường vẫn có vòng sáng và chữ ARISE. Diễn giải do Claude chọn (hiệu ứng = cổng pixel). 1 test mới.
 - **2026-12-21 (vụ nổ boss gục, bụi Lướt)**: Người dùng nói "tiếp tục" sau gợi ý việc kế tiếp với pixelfx. Lên cấp chỉ xảy ra ở màn kết quả (HTML) và không có hiệu ứng pixelfx nào hợp cho Lướt (nhóm `moves` đều vẽ nhân vật mẫu), nên làm: `boss_death` (`shadow/dark-explosion`, scale 1.4, sự kiện `bossKill`; `addDeath` chọn theo `target.isBoss`) và `dash_dust` (`spawn/poof`, scale 1.1, sự kiện `dash`, `EffectSystem.addDashDust` gọi trong `castDash`, vệt Lướt cũ giữ nguyên). Thêm `vendor/pixelfx/fx/shadow/` (`_lib.js` + `dark-explosion.js`). Đã chụp Chromium; chưa chơi thử bằng tay (vụ nổ kéo dài ~3.8 s và có thể che xác boss lúc chờ Arise, cần xem trong trận thật).
+- **2026-12-22 (script mô phỏng cân bằng)**: Người dùng chọn nâng cấp hệ thống game, bước 1 là công cụ cân bằng. Thêm `scripts/balanceModel.js` (mô hình kỳ vọng đọc thẳng `towerData` / `monsterData` / `bossData` / `skillData` / `ProgressionSystem`, không mô phỏng từng khung hình) và `scripts/sim.js` (`npm run sim -- --floors 50 --engage 0.6 --hitRate 0.5 --safeRatio 0.7 --alloc atk=3,maxHp=2,def=2 --json`). Giả định: `engage` (tỉ lệ thời gian đánh trúng), `hitRate` (tỉ lệ đòn địch trúng người chơi), bỏ qua quân bóng, quái boss triệu hồi, lá chắn / hazard. Kết quả mặc định: kẹt ở tầng 41 (cấp 40, ~6.3h chơi), tầng 9 / 31..39 phải cày nhiều lần, tầng boss dễ hơn tầng thường rõ rệt (mô hình có thể đánh giá thấp boss). Chưa hiệu chỉnh `hitRate` / `engage` bằng chơi thật nên chỉ dùng so sánh tương đối. 3 test mới trong `tests/balanceModel.test.js`, 324 test pass.
+- **2026-12-22 (hệ trạng thái)**: Người dùng nói "tiếp tục" sau script mô phỏng; bước 2 của kế hoạch nâng cấp hệ thống. Thêm `statusData.js`, `StatusSystem`, `ui/statusIcons.js`, nối vào `CombatSystem` / các AI / `Player` / `SkillSystem` / `BattleScene`, dữ liệu `inflicts` cho 3 kỹ năng, 3 quái, 3 chiêu boss (xem mục "Hệ trạng thái"). 338 test pass. Việc kế tiếp theo kế hoạch: cấp độ và nhánh kỹ năng (dùng điểm kỹ năng đang dư), rồi rơi đồ ngẫu nhiên + bộ trang bị.
+- **2026-12-22 (cấp độ và nhánh kỹ năng)**: Người dùng nói "tiếp tục" sau hệ trạng thái; bước 3 của kế hoạch nâng cấp hệ thống. Thêm `skillUpgradeData.js`, `SkillUpgradeSystem`, nối vào `SkillSystem` / `ProgressionSystem` / `InventoryScene` / `SkillBar` (xem mục trên). 346 test pass. Việc kế tiếp theo kế hoạch: rơi đồ ngẫu nhiên + bộ trang bị, kỹ năng / lệnh cho quân bóng, cửa hàng vàng.

@@ -33,7 +33,7 @@ export class ShadowAISystem {
   }
 
   think(shadow, index, count, monsters, player, deltaTime, bounds) {
-    if (shadow.state === 'dead') return;
+    if (shadow.state === 'dead' || shadow.stunned) return;
 
     const target = this.findTarget(shadow, monsters);
     if (!target) {
@@ -104,8 +104,9 @@ export class ShadowAISystem {
   }
 
   move(shadow, dx, dy, speed, deltaTime, bounds) {
-    shadow.x += dx * speed * deltaTime;
-    shadow.y += dy * speed * deltaTime;
+    const actual = speed * shadow.statusSpeed;
+    shadow.x += dx * actual * deltaTime;
+    shadow.y += dy * actual * deltaTime;
     shadow.clampTo(bounds);
   }
 

@@ -4,6 +4,7 @@
 // windup: thời gian "gồng" trước khi đòn đánh trúng (người chơi có thể né trong lúc này).
 // sprite (tùy chọn): khóa trong CREATURE_SPRITES (assetManifest.js); thiếu thì vẽ hình tròn dự phòng.
 // stunTime: thời gian khựng khi bị trúng đòn. knockbackResist: nhân với lực đẩy nhận vào.
+// inflicts (tùy chọn): trạng thái gây lên mục tiêu khi đòn trúng; statusImmune: trạng thái miễn nhiễm (xem statusData.js).
 
 export const MONSTERS = {
   goblin: {
@@ -23,18 +24,21 @@ export const MONSTERS = {
     hp: 55, atk: 15, def: 3, expReward: 18, goldReward: 9,
     speed: 80, attackRange: 22, attackCooldown: 1.6, windup: 0.5, aggroRange: 300,
     radius: 13, stunTime: 0.14, knockbackResist: 1,
+    inflicts: [{ status: 'slow', chance: 0.25, duration: 1.5 }], statusImmune: ['poison'],
   },
   orc: {
     id: 'orc', name: 'Orc', color: '#5f7a3a',
     hp: 110, atk: 24, def: 5, expReward: 35, goldReward: 18,
     speed: 65, attackRange: 24, attackCooldown: 2.0, windup: 0.7, aggroRange: 300,
     radius: 20, stunTime: 0.06, knockbackResist: 0.5,
+    inflicts: [{ status: 'stun', chance: 0.15, duration: 0.6 }],
   },
   shadow_knight: {
     id: 'shadow_knight', name: 'Hiệp sĩ bóng', color: '#4a2f8f',
     hp: 125, atk: 24, def: 7, expReward: 55, goldReward: 30,
     speed: 105, attackRange: 24, attackCooldown: 1.3, windup: 0.5, aggroRange: 400,
     radius: 17, stunTime: 0.05, knockbackResist: 0.6,
+    inflicts: [{ status: 'mark', chance: 0.2, duration: 4 }],
   },
 };
 

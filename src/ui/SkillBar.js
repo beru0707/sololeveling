@@ -18,7 +18,7 @@ export function renderSkillBar(ctx, player, skills, centerX, topY, isUnlocked = 
   let x = centerX - totalWidth / 2;
 
   slotIds.forEach((skillId) => {
-    drawSlot(ctx, x, topY, skills.getSkill(skillId), player, skills, isUnlocked(skillId));
+    drawSlot(ctx, x, topY, skills.getSkill(skillId, player), player, skills, isUnlocked(skillId));
     x += SLOT_SIZE + SLOT_GAP;
   });
 }

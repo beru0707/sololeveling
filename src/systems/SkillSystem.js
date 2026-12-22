@@ -5,6 +5,7 @@
 // startForcedMove() (cho dash/lunge) và các thuộc tính chiến đấu mà CombatSystem đọc.
 
 import { SKILLS } from '../data/skillData.js';
+import { resolveSkill } from './SkillUpgradeSystem.js';
 import { pointInArc, distanceToSegment } from '../utils/CollisionUtils.js';
 import { clamp, distance, normalize } from '../utils/MathUtils.js';
 
@@ -24,8 +25,11 @@ export class SkillSystem {
     };
   }
 
-  getSkill(skillId) {
-    return this.skills[skillId] ?? null;
+  /** Kỹ năng gốc; có `caster` thì trả bản đã tính theo cấp và nhánh của người đó (skillLevels / skillBranches). */
+  getSkill(skillId, caster = null) {
+    const base = this.skills[skillId] ?? null;
+    if (!base || !caster) return base;
+    return resolveSkill(base, caster.skillLevels?.[skillId] ?? 1, caster.skillBranches?.[skillId] ?? null);
   }
 
   /** Giảm cooldown của người dùng kỹ năng. Gọi mỗi khung hình. */
@@ -38,14 +42,14 @@ export class SkillSystem {
 
   /** Phần cooldown còn lại 0..1 (1 = vừa dùng xong), để vẽ thanh kỹ năng. */
   getCooldownRatio(caster, skillId) {
-    const skill = this.getSkill(skillId);
+    const skill = this.getSkill(skillId, caster);
     if (!skill || skill.cooldown <= 0) return 0;
     return (caster.cooldowns[skillId] ?? 0) / skill.cooldown;
   }
 
   canUse(caster, skillId) {
-    const skill = this.getSkill(skillId);
-    if (!skill || caster.isDead) return false;
+    const skill = this.getSkill(skillId, caster);
+    if (!skill || caster.isDead || caster.stunned) return false;
     if ((caster.cooldowns[skillId] ?? 0) > 0) return false;
     return caster.mp >= skill.mpCost;
   }
@@ -58,7 +62,7 @@ export class SkillSystem {
    */
   use(caster, skillId, context) {
     if (!this.canUse(caster, skillId)) return false;
-    const skill = this.getSkill(skillId);
+    const skill = this.getSkill(skillId, caster);
     const handler = this.handlers[skill.effect.type];
     if (!handler) throw new Error(`Chưa hỗ trợ loại hiệu ứng kỹ năng: ${skill.effect.type}`);
 
@@ -75,6 +79,7 @@ export class SkillSystem {
       knockback: skill.knockback,
       fromX: caster.x,
       fromY: caster.y,
+      inflicts: skill.inflicts,
     });
   }
 

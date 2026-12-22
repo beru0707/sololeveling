@@ -3,7 +3,9 @@
 
 import { PROGRESSION, STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
 import { SLOTS, SLOT_NAMES, RARITIES, EQUIPMENT } from '../data/equipmentData.js';
-import { SKILLS } from '../data/skillData.js';
+import { SKILLS, SKILL_BAR } from '../data/skillData.js';
+import { SKILL_LEVELING } from '../data/skillUpgradeData.js';
+import { resolveSkill, isUpgradable, upgradeCost, getBranches, getBranch } from '../systems/SkillUpgradeSystem.js';
 import { getEnhanceInfo, enhanceItem, getReforgeInfo, reforgeItem, applyReforge } from '../systems/ForgeSystem.js';
 
 export class InventoryScene {
@@ -55,13 +57,19 @@ export class InventoryScene {
     this.panel = null;
   }
 
-  handleAction({ action, stat, skill, item, slot }) {
+  handleAction({ action, stat, skill, item, slot, branch }) {
     const { progression, equipment, shadows, scenes } = this.game;
     this.lastStat = null;
     this.message = '';
     if (action === 'stat') {
       if (progression.allocateStat(stat)) this.lastStat = stat;
     } else if (action === 'unlock') progression.unlockSkill(skill);
+    else if (action === 'skill_up') progression.upgradeSkill(skill);
+    else if (action === 'skill_branch') progression.chooseBranch(skill, branch);
+    else if (action === 'skill_respec') {
+      const refund = progression.respecSkills();
+      this.message = refund ? `Đã đặt lại kỹ năng, hoàn ${refund} điểm.` : 'Không thể đặt lại kỹ năng.';
+    }
     else if (action === 'equip') {
       // Món đang do quân bóng mang thì không mặc được; phải tháo ở Kho quân bóng trước
       if (shadows.getGearOwner(item)) return;
@@ -200,23 +208,50 @@ export class InventoryScene {
   }
 
   skillsHtml(progression) {
-    const rows = Object.entries(SKILL_UNLOCK_COST).map(([id, cost]) => {
-      const skill = SKILLS[id];
+    const rows = SKILL_BAR.map((id) => {
+      const cost = SKILL_UNLOCK_COST[id];
       const unlocked = progression.isSkillUnlocked(id);
-      const action = unlocked
+      const skill = resolveSkill(SKILLS[id], progression.getSkillLevel(id), progression.getSkillBranch(id));
+      const action = unlocked || cost === undefined
         ? '<small class="ok">✓ Đã mở</small>'
         : `<button class="menu-btn small" data-action="unlock" data-skill="${id}" ${progression.canUnlockSkill(id) ? '' : 'disabled'}>Mở (${cost} điểm)</button>`;
       return `<li class="skill-card" style="border-left-color:${skill.effect.color}">
         <div><span><kbd>${skill.key.replace('Key', '')}</kbd> <b>${skill.name}</b></span>${action}</div>
         <p>${skill.description}</p>
-        <small>${skill.mpCost} MP, hồi ${skill.cooldown} giây</small></li>`;
+        <small>${skill.damageMultiplier > 0 ? `Sát thương x${skill.damageMultiplier}, ` : ''}${skill.mpCost} MP, hồi ${skill.cooldown} giây</small>
+        ${progression.isSkillUnlocked(id) && isUpgradable(id) ? this.skillUpgradeHtml(progression, id) : ''}</li>`;
     });
+    const respec = progression.spentSkillPoints() > 0
+      ? `<button class="menu-btn small" data-action="skill_respec" ${progression.canRespecSkills() ? '' : 'disabled'}>Đặt lại kỹ năng (${SKILL_LEVELING.respecGold} vàng, hoàn ${progression.spentSkillPoints()} điểm)</button>`
+      : '';
     return `
       <div class="status-box">
         <h3>Kỹ năng</h3>
         <p>Điểm kỹ năng: <b class="exp">${progression.skillPoints}</b></p>
         <ul class="card-list">${rows.join('')}</ul>
+        ${respec}
       </div>`;
+  }
+
+  /** Cấp, nút nâng cấp và lựa chọn nhánh của một kỹ năng đã mở. */
+  skillUpgradeHtml(progression, id) {
+    const level = progression.getSkillLevel(id);
+    const cost = upgradeCost(id, level);
+    const up = cost === null
+      ? '<small class="ok">Cấp tối đa</small>'
+      : `<button class="menu-btn small" data-action="skill_up" data-skill="${id}" ${progression.canUpgradeSkill(id) ? '' : 'disabled'}>Nâng cấp (${cost} điểm)</button>`;
+    const chosen = getBranch(id, progression.getSkillBranch(id));
+    let branches = '';
+    if (chosen) {
+      branches = `<p class="skill-branch"><b>Nhánh: ${chosen.name}</b> - ${chosen.description}</p>`;
+    } else if (level >= SKILL_LEVELING.branchLevel) {
+      branches = `<div class="skill-branches">${getBranches(id).map((b) => `
+        <button class="menu-btn small" data-action="skill_branch" data-skill="${id}" data-branch="${b.id}" title="${b.description}" ${progression.canChooseBranch(id, b.id) ? '' : 'disabled'}>
+          ${b.name} (${SKILL_LEVELING.branchCost} điểm)<br><small>${b.description}</small></button>`).join('')}</div>`;
+    } else {
+      branches = `<small>Cấp ${SKILL_LEVELING.branchLevel}: chọn nhánh chuyên hóa.</small>`;
+    }
+    return `<div class="skill-upgrade"><span>Cấp <b>${level}/${SKILL_LEVELING.maxLevel}</b></span>${up}</div>${branches}`;
   }
 
   bagHtml(equipment) {

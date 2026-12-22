@@ -16,6 +16,8 @@ export class Player extends Entity {
     this.hitInvincibility = PLAYER_HIT_INVINCIBILITY;
 
     this.cooldowns = {}; // skillId -> giây còn lại (SkillSystem quản lý)
+    this.skillLevels = { ...(stats.skillLevels ?? {}) }; // skillId -> cấp (thiếu = 1), xem skillUpgradeData.js
+    this.skillBranches = { ...(stats.skillBranches ?? {}) }; // skillId -> id nhánh đã chọn
     this.dodgeTimeLeft = 0;
     this.dodgeCooldownLeft = 0;
     this.dodgeDirection = { x: 1, y: 0 };
@@ -89,6 +91,10 @@ export class Player extends Entity {
    */
   update(deltaTime, moveAxis, dodgePressed, bounds) {
     this.dodgeCooldownLeft = Math.max(0, this.dodgeCooldownLeft - deltaTime);
+    if (this.stunned) { // Choáng: không đi, không né (lướt đang dở vẫn chạy nốt)
+      moveAxis = { x: 0, y: 0 };
+      dodgePressed = false;
+    }
     this.mp = Math.min(this.stats.maxMp, this.mp + this.stats.mpRegen * deltaTime);
 
     if (this.isDead) {
@@ -125,12 +131,12 @@ export class Player extends Entity {
       if (move.time <= 1e-9) this.forcedMove = null;
     } else if (this.isDodging) {
       this.dodgeTimeLeft = Math.max(0, this.dodgeTimeLeft - deltaTime);
-      const speed = this.stats.spd * DODGE.speedMultiplier;
+      const speed = this.stats.spd * DODGE.speedMultiplier * this.statusSpeed;
       this.x += this.dodgeDirection.x * speed * deltaTime;
       this.y += this.dodgeDirection.y * speed * deltaTime;
     } else if (isMoving) {
-      this.x += dir.x * this.stats.spd * deltaTime;
-      this.y += dir.y * this.stats.spd * deltaTime;
+      this.x += dir.x * this.stats.spd * this.statusSpeed * deltaTime;
+      this.y += dir.y * this.stats.spd * this.statusSpeed * deltaTime;
     }
 
     // Knockback, bộ đếm bất tử và giữ nhân vật trong phòng

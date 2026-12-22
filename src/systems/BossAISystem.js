@@ -34,7 +34,7 @@ export class BossAISystem {
 
   update(boss, player, deltaTime, bounds) {
     boss.update(deltaTime, bounds);
-    if (boss.state === 'dead') return;
+    if (boss.state === 'dead' || boss.stunned) return;
 
     this.updatePhase(boss);
     for (const id of Object.keys(boss.patternCooldowns)) {
@@ -94,7 +94,7 @@ export class BossAISystem {
     }
     // Không có chiêu hợp lệ (hoặc đang nghỉ): áp sát người chơi, nhưng không dính sát vào
     if (dist > boss.radius + player.radius + 10) {
-      const speed = boss.speed * boss.phase.speedMultiplier;
+      const speed = boss.speed * boss.phase.speedMultiplier * boss.statusSpeed;
       boss.x += dir.x * speed * deltaTime;
       boss.y += dir.y * speed * deltaTime;
       boss.clampTo(bounds);
@@ -219,6 +219,7 @@ export class BossAISystem {
     return this.combat.dealDamage(boss, player, {
       multiplier: pattern.damageMultiplier ?? 1,
       knockback: pattern.knockback ?? 0,
+      inflicts: pattern.inflicts,
     });
   }
 

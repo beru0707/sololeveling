@@ -1677,3 +1677,30 @@ test('Boss unique: đã thu phục thì lần gặp sau boss gục không để 
   assert.ok(boss.isDead);
   assert.equal(scene.corpses.some((c) => c.sourceId === 'frost_bear'), false);
 });
+
+test('BattleScene: trạng thái chạy trong trận thật (bỏng giết quái, Dấu bóng + choáng gây phản ứng, vẽ biểu tượng không lỗi)', () => {
+  const env = makeGame();
+  const scene = new BattleScene(env.game);
+  scene.enter({ floor: 3 });
+  buffPlayer(scene);
+  const ctx = fakeCtx();
+  const burst = [];
+  const origEvent = scene.handleCombatEvent.bind(scene);
+  scene.handleCombatEvent = (event) => { if (event.status) burst.push(event); origEvent(event); };
+
+  for (let t = 0; t < 6 && scene.monsters.filter((m) => !m.isDead).length < 2; t += DT) scene.update(DT);
+  const [first, second] = scene.monsters.filter((m) => !m.isDead);
+  assert.ok(first && second);
+
+  scene.combat.status.apply(first, 'burn', { source: scene.player, duration: 10 });
+  first.hp = 2;
+  scene.combat.status.apply(second, 'mark', { source: scene.player });
+  scene.combat.status.apply(second, 'stun', { source: scene.player });
+  scene.render(ctx);
+  for (let t = 0; t < 2; t += DT) scene.update(DT);
+
+  assert.ok(first.isDead, 'bỏng đã kết liễu quái');
+  assert.ok(burst.some((e) => e.status === 'burn' && e.type === 'kill'));
+  assert.ok(burst.some((e) => e.status === 'shadow_shatter'), 'phản ứng Bóng vỡ');
+  assert.equal(scene.rewards.kills >= 1, true, 'quái chết vì bỏng vẫn tính kill và thưởng');
+});
