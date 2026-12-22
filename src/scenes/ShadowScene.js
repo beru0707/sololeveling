@@ -4,7 +4,7 @@
 import {
   SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS, SHADOW_RANKS, SHADOW_NAME_MAX, SQUAD_RULES, EVOLUTION_ITEMS, RANK_GROUPS,
 } from '../data/shadowData.js';
-import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+import { SLOTS, SLOT_NAMES, RARITIES } from '../data/equipmentData.js';
 import { STONE } from '../data/ascensionData.js';
 import { CREATURE_SPRITES } from '../data/assetManifest.js';
 
@@ -326,7 +326,7 @@ export class ShadowScene {
   gearHtml(record) {
     const { shadows, inventory, equipment } = this.game;
     const rows = SLOTS.map((slot) => {
-      const worn = record.gear[slot] ? EQUIPMENT[record.gear[slot]] : null;
+      const worn = record.gear[slot] ? inventory.getItem(record.gear[slot]) : null;
       const options = inventory.list(slot)
         .filter((item) => item.id !== record.gear[slot])
         .map((item) => {
@@ -334,7 +334,7 @@ export class ShadowScene {
           const blocked = equipment.isEquipped(item.id) ? 'Nhân vật đang mặc' : owner ? `${owner.name} đang mang` : '';
           return blocked
             ? `<small>${item.name} (${blocked})</small>`
-            : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}</button>`;
+            : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}${inventory.getLevel(item.id) ? ` +${inventory.getLevel(item.id)}` : ''}</button>`;
         });
       const current = worn
         ? `<span style="color:${RARITIES[worn.rarity].color}">${worn.name}</span> <small>${this.itemStats(worn)}</small>

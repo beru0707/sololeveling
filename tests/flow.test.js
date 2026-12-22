@@ -334,6 +334,7 @@ test('BattleScene: thắng tầng có trang bị -> vào túi đồ; thắng l�
   const env = makeGame();
   env.game.tower.highestUnlocked = 3;
   const scene = new BattleScene(env.game);
+  env.game.lootRng = () => 0.99; // không rơi đồ ngẫu nhiên trong test này
   scene.enter({ floor: 3 });
   scene.state = 'victory';
   scene.stateTimer = 0;

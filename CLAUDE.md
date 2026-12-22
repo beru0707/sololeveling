@@ -203,10 +203,19 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - UI: màn Nhân vật (`InventoryScene.skillUpgradeHtml`) có nút nâng cấp, chọn nhánh, đổi nhánh. Mô hình cân bằng `npm run sim` có thêm `--branch` / `--upgrade`; tường ở tầng 41 không đổi dù có nâng kỹ năng.
 - Test: `tests/skillUpgrade.test.js` (8). 346 test pass; đã chụp Chromium màn Nhân vật không lỗi console; chưa chơi thử bằng tay.
 
+## Đồ rơi ngẫu nhiên và bộ trang bị (2026-12-22)
+
+- 4 bộ (`SETS` trong `equipmentData.js`): Thợ Săn (Thường), Vệ Binh (Hiếm), Bóng Tối (Sử thi), Quân Chủ (Huyền thoại), mỗi bộ đủ 4 ô, mốc 2 và 4 món (cộng dồn). Thưởng bộ tính cho cả người chơi và quân bóng mang đồ. Tên món và chỉ số là do Claude đặt, chưa chơi thử.
+- Đồ rơi (`lootData.js`, `LootSystem.js`): thắng tầng trong tháp (kể cả chơi lại) 20% ra đồ, tầng boss 75%; độ hiếm theo tầng; 35% có sẵn dòng phụ. Chế độ Thử thách không rơi đồ.
+- Nhiều bản một món: id trong túi là `id` rồi `id#2`, `id#3`... Lấy dữ liệu món bằng `inventory.getItem(uid)` (đừng tra `EQUIPMENT[uid]`). `add` không nhận trùng id, `addCopy` thêm bản mới. `SAVE_VERSION = 7`.
+- Túi tối đa 60 món (`bagLimit`), đầy thì đồ rơi tự đổi thành vàng; thưởng tầng không bị giới hạn. Bán đồ ở màn Nhân vật (bấm hai lần), không bán được món đang mặc.
+- `npm run sim` có thêm `--loot 0|1` và `--seed`: không đồ rơi kẹt tầng 41 như cũ, có đồ rơi kẹt tầng 51 (seed 1-5, chỉ để so tương đối).
+- Test: `tests/loot.test.js`. Test cần kết quả cố định thì đặt `game.lootRng`.
+
 ## Việc tiếp theo
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
-- **Bước 4: rơi đồ ngẫu nhiên + bộ trang bị** (set bonus). Dữ liệu vào `equipmentData.js` / bảng rơi mới trong `src/data/`, không điều kiện riêng từng tầng; túi đồ hiện mỗi món một bản nên cần cho phép nhiều bản (đổi `InventorySystem`, `toData/fromData`, tăng `SAVE_VERSION` + migration). Dùng `npm run sim` để kiểm sức mạnh.
+- **Bước 4 (đồ rơi + bộ trang bị) đã xong** trên nhánh `feature/loot-sets`, chờ người dùng gộp và chơi thử (tỉ lệ rơi, giá bán, độ mạnh của bộ).
 - **Bước 5: kỹ năng và lệnh cho quân bóng** (hiện chỉ có đòn đánh thường), dùng cùng cơ chế `inflicts` / `resolveSkill`.
 - **Bước 6: cửa hàng vàng** (vàng chưa có chỗ tiêu ngoài cường hóa / tái rèn; gợi ý mua sách EXP, đá).
 - Cần chơi thử bằng tay: orc choáng 15%, ký hiệu trạng thái, nút nâng cấp kỹ năng; mô hình `sim` chưa hiệu chỉnh (tường ở tầng 41 là kết quả tương đối, không phải thật).
@@ -272,3 +281,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-22 (script mô phỏng cân bằng)**: Người dùng chọn nâng cấp hệ thống game, bước 1 là công cụ cân bằng. Thêm `scripts/balanceModel.js` (mô hình kỳ vọng đọc thẳng `towerData` / `monsterData` / `bossData` / `skillData` / `ProgressionSystem`, không mô phỏng từng khung hình) và `scripts/sim.js` (`npm run sim -- --floors 50 --engage 0.6 --hitRate 0.5 --safeRatio 0.7 --alloc atk=3,maxHp=2,def=2 --json`). Giả định: `engage` (tỉ lệ thời gian đánh trúng), `hitRate` (tỉ lệ đòn địch trúng người chơi), bỏ qua quân bóng, quái boss triệu hồi, lá chắn / hazard. Kết quả mặc định: kẹt ở tầng 41 (cấp 40, ~6.3h chơi), tầng 9 / 31..39 phải cày nhiều lần, tầng boss dễ hơn tầng thường rõ rệt (mô hình có thể đánh giá thấp boss). Chưa hiệu chỉnh `hitRate` / `engage` bằng chơi thật nên chỉ dùng so sánh tương đối. 3 test mới trong `tests/balanceModel.test.js`, 324 test pass.
 - **2026-12-22 (hệ trạng thái)**: Người dùng nói "tiếp tục" sau script mô phỏng; bước 2 của kế hoạch nâng cấp hệ thống. Thêm `statusData.js`, `StatusSystem`, `ui/statusIcons.js`, nối vào `CombatSystem` / các AI / `Player` / `SkillSystem` / `BattleScene`, dữ liệu `inflicts` cho 3 kỹ năng, 3 quái, 3 chiêu boss (xem mục "Hệ trạng thái"). 338 test pass. Việc kế tiếp theo kế hoạch: cấp độ và nhánh kỹ năng (dùng điểm kỹ năng đang dư), rồi rơi đồ ngẫu nhiên + bộ trang bị.
 - **2026-12-22 (cấp độ và nhánh kỹ năng)**: Người dùng nói "tiếp tục" sau hệ trạng thái; bước 3 của kế hoạch nâng cấp hệ thống. Thêm `skillUpgradeData.js`, `SkillUpgradeSystem`, nối vào `SkillSystem` / `ProgressionSystem` / `InventoryScene` / `SkillBar` (xem mục trên). 346 test pass. Việc kế tiếp theo kế hoạch: rơi đồ ngẫu nhiên + bộ trang bị, kỹ năng / lệnh cho quân bóng, cửa hàng vàng.
+- **2026-12-22 (đồ rơi và bộ trang bị)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; làm bước 4 của kế hoạch (xem mục trên). Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay. Việc kế tiếp: bước 5 kỹ năng / lệnh cho quân bóng, bước 6 cửa hàng vàng.

@@ -1,7 +1,8 @@
-// Túi đồ: danh sách id trang bị đang sở hữu. Mỗi món chỉ có một bản
-// (TowerSystem đã chặn nhận lặp trang bị tầng). Việc đang mặc món nào do EquipmentSystem giữ.
+// Túi đồ: danh sách id trang bị đang sở hữu. Một món có thể có nhiều bản: bản đầu dùng id trong
+// dữ liệu, bản sau thêm hậu tố ("shade_fang#2"), mỗi bản có cấp cường hóa và dòng phụ riêng.
+// Việc đang mặc món nào do EquipmentSystem giữ.
 
-import { EQUIPMENT } from '../data/equipmentData.js';
+import { EQUIPMENT, baseIdOf } from '../data/equipmentData.js';
 import { FORGE, REFORGE, enhancedStats, affixMax } from '../data/forgeData.js';
 
 export class InventorySystem {
@@ -12,15 +13,35 @@ export class InventorySystem {
     this.affixes = {}; // itemId -> { chỉSố: giá trị } do tái rèn
   }
 
+  get size() {
+    return this.items.length;
+  }
+
+  /** Dữ liệu của một món theo id trong túi (kể cả bản sao); null nếu id không hợp lệ. */
+  getItem(itemId) {
+    if (typeof itemId !== 'string' || !/^[a-z_0-9]+(#([2-9]|[1-9]\d+))?$/.test(itemId)) return null;
+    const item = this.catalog[baseIdOf(itemId)];
+    return item ? { ...item, id: itemId } : null;
+  }
+
   has(itemId) {
     return this.items.includes(itemId);
   }
 
   /** Thêm món đồ. Trả về false nếu id không có trong dữ liệu hoặc đã sở hữu. */
   add(itemId) {
-    if (!this.catalog[itemId] || this.has(itemId)) return false;
+    if (!this.getItem(itemId) || this.has(itemId)) return false;
     this.items.push(itemId);
     return true;
+  }
+
+  /** Thêm một bản nữa của món (dù đã có). Trả về id của bản mới, hoặc null nếu món không tồn tại. */
+  addCopy(baseId) {
+    if (!this.catalog[baseId]) return null;
+    let itemId = baseId;
+    for (let n = 2; this.has(itemId); n += 1) itemId = `${baseId}#${n}`;
+    this.items.push(itemId);
+    return itemId;
   }
 
   remove(itemId) {
@@ -52,7 +73,7 @@ export class InventorySystem {
 
   /** Đặt các dòng chỉ số phụ (chỉ nhận chỉ số hợp lệ, giá trị kẹp theo độ hiếm). Rỗng thì xóa. */
   setAffixes(itemId, lines) {
-    const item = this.catalog[itemId];
+    const item = this.getItem(itemId);
     if (!item || !this.has(itemId)) return false;
     const clean = {};
     const max = Math.min(Object.keys(REFORGE.pool).length, REFORGE.lines[item.rarity] ?? 1);
@@ -67,7 +88,7 @@ export class InventorySystem {
 
   /** Chỉ số thực tế của món (đã tính cường hóa và dòng phụ tái rèn). null nếu id không có trong dữ liệu. */
   getStats(itemId) {
-    const item = this.catalog[itemId];
+    const item = this.getItem(itemId);
     if (!item) return null;
     const stats = enhancedStats(item, this.getLevel(itemId));
     for (const [stat, value] of Object.entries(this.getAffixes(itemId))) {
@@ -79,7 +100,7 @@ export class InventorySystem {
   /** Danh sách dữ liệu đầy đủ của các món đang có, có thể lọc theo ô trang bị. */
   list(slot = null) {
     return this.items
-      .map((id) => this.catalog[id])
+      .map((id) => this.getItem(id))
       .filter((item) => !slot || item.slot === slot);
   }
 

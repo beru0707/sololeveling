@@ -16,7 +16,7 @@ import { ModeSystem } from './ModeSystem.js';
 import { QuestSystem } from './QuestSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 // MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
 const MIGRATIONS = {
@@ -60,6 +60,8 @@ const MIGRATIONS = {
   },
   // v5 -> v6: nhiệm vụ ngày (rỗng, rút lần đầu khi dùng); Đá Bóng Tối và dòng phụ tái rèn có mặc định an toàn khi thiếu
   5: (data) => ({ ...data, quests: data.quests ?? {} }),
+  // v6 -> v7: túi đồ cho nhiều bản ("id#2"). Dữ liệu cũ giữ nguyên; tăng version để bản game cũ không ghi đè mất đồ.
+  6: (data) => data,
 };
 
 /** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */

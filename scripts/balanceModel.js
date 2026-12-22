@@ -9,6 +9,7 @@
 //   approach   giây mất cho mỗi quái để tiếp cận
 // Bỏ qua: quân bóng (nên kết quả thiên về khó), quái do boss triệu hồi, lá chắn / hazard của boss, hồi máu giữa trận.
 
+import { rollDrop } from '../src/systems/LootSystem.js';
 import { PLAYER_BASE } from '../src/data/playerData.js';
 import { SKILLS, BASIC_ATTACK_ID } from '../src/data/skillData.js';
 import { SKILL_UNLOCK_COST } from '../src/data/progressionData.js';
@@ -17,11 +18,13 @@ import { resolveSkill, getBranches } from '../src/systems/SkillUpgradeSystem.js'
 import { createMonsterStats } from '../src/data/monsterData.js';
 import { BOSSES, bossScaleForFloor } from '../src/data/bossData.js';
 import { TOWER_FLOORS } from '../src/data/towerData.js';
-import { EQUIPMENT, EMPTY_BONUS, SLOTS } from '../src/data/equipmentData.js';
+import { EQUIPMENT, EMPTY_BONUS, SLOTS, setBonus } from '../src/data/equipmentData.js';
 import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
 import { CombatSystem, CRIT_MULTIPLIER } from '../src/systems/CombatSystem.js';
 
 export const DEFAULT_OPTIONS = {
+  loot: 1, // 0 = bỏ qua đồ rơi ngẫu nhiên
+  seed: 1,
   floors: 100,
   engage: 0.6,
   hitRate: 0.5,
@@ -142,16 +145,31 @@ export function evaluateFloor(floorData, stats, unlocked, options = DEFAULT_OPTI
   return { time, damage, ratio: damage / stats.maxHp, exp, gold };
 }
 
+/** Chỉ số của bộ đồ tốt nhất ghép từ các món đang có (thử mọi tổ hợp, tính cả thưởng bộ). */
 function equipmentBonus(owned) {
-  const bonus = { ...EMPTY_BONUS };
+  const score = (b) => b.atk * 2 + b.def + b.hp / 10 + b.crit * 200;
+  let combos = [[]];
   for (const slot of SLOTS) {
     const items = [...owned].map((id) => EQUIPMENT[id]).filter((item) => item.slot === slot);
-    if (!items.length) continue;
-    const score = (i) => i.atk * 2 + i.def + i.hp / 10 + i.crit * 200;
-    const best = items.reduce((a, b) => (score(b) > score(a) ? b : a));
-    for (const key of Object.keys(bonus)) bonus[key] += best[key];
+    if (items.length) combos = combos.flatMap((combo) => items.map((item) => [...combo, item]));
   }
-  return bonus;
+  const totals = combos.map((combo) => {
+    const bonus = setBonus(combo);
+    for (const item of combo) for (const key of Object.keys(EMPTY_BONUS)) bonus[key] += item[key];
+    return bonus;
+  });
+  return totals.reduce((a, b) => (score(b) > score(a) ? b : a));
+}
+
+/** Bộ sinh số có hạt giống để mô phỏng đồ rơi lặp lại được. */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /** Chia điểm chỉ số theo tỉ lệ `alloc` (chọn khóa đang thiếu so với tỉ lệ nhiều nhất). */
@@ -194,6 +212,7 @@ export function simulateRun(userOptions = {}) {
   const options = { ...DEFAULT_OPTIONS, ...userOptions };
   const progression = new ProgressionSystem();
   const owned = new Set();
+  const rng = seeded(options.seed);
   const rows = [];
   let clock = 0;
   let stuckAt = null;
@@ -206,6 +225,10 @@ export function simulateRun(userOptions = {}) {
   const apply = (run, floorData, first) => {
     progression.applyRewards({ exp: run.exp, gold: run.gold });
     if (first && floorData.equipmentReward) owned.add(floorData.equipmentReward);
+    if (options.loot) {
+      const drop = rollDrop({ floor: TOWER_FLOORS.indexOf(floorData) + 1, boss: Boolean(floorData.boss) }, rng);
+      if (drop) owned.add(drop.itemId);
+    }
     clock += run.time;
   };
 

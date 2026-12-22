@@ -4,6 +4,7 @@
 // Scene chỉ nối các thành phần lại với nhau: đọc input, gọi system, vẽ.
 // Kết thúc trận, scene chuyển sang ResultScene với bản tóm tắt từ TowerSystem.resolveBattle().
 
+import { rollDrop, collectDrop } from '../systems/LootSystem.js';
 import { renderStatusIcons } from '../ui/statusIcons.js';
 import { Player } from '../entities/Player.js';
 import { Monster } from '../entities/Monster.js';
@@ -550,7 +551,12 @@ export class BattleScene {
     // ProgressionSystem lo lên cấp; trang bị mới vào túi đồ
     const { progression, inventory } = this.game;
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
-    summary.equipment.forEach((itemId) => inventory.add(itemId));
+    // Thưởng tầng dùng addCopy: lỡ đã nhặt được món đó từ đồ rơi thì vẫn nhận thêm một bản
+    summary.equipment.forEach((itemId) => inventory.addCopy(itemId));
+    const drop = summary.victory
+      ? rollDrop({ floor: this.floor, boss: Boolean(this.floorData?.boss) }, this.game.lootRng ?? Math.random)
+      : null;
+    summary.drops = drop ? [collectDrop(drop, { inventory, progression })] : [];
     this.game.shadows.addBooks(summary.books); // Sách EXP cho quân bóng (rỗng khi thua)
     this.game.shadows.addStones(summary.stones); // Đá Bóng Tối (0 khi thua)
     summary.extracted = [...(this.extracted ?? [])];

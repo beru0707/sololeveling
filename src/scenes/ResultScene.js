@@ -58,6 +58,13 @@ export class ResultScene {
         highlights.push(`<p class="highlight" style="border-color:${rarity.color}"><span>Trang bị mới (${rarity.name})</span>
           <b style="color:${rarity.color}">${item.name}</b></p>`);
       });
+      for (const drop of s.drops ?? []) {
+        const item = EQUIPMENT[drop.baseId];
+        const rarity = RARITIES[item.rarity];
+        const note = drop.sold ? ` <small>(túi đầy, đổi ${drop.sold} vàng)</small>` : '';
+        highlights.push(`<p class="highlight" style="border-color:${rarity.color}"><span>Đồ rơi (${rarity.name})</span>
+          <b style="color:${rarity.color}">${item.name}${note}</b></p>`);
+      }
     }
     if (s.victory && s.stones > 0) highlights.push(`<p class="highlight"><span>${STONE.name}</span><b class="exp">+${s.stones}</b></p>`);
     for (const x of s.extracted ?? []) {

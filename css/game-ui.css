@@ -578,3 +578,9 @@ button.doll-slot:hover { background: #241a4d; }
 .skill-branch { font-size: 0.78rem; color: #cbb8ff; margin-top: 6px; }
 .skill-upgrade .menu-btn, .skill-branches .menu-btn { font-size: 0.78rem; padding: 4px 10px; letter-spacing: 0; }
 .skill-branches .menu-btn small { display: block; margin-top: 2px; letter-spacing: 0; }
+
+.set-line { display: flex; flex-direction: column; margin: 4px 0; }
+.set-line small { color: var(--text-dim); }
+.set-line small.ok { color: #6fd08c; }
+/* Túi đồ có thể nhiều món: các nút xếp một hàng dưới mô tả cho gọn */
+.bag-item[data-item] > .bag-actions { flex-direction: row; flex-wrap: wrap; align-items: center; flex-basis: 100%; padding-left: 60px; }
