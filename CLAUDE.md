@@ -205,6 +205,12 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 
 ## Việc tiếp theo
 
+**Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
+- **Bước 4: rơi đồ ngẫu nhiên + bộ trang bị** (set bonus). Dữ liệu vào `equipmentData.js` / bảng rơi mới trong `src/data/`, không điều kiện riêng từng tầng; túi đồ hiện mỗi món một bản nên cần cho phép nhiều bản (đổi `InventorySystem`, `toData/fromData`, tăng `SAVE_VERSION` + migration). Dùng `npm run sim` để kiểm sức mạnh.
+- **Bước 5: kỹ năng và lệnh cho quân bóng** (hiện chỉ có đòn đánh thường), dùng cùng cơ chế `inflicts` / `resolveSkill`.
+- **Bước 6: cửa hàng vàng** (vàng chưa có chỗ tiêu ngoài cường hóa / tái rèn; gợi ý mua sách EXP, đá).
+- Cần chơi thử bằng tay: orc choáng 15%, ký hiệu trạng thái, nút nâng cấp kỹ năng; mô hình `sim` chưa hiệu chỉnh (tường ở tầng 41 là kết quả tương đối, không phải thật).
+
 
 00. Giai đoạn 3 đã xong (cần chơi thử và cân bằng giá / tỉ lệ đá, tái rèn, thưởng nhiệm vụ). Chưa có: đá từ chế độ Thử thách, nhiệm vụ tuần. Hai nút Cài đặt / Giới thiệu ở menu đã có; **không thêm Xóa tiến trình** (quy tắc một tiến trình).
 0. Animation hiện có đi bộ (tất cả khung cùng hướng). Chưa có animation đánh / né / bị thương / chết; nếu người dùng gửi thêm bảng sprite thì thêm vào `assetManifest.js` theo cùng cách (`PLAYER_WALK`).
