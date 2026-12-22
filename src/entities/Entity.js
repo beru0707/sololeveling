@@ -22,6 +22,10 @@ export class Entity {
     this.hitFlash = 0;
     this.knockbackResist = 1;
     this.knockbackVel = { x: 0, y: 0 };
+
+    this.statuses = new Map(); // Trạng thái đang chịu (StatusSystem quản lý)
+    this.statusSpeed = 1; // Hệ số tốc độ do trạng thái (StatusSystem ghi mỗi khung)
+    this.stunned = false; // Choáng: không di chuyển, không ra đòn
   }
 
   get isDead() {

@@ -38,6 +38,8 @@ export class Monster extends Entity {
     this.stunTime = stats.stunTime;
     this.knockbackResist = stats.knockbackResist;
     this.hitInvincibility = MONSTER_HIT_INVINCIBILITY;
+    this.inflicts = stats.inflicts ?? []; // Trạng thái gây lên mục tiêu khi đòn trúng (dữ liệu)
+    this.statusImmune = stats.statusImmune ?? [];
 
     this.state = 'idle';
     this.stateTimer = 0; // Bộ đếm dùng chung cho hurt / attack (do AI quản lý)

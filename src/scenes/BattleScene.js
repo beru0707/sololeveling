@@ -4,6 +4,7 @@
 // Scene chỉ nối các thành phần lại với nhau: đọc input, gọi system, vẽ.
 // Kết thúc trận, scene chuyển sang ResultScene với bản tóm tắt từ TowerSystem.resolveBattle().
 
+import { renderStatusIcons } from '../ui/statusIcons.js';
 import { Player } from '../entities/Player.js';
 import { Monster } from '../entities/Monster.js';
 import { Boss } from '../entities/Boss.js';
@@ -50,6 +51,7 @@ export class BattleScene {
       onEvent: (event) => this.handleCombatEvent(event),
       onDodge: (target) => this.effects.addText(target.x, target.y - target.radius, 'Né!', { color: '#8fd8ff', size: 15 }),
     });
+    this.combat.status.onReaction = ({ reaction, target }) => this.handleReaction(reaction, target);
     this.formation = 'normal'; // Đội hình quân bóng dùng cho trận này
     this.skills = new SkillSystem(this.combat, this.effects);
     this.ai = new EnemyAISystem(this.combat);
@@ -163,11 +165,17 @@ export class BattleScene {
 
   // ---- Sự kiện từ các system ----
 
-  handleCombatEvent({ type, attacker, target, damage, crit }) {
+  /** Phản ứng chéo giữa các trạng thái (Bóng vỡ, Nổ độc...): chữ và vòng sáng tại chỗ mục tiêu. */
+  handleReaction(reaction, target) {
+    this.effects.addText(target.x, target.y - target.radius - 22, reaction.name.toUpperCase(), { color: reaction.color, size: 16, life: 1.2 });
+    this.effects.addRing(target.x, target.y, target.radius + 26, reaction.color, 0.4);
+  }
+
+  handleCombatEvent({ type, attacker, target, damage, crit, status }) {
     const isPlayerTarget = target === this.player;
     const isAllyTarget = Boolean(target.isAlly);
     this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
-    this.effects.addHit(target, { from: attacker, crit, hostile: isPlayerTarget || isAllyTarget });
+    if (!status) this.effects.addHit(target, { from: attacker, crit, hostile: isPlayerTarget || isAllyTarget }); // Sát thương trạng thái không có tia trúng đòn
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
       // Quân bóng gục: bậc thấp bị loại khỏi kho; bậc cao (survivesDeath) ở lại kho, trở lại trận sau
@@ -396,6 +404,7 @@ export class BattleScene {
         if (this.stateTimer <= 0) this.state = 'playing';
         break;
       case 'playing':
+        this.combat.status.update([this.player, ...this.monsters, ...this.shadows], deltaTime);
         this.spawnQueued(deltaTime);
         this.updateMonsters(deltaTime);
         this.shadowAI.update(this.shadows, this.monsters, this.player, deltaTime, this.bounds);
@@ -571,6 +580,7 @@ export class BattleScene {
     for (const layer of [[...this.shadows], [this.player, ...this.monsters]]) {
       layer.sort((a, b) => a.y - b.y).forEach((entity) => entity.render(ctx));
     }
+    for (const entity of [this.player, ...this.monsters, ...this.shadows]) renderStatusIcons(ctx, entity);
     this.effects.render(ctx);
 
     const alive = this.monsters.filter((monster) => !monster.isDead);

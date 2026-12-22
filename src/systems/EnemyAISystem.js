@@ -28,7 +28,7 @@ export class EnemyAISystem {
   }
 
   think(monster, player, deltaTime, bounds, allies = []) {
-    if (monster.state === 'dead') return;
+    if (monster.state === 'dead' || monster.stunned) return;
 
     if (monster.state === 'attack') {
       this.updateAttack(monster, deltaTime);
@@ -57,8 +57,9 @@ export class EnemyAISystem {
       if (dist <= reach) {
         if (monster.attackCooldownLeft <= 0) this.beginAttack(monster, target);
       } else {
-        monster.x += dir.x * monster.speed * deltaTime;
-        monster.y += dir.y * monster.speed * deltaTime;
+        const speed = monster.speed * monster.statusSpeed;
+        monster.x += dir.x * speed * deltaTime;
+        monster.y += dir.y * speed * deltaTime;
         monster.clampTo(bounds);
       }
     }

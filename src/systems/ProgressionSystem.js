@@ -7,6 +7,8 @@ import {
 } from '../data/progressionData.js';
 import { EMPTY_BONUS } from '../data/equipmentData.js';
 import { SKILLS } from '../data/skillData.js';
+import { SKILL_LEVELING } from '../data/skillUpgradeData.js';
+import { isUpgradable, upgradeCost, getBranch, getBranches } from './SkillUpgradeSystem.js';
 import { toInteger } from '../utils/MathUtils.js';
 
 const MAX_SAVED_LEVEL = 9999;
@@ -22,6 +24,8 @@ export class ProgressionSystem {
     this.allocated = {}; // statKey -> số điểm đã cộng
     for (const key of Object.keys(STAT_POINT_VALUES)) this.allocated[key] = 0;
     this.unlockedSkills = new Set(STARTING_SKILLS);
+    this.skillLevels = {}; // skillId -> cấp (thiếu = 1)
+    this.skillBranches = {}; // skillId -> id nhánh đã chọn
   }
 
   /** EXP cần để đi từ `level` lên `level + 1`. Không có cấp tối đa cứng. */
@@ -88,6 +92,67 @@ export class ProgressionSystem {
     return true;
   }
 
+  getSkillLevel(skillId) {
+    return this.skillLevels[skillId] ?? 1;
+  }
+
+  getSkillBranch(skillId) {
+    return this.skillBranches[skillId] ?? null;
+  }
+
+  canUpgradeSkill(skillId) {
+    if (!this.isSkillUnlocked(skillId)) return false;
+    const cost = upgradeCost(skillId, this.getSkillLevel(skillId));
+    return cost !== null && this.skillPoints >= cost;
+  }
+
+  upgradeSkill(skillId) {
+    if (!this.canUpgradeSkill(skillId)) return false;
+    this.skillPoints -= upgradeCost(skillId, this.getSkillLevel(skillId));
+    this.skillLevels[skillId] = this.getSkillLevel(skillId) + 1;
+    return true;
+  }
+
+  canChooseBranch(skillId, branchId) {
+    return this.isSkillUnlocked(skillId)
+      && isUpgradable(skillId)
+      && !this.skillBranches[skillId]
+      && this.getSkillLevel(skillId) >= SKILL_LEVELING.branchLevel
+      && Boolean(getBranch(skillId, branchId))
+      && this.skillPoints >= SKILL_LEVELING.branchCost;
+  }
+
+  chooseBranch(skillId, branchId) {
+    if (!this.canChooseBranch(skillId, branchId)) return false;
+    this.skillPoints -= SKILL_LEVELING.branchCost;
+    this.skillBranches[skillId] = branchId;
+    return true;
+  }
+
+  /** Tổng điểm kỹ năng đã tiêu vào cấp và nhánh (không tính điểm mở khóa kỹ năng). */
+  spentSkillPoints() {
+    let total = 0;
+    for (const [id, level] of Object.entries(this.skillLevels)) {
+      for (let l = 1; l < level; l += 1) total += upgradeCost(id, l) ?? 0;
+    }
+    return total + Object.keys(this.skillBranches).length * SKILL_LEVELING.branchCost;
+  }
+
+  canRespecSkills() {
+    return this.spentSkillPoints() > 0 && this.gold >= SKILL_LEVELING.respecGold;
+  }
+
+  /** Đặt lại mọi cấp và nhánh, hoàn điểm đã tiêu, tốn vàng. Trả về số điểm hoàn lại (0 nếu không làm được). */
+  respecSkills() {
+    if (!this.canRespecSkills()) return 0;
+    const refund = this.spentSkillPoints();
+    this.gold -= SKILL_LEVELING.respecGold;
+    this.skillPoints += refund;
+    this.skillLevels = {};
+    this.skillBranches = {};
+    return refund;
+  }
+
   /**
    * Chỉ số chiến đấu = gốc + tăng theo cấp + điểm đã phân bổ + trang bị.
    * Trả về object dùng thẳng cho `new Player(x, y, stats)`.
@@ -112,6 +177,8 @@ export class ProgressionSystem {
       def: PLAYER_BASE.def + growth.def * steps + point('def') + equipmentBonus.def,
       crit: Math.min(PROGRESSION.maxCrit, crit),
       spd: PLAYER_BASE.spd + point('spd'),
+      skillLevels: { ...this.skillLevels },
+      skillBranches: { ...this.skillBranches },
     };
   }
 
@@ -125,6 +192,8 @@ export class ProgressionSystem {
       skillPoints: this.skillPoints,
       allocated: { ...this.allocated },
       unlockedSkills: [...this.unlockedSkills],
+      skillLevels: { ...this.skillLevels },
+      skillBranches: { ...this.skillBranches },
     };
   }
 
@@ -145,6 +214,18 @@ export class ProgressionSystem {
     if (Array.isArray(data.unlockedSkills)) {
       for (const id of data.unlockedSkills) {
         if (typeof id === 'string' && SKILLS[id]) p.unlockedSkills.add(id);
+      }
+    }
+    // Cấp và nhánh kỹ năng (save cũ không có): chỉ nhận kỹ năng đã mở, cấp kẹp trong phạm vi, nhánh phải có thật và đủ cấp
+    const levels = data.skillLevels && typeof data.skillLevels === 'object' ? data.skillLevels : {};
+    const branches = data.skillBranches && typeof data.skillBranches === 'object' ? data.skillBranches : {};
+    for (const id of SKILL_LEVELING.upgradable) {
+      if (!p.unlockedSkills.has(id)) continue;
+      const level = toInteger(levels[id], 1, SKILL_LEVELING.maxLevel, 1);
+      if (level > 1) p.skillLevels[id] = level;
+      const branch = branches[id];
+      if (level >= SKILL_LEVELING.branchLevel && typeof branch === 'string' && getBranches(id).some((b) => b.id === branch)) {
+        p.skillBranches[id] = branch;
       }
     }
     return p;

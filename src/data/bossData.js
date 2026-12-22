@@ -13,6 +13,7 @@
 // sprite (tùy chọn): khóa trong CREATURE_SPRITES (assetManifest.js). glow: màu quầng sáng quanh hình, sang phase 2 đổi đỏ.
 //   Không có ảnh (hoặc ảnh lỗi) thì boss vẽ bằng hình tròn dự phòng.
 // dodgeChance (tùy chọn): tỉ lệ boss né đòn khi đang di chuyển (không né lúc gồng / hồi chiêu).
+// inflicts (tùy chọn, trong chiêu): trạng thái gây lên người chơi khi chiêu trúng, xem statusData.js. Boss chịu trạng thái ngắn hơn (STATUS_RULES).
 // minDist/maxDist: khoảng cách tới người chơi để chiêu được chọn. cooldown: hồi chiêu riêng (giây).
 // Lưu ý: người chơi cận chiến luôn đứng sát boss, nên chiêu nào đặt minDist lớn sẽ gần như không bao giờ xuất hiện.
 
@@ -93,7 +94,7 @@ export const BOSSES = {
         damageMultiplier: 1, knockback: 260, minDist: 0, maxDist: 115,
       },
       frost_slam: {
-        id: 'frost_slam', type: 'aoe', radius: 120, windup: 0.85, recover: 0.7,
+        id: 'frost_slam', type: 'aoe', inflicts: [{ status: 'slow', duration: 2.5 }], radius: 120, windup: 0.85, recover: 0.7,
         damageMultiplier: 1.4, knockback: 380, minDist: 0, maxDist: 175, cooldown: 3,
       },
       glacier_rush: {
@@ -125,7 +126,7 @@ export const BOSSES = {
         damageMultiplier: 1, knockback: 220, minDist: 0, maxDist: 120,
       },
       venom_burst: {
-        id: 'venom_burst', type: 'aoe', radius: 130, windup: 0.9, recover: 0.7,
+        id: 'venom_burst', type: 'aoe', inflicts: [{ status: 'poison' }], radius: 130, windup: 0.9, recover: 0.7,
         damageMultiplier: 1.5, knockback: 420, minDist: 0, maxDist: 190, cooldown: 3.5,
       },
       skitter: {
@@ -156,7 +157,7 @@ export const BOSSES = {
         damageMultiplier: 1, knockback: 200, minDist: 0, maxDist: 120,
       },
       blood_nova: {
-        id: 'blood_nova', type: 'aoe', radius: 125, windup: 0.9, recover: 0.7,
+        id: 'blood_nova', type: 'aoe', inflicts: [{ status: 'burn' }], radius: 125, windup: 0.9, recover: 0.7,
         damageMultiplier: 1.5, knockback: 400, minDist: 0, maxDist: 185, cooldown: 3.5,
       },
       phase_step: {

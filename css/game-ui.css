@@ -569,3 +569,12 @@ button.doll-slot:hover { background: #241a4d; }
 .bag-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .forge-btn small { display: block; color: #e8c35a; }
 .forge-btn:disabled small { color: var(--text-dim); }
+
+/* Nâng cấp kỹ năng (màn Nhân vật) */
+.skill-upgrade { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+.skill-branches { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.skill-branches .menu-btn { text-align: left; line-height: 1.25; }
+.skill-branches small { font-size: 0.7rem; opacity: 0.85; }
+.skill-branch { font-size: 0.78rem; color: #cbb8ff; margin-top: 6px; }
+.skill-upgrade .menu-btn, .skill-branches .menu-btn { font-size: 0.78rem; padding: 4px 10px; letter-spacing: 0; }
+.skill-branches .menu-btn small { display: block; margin-top: 2px; letter-spacing: 0; }
