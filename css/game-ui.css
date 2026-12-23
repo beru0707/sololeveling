@@ -584,3 +584,6 @@ button.doll-slot:hover { background: #241a4d; }
 .set-line small.ok { color: #6fd08c; }
 /* Túi đồ có thể nhiều món: các nút xếp một hàng dưới mô tả cho gọn */
 .bag-item[data-item] > .bag-actions { flex-direction: row; flex-wrap: wrap; align-items: center; flex-basis: 100%; padding-left: 60px; }
+
+.shop-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shop-item small { color: var(--text-dim); }

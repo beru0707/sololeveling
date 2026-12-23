@@ -1,11 +1,12 @@
 // Lưu / tải game bằng localStorage. Chỉ lưu dữ liệu thuần (JSON): không Canvas, DOM hay function.
 //
-// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition, modes, quests }.
+// Định dạng: { version, savedAt, tower, progression, inventory, equipment, shadows, expedition, modes, quests, shop }.
 // Muốn đổi định dạng: tăng SAVE_VERSION và thêm hàm chuyển đổi vào MIGRATIONS
 // (MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1).
 //
 // "state" là { tower, progression, inventory, equipment, shadows, expedition } lấy từ Game.getState().
 
+import { ShopSystem } from './ShopSystem.js';
 import { TowerSystem } from './TowerSystem.js';
 import { ProgressionSystem } from './ProgressionSystem.js';
 import { InventorySystem } from './InventorySystem.js';
@@ -16,7 +17,7 @@ import { ModeSystem } from './ModeSystem.js';
 import { QuestSystem } from './QuestSystem.js';
 
 export const SAVE_KEY = 'shadow-tower-save';
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 // MIGRATIONS[n] đưa dữ liệu từ phiên bản n lên n + 1.
 const MIGRATIONS = {
@@ -62,6 +63,8 @@ const MIGRATIONS = {
   5: (data) => ({ ...data, quests: data.quests ?? {} }),
   // v6 -> v7: túi đồ cho nhiều bản ("id#2"). Dữ liệu cũ giữ nguyên; tăng version để bản game cũ không ghi đè mất đồ.
   6: (data) => data,
+  // v7 -> v8: cửa hàng (lượt mua trong ngày, rỗng)
+  7: (data) => ({ ...data, shop: data.shop ?? {} }),
 };
 
 /** localStorage có thể không tồn tại hoặc ném lỗi (chế độ riêng tư, bị chặn). */
@@ -97,6 +100,7 @@ export class SaveSystem {
       expedition: state.expedition.toData(),
       modes: state.modes.toData(),
       quests: state.quests?.toData() ?? {},
+      shop: state.shop?.toData() ?? {},
     };
   }
 
@@ -174,6 +178,7 @@ export class SaveSystem {
       expedition: ExpeditionSystem.fromData(data.expedition, shadows),
       modes: ModeSystem.fromData(data.modes),
       quests: QuestSystem.fromData(data.quests),
+      shop: ShopSystem.fromData(data.shop),
     };
   }
 

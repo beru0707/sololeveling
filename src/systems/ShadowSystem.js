@@ -23,7 +23,7 @@ import { toInteger } from '../utils/MathUtils.js';
 const MAX_SAVED_LEVEL = 9999;
 const MAX_SAVED_STAT = 1_000_000;
 const MAX_SAVED_EXP = 1_000_000_000;
-const MAX_BOOKS = 9999;
+export const MAX_BOOKS = 9999;
 const FORMATIONS = Object.keys(SQUAD_RULES);
 
 /** Tên do người chơi đặt được chèn vào HTML nên bỏ ký tự đặc biệt và cắt độ dài. */

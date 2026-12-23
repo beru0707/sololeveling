@@ -219,11 +219,16 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Kết hợp được với hệ trạng thái: Ám sát gây Dấu bóng rồi Trấn áp gây choáng -> Bóng vỡ.
 - Tên, số liệu do Claude đặt, chưa chơi thử. `npm run sim` vẫn bỏ qua quân bóng. Test: `tests/shadowSkill.test.js`.
 
+## Cửa hàng vàng (2026-12-23)
+
+- Khung "Cửa hàng" ở màn Nhân vật, dưới Túi đồ. Dữ liệu ở `src/data/shopData.js` (`SHOP_ITEMS`), logic ở `ShopSystem.js`: sách EXP nhỏ / vừa / lớn (120 / 350 / 1000 vàng), Đá Bóng Tối (250, 10 lần/ngày), Rương trang bị (500, 5 lần/ngày, độ hiếm theo tầng cao nhất đã vượt).
+- Lượt mua trong ngày lưu trong save (`SAVE_VERSION = 8`, `shop`). Giá và giới hạn do Claude đặt, chưa chơi thử. Test: `tests/shop.test.js`.
+
 ## Việc tiếp theo
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
 - **Bước 4 (đồ rơi + bộ trang bị) và bước 5 (kỹ năng + lệnh quân bóng) đã xong và gộp vào `main` (PR #36)**; chưa chơi thử (tỉ lệ rơi, giá bán, độ mạnh của bộ và kỹ năng).
-- **Bước 6: cửa hàng vàng** (vàng chưa có chỗ tiêu ngoài cường hóa / tái rèn; gợi ý mua sách EXP, đá).
+- **Bước 6 (cửa hàng vàng) đã xong** trên nhánh `feature/gold-shop`, chờ người dùng gộp. Kế hoạch 6 bước đã hết; việc tiếp theo nên là chơi thử và cân bằng.
 - Cần chơi thử bằng tay: orc choáng 15%, ký hiệu trạng thái, nút nâng cấp kỹ năng; mô hình `sim` chưa hiệu chỉnh (tường ở tầng 41 là kết quả tương đối, không phải thật).
 
 
@@ -289,3 +294,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-22 (cấp độ và nhánh kỹ năng)**: Người dùng nói "tiếp tục" sau hệ trạng thái; bước 3 của kế hoạch nâng cấp hệ thống. Thêm `skillUpgradeData.js`, `SkillUpgradeSystem`, nối vào `SkillSystem` / `ProgressionSystem` / `InventoryScene` / `SkillBar` (xem mục trên). 346 test pass. Việc kế tiếp theo kế hoạch: rơi đồ ngẫu nhiên + bộ trang bị, kỹ năng / lệnh cho quân bóng, cửa hàng vàng.
 - **2026-12-22 (đồ rơi và bộ trang bị)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; làm bước 4 của kế hoạch (xem mục trên). Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay. Việc kế tiếp: bước 5 kỹ năng / lệnh cho quân bóng, bước 6 cửa hàng vàng.
 - **2026-12-23 (kỹ năng và lệnh quân bóng)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; nhánh đồ rơi chưa gộp nên làm bước 5 trên nhánh tách từ nó. Đã chụp Chromium trận tầng 4; chưa chơi thử bằng tay. Việc kế tiếp: bước 6 cửa hàng vàng.
+- **2026-12-23 (cửa hàng vàng)**: Người dùng nói "merge" (gộp bước 4, 5 qua PR #36) rồi "tiếp tục"; làm bước 6. Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay.

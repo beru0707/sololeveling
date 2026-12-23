@@ -24,6 +24,11 @@ function pickWeighted(weights, rng) {
 /** @returns {{itemId:string, affixes:object|null}|null} món rơi ra sau một trận thắng */
 export function rollDrop({ floor, boss = false }, rng = Math.random) {
   if (rng() >= LOOT.dropChance[boss ? 'boss' : 'normal']) return null;
+  return rollItem({ floor, boss }, rng);
+}
+
+/** Một món ngẫu nhiên theo bảng độ hiếm của tầng (đồ rơi và rương ở cửa hàng). */
+export function rollItem({ floor, boss = false }, rng = Math.random) {
   const rarity = pickWeighted(rarityWeights(floor, boss), rng);
   const pool = Object.values(EQUIPMENT).filter((item) => item.rarity === rarity);
   if (pool.length === 0) return null;

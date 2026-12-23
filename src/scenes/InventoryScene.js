@@ -1,6 +1,7 @@
 // Màn Nhân vật: chỉ số, phân bổ điểm, mở khóa kỹ năng, trang bị và túi đồ.
 // Giao diện HTML/CSS; mọi thay đổi dữ liệu đều đi qua ProgressionSystem / EquipmentSystem.
 
+import { SHOP_ITEMS } from '../data/shopData.js';
 import { PROGRESSION, STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
 import { SLOTS, SLOT_NAMES, RARITIES, SETS, countSets } from '../data/equipmentData.js';
 import { SKILLS, SKILL_BAR } from '../data/skillData.js';
@@ -80,6 +81,7 @@ export class InventoryScene {
       equipment.equip(item);
     }
     else if (action === 'unequip') equipment.unequip(slot);
+    else if (action === 'buy') this.message = this.buy(item);
     else if (action === 'sell') {
       // Bán không hoàn tác được: bấm lần hai mới bán
       if (confirmed !== item) this.confirmSell = item;
@@ -101,6 +103,33 @@ export class InventoryScene {
     }
     this.game.save(); // Mọi thay đổi chỉ số / kỹ năng / trang bị đều được lưu ngay
     this.refresh();
+  }
+
+  /** Mua một món ở cửa hàng; trả về dòng thông báo. */
+  buy(id, rng = Math.random) {
+    const floor = Math.max(1, this.game.tower.highestCleared);
+    const result = this.game.shop.buy(id, this.game, { rng, floor });
+    if (!result.ok) {
+      return { gold: 'Không đủ vàng.', limit: 'Đã hết lượt mua hôm nay.', full: 'Kho đã đầy.', invalid: 'Món không tồn tại.' }[result.reason];
+    }
+    return `Đã mua ${result.name} (${result.price} vàng).`;
+  }
+
+  shopHtml() {
+    const { shop, shadows } = this.game;
+    if (!shop) return '';
+    const rows = Object.entries(SHOP_ITEMS).map(([id, item]) => {
+      const reason = shop.blocked(id, this.game);
+      const have = item.give.book ? `đang có ${shadows.books[item.give.book]}` : item.give.stones ? `đang có ${shadows.stones}` : '';
+      const left = item.daily ? `còn ${shop.remaining(id)}/${item.daily} hôm nay` : '';
+      return `<li class="shop-item"><span>${item.name} <small>${[have, left].filter(Boolean).join(', ')}</small></span>
+        <button class="menu-btn small forge-btn" data-action="buy" data-item="${id}" ${reason ? 'disabled' : ''}>Mua <small>${item.price} vàng</small></button></li>`;
+    });
+    return `
+      <div class="status-box">
+        <h3>Cửa hàng</h3>
+        <ul class="card-list">${rows.join('')}</ul>
+      </div>`;
   }
 
   /** Bán một món không ai mặc; trả về dòng thông báo. */
@@ -175,6 +204,7 @@ export class InventoryScene {
         </section>
         <section class="status-col">
           ${this.bagHtml(equipment)}
+          ${this.shopHtml()}
           ${this.skillsHtml(progression)}
           ${this.shadowsHtml()}
         </section>
