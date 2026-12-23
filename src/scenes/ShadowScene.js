@@ -109,11 +109,13 @@ export class ShadowScene {
       const result = shadows.evolve(shadow, progression.level);
       if (!result.ok) this.message = 'Chưa tiến hóa được.';
       else {
+        this.game.audio?.play('success');
         const left = result.left.includes('normal');
         this.message = `Tiến hóa thành ${SHADOW_RANKS[result.rank].name}!${left ? ' Đã rời đội vì hết ô.' : ''}`;
       }
     } else if (action === 'promote') {
       const result = shadows.promote(shadow, progression.level);
+      if (result.ok) this.game.audio?.play(result.success ? 'success' : 'fail');
       if (!result.ok) this.message = REASONS[result.reason];
       else if (result.success) {
         const left = result.left.includes('normal');
@@ -165,7 +167,10 @@ export class ShadowScene {
     } else if (action === 'claim') {
       const result = expedition.claim({ progression });
       if (!result) this.message = 'Chưa về tới nơi.';
-      else this.message = this.describeClaim(result);
+      else {
+        this.game.audio?.play(result.success ? 'success' : 'fail');
+        this.message = this.describeClaim(result);
+      }
     }
 
     if (changed) this.game.save();

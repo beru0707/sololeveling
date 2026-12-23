@@ -4,6 +4,7 @@
 // Scene chỉ nối các thành phần lại với nhau: đọc input, gọi system, vẽ.
 // Kết thúc trận, scene chuyển sang ResultScene với bản tóm tắt từ TowerSystem.resolveBattle().
 
+import { SKILL_SOUNDS } from '../data/soundData.js';
 import { rollDrop, collectDrop } from '../systems/LootSystem.js';
 import { renderStatusIcons } from '../ui/statusIcons.js';
 import { Player } from '../entities/Player.js';
@@ -122,6 +123,7 @@ export class BattleScene {
     if (bossId) {
       this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, bossScaleForFloor(bossId, this.floor), this.game.assets);
       this.monsters.push(this.boss);
+      this.game.audio?.play('bossWarn');
     }
 
     this.state = 'intro';
@@ -171,6 +173,7 @@ export class BattleScene {
 
   /** Phản ứng chéo giữa các trạng thái (Bóng vỡ, Nổ độc...): chữ và vòng sáng tại chỗ mục tiêu. */
   handleReaction(reaction, target) {
+    this.game.audio?.play('reaction');
     this.effects.addText(target.x, target.y - target.radius - 22, reaction.name.toUpperCase(), { color: reaction.color, size: 16, life: 1.2 });
     this.effects.addRing(target.x, target.y, target.radius + 26, reaction.color, 0.4);
   }
@@ -193,6 +196,8 @@ export class BattleScene {
     const isAllyTarget = Boolean(target.isAlly);
     this.effects.addDamage(target.x, target.y - target.radius, damage, { crit, hostile: isPlayerTarget || isAllyTarget });
     if (!status) this.effects.addHit(target, { from: attacker, crit, hostile: isPlayerTarget || isAllyTarget }); // Sát thương trạng thái không có tia trúng đòn
+    // Quân bóng trúng đòn không kêu để đỡ ồn
+    if (!status && !isAllyTarget) this.game.audio?.play(isPlayerTarget ? 'hurt' : crit ? 'crit' : 'hit');
     if (type !== 'kill' || isPlayerTarget) return;
     if (isAllyTarget) {
       // Quân bóng gục: bậc thấp bị loại khỏi kho; bậc cao (survivesDeath) ở lại kho, trở lại trận sau
@@ -207,6 +212,7 @@ export class BattleScene {
     }
 
     this.effects.addDeath(target);
+    this.game.audio?.play(target.isBoss ? 'bossKill' : 'kill');
     if (!target.summoned) {
       const exp = Math.round(target.expReward * (this.expScale ?? 1));
       this.rewards.exp += exp;
@@ -273,6 +279,7 @@ export class BattleScene {
       if (!boosted) this.effects.addText(corpse.x, corpse.y - 20, 'Không đủ Đá Bóng Tối', { color: '#e8c35a', size: 13, life: 1.2 });
     }
     if (!shadows.rollArise(corpse.sourceId, attempt, boosted)) {
+      this.game.audio?.play('ariseFail');
       this.effects.addRing(corpse.x, corpse.y, 50, '#5a4d85', 0.5);
       corpse.attempt = attempt + 1;
       if (corpse.attempt < attemptsMax) {
@@ -288,6 +295,7 @@ export class BattleScene {
     }
 
     corpse.consumed = true;
+    this.game.audio?.play('arise');
     const level = this.game.progression.level;
     const record = shadows.recruit({ ...corpse, rank: shadows.rollRank(corpse.sourceId) }, level);
     const stats = shadows.getCombatStats(record);
@@ -307,6 +315,7 @@ export class BattleScene {
   }
 
   handleBossPhase(boss, phase) {
+    this.game.audio?.play('bossWarn');
     this.banner = { title: phase.announce ?? 'Boss chuyển phase!', subtitle: boss.name, time: 2.2 };
     this.effects.addRing(boss.x, boss.y, 200, '#ff4d5e', 0.8);
   }
@@ -334,6 +343,7 @@ export class BattleScene {
   handleBossImpact(boss, pattern) {
     if (pattern.type === 'aoe' || pattern.type === 'teleport') {
       this.effects.addRing(boss.x, boss.y, pattern.radius, '#e0475b', 0.4);
+      this.game.audio?.play('slam');
       if (pattern.type === 'aoe') this.effects.addBossSlam(boss.x, boss.y + boss.radius, pattern.radius);
     } else if (pattern.type === 'melee') {
       this.effects.addRing(boss.x, boss.y, boss.radius + pattern.range, '#e0475b', 0.25);
@@ -408,7 +418,10 @@ export class BattleScene {
     }
 
     const moveAxis = input.getMoveAxis();
+    const wasDodging = this.player.isDodging;
+    const stateBefore = this.state;
     this.player.update(deltaTime, moveAxis, input.wasPressed('Space'), this.bounds);
+    if (!wasDodging && this.player.isDodging) this.game.audio?.play('dodge');
     // Cho phép Arise cả lúc chờ sau chiến thắng, để kịp thu phục quái cuối cùng
     if (input.wasPressed('KeyG') && this.shadows.length > 0) this.cycleShadowCommand();
     if (this.state === 'playing' || this.state === 'victory') this.handleSkillInput(moveAxis);
@@ -443,6 +456,7 @@ export class BattleScene {
         break;
     }
 
+    if (stateBefore === 'playing' && (this.state === 'victory' || this.state === 'defeat')) this.game.audio?.play(this.state);
     if (this.state === 'playing' || this.state === 'victory') this.updateCorpses(deltaTime);
     this.monsters = this.monsters.filter((monster) => !monster.removable);
     this.shadows = this.shadows.filter((shadow) => !shadow.removable);
@@ -506,11 +520,15 @@ export class BattleScene {
     }
 
     // Giữ J để đánh liên tục (cooldown vẫn giới hạn tốc độ); kỹ năng cần nhấn từng lần
-    if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.skills.use(this.player, BASIC_ATTACK_ID, context);
+    if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.castSkill(BASIC_ATTACK_ID, context);
     for (const skillId of SKILL_BAR) {
       if (!this.game.progression.isSkillUnlocked(skillId)) continue; // Chưa mở khóa bằng điểm kỹ năng
-      if (input.wasPressed(SKILLS[skillId].key)) this.skills.use(this.player, skillId, context);
+      if (input.wasPressed(SKILLS[skillId].key)) this.castSkill(skillId, context);
     }
+  }
+
+  castSkill(skillId, context) {
+    if (this.skills.use(this.player, skillId, context)) this.game.audio?.play(SKILL_SOUNDS[skillId]);
   }
 
   /** Sinh dần quái thường từ hàng đợi, giữ số quái đang sống không vượt maxAlive. */

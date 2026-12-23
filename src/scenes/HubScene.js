@@ -5,6 +5,7 @@
 //
 // Scene chỉ nối các phần lại: đọc input, gọi HubSystem / SkillSystem / CombatSystem, vẽ.
 
+import { SKILL_SOUNDS } from '../data/soundData.js';
 import { Player } from '../entities/Player.js';
 import { ShadowSoldier } from '../entities/ShadowSoldier.js';
 import { TrainingDummy } from '../entities/TrainingDummy.js';
@@ -87,6 +88,7 @@ export class HubScene {
   handleCombatEvent({ attacker, target, damage, crit }) {
     this.effects.addDamage(target.x, target.y - target.radius - 62, damage, { crit });
     this.effects.addHit(target, { from: attacker, crit });
+    this.game.audio?.play(crit ? 'crit' : 'hit');
     if (target.isDummy) this.meter.record(damage, crit, this.time);
   }
 
@@ -187,11 +189,15 @@ export class HubScene {
   handleSkillInput(moveAxis) {
     const { input, progression } = this.game;
     const context = { enemies: this.dummies, bounds: this.bounds, moveAxis, corpses: [] };
-    if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.skills.use(this.player, BASIC_ATTACK_ID, context);
+    if (input.isDown(SKILLS[BASIC_ATTACK_ID].key)) this.castSkill(BASIC_ATTACK_ID, context);
     for (const skillId of SKILL_BAR) {
       if (skillId === ARISE_SKILL_ID || !progression.isSkillUnlocked(skillId)) continue;
-      if (input.wasPressed(SKILLS[skillId].key)) this.skills.use(this.player, skillId, context);
+      if (input.wasPressed(SKILLS[skillId].key)) this.castSkill(skillId, context);
     }
+  }
+
+  castSkill(skillId, context) {
+    if (this.skills.use(this.player, skillId, context)) this.game.audio?.play(SKILL_SOUNDS[skillId]);
   }
 
   // ---- Vẽ ----

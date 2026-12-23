@@ -6,6 +6,7 @@ export const SETTINGS_KEY = 'shadow-tower-settings';
 export const DEFAULT_SETTINGS = {
   effects: true, // Hiệu ứng nền ở menu (khói mana, bụi sáng)
   pixelFx: true, // Hiệu ứng chiến đấu pixel art (thư viện pixelfx)
+  volume: 0.6, // Âm lượng 0..1 (0 = tắt tiếng)
 };
 
 let cache = null;

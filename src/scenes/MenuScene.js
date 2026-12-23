@@ -37,6 +37,8 @@ const ICONS = {
   helmet: '<svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4 5.6 4 10v7l3 3h3v-5H8v-3h8v3h-2v5h3l3-3v-7c0-4.4-3.6-8-8-8z"/></svg>',
 };
 
+const VOLUME_STEP = 0.1;
+
 export class MenuScene {
   constructor(game) {
     this.game = game;
@@ -92,6 +94,14 @@ export class MenuScene {
     }
     if (action === 'close') {
       this.modal = null;
+      this.refresh();
+      return;
+    }
+    if (action === 'volume-down' || action === 'volume-up') {
+      const step = action === 'volume-up' ? VOLUME_STEP : -VOLUME_STEP;
+      this.settings.volume = Math.round(Math.min(1, Math.max(0, this.settings.volume + step)) * 10) / 10;
+      writeSettings(this.settings);
+      this.game.audio?.play('success'); // Nghe thử mức mới
       this.refresh();
       return;
     }
@@ -156,9 +166,13 @@ export class MenuScene {
               <span>Hiệu ứng chiến đấu pixel<small>Tia trúng đòn, vệt chém, cổng Arise (thư viện pixelfx). Tắt nếu game bị giật.</small></span>
               <button class="toggle ${pixelOn ? 'on' : ''}" data-action="toggle-pixelfx" aria-pressed="${pixelOn}">${pixelOn ? 'BẬT' : 'TẮT'}</button>
             </div>
-            <div class="setting-row disabled">
-              <span>Âm lượng<small>Âm thanh sẽ có ở Phase 7 (Polish).</small></span>
-              <button class="toggle" disabled>—</button>
+            <div class="setting-row">
+              <span>Âm lượng<small>Tiếng chiến đấu và giao diện. Về 0% là tắt tiếng.</small></span>
+              <span class="volume-control">
+                <button class="toggle" data-action="volume-down" aria-label="Giảm âm lượng" ${this.settings.volume <= 0 ? 'disabled' : ''}>−</button>
+                <b>${Math.round(this.settings.volume * 100)}%</b>
+                <button class="toggle" data-action="volume-up" aria-label="Tăng âm lượng" ${this.settings.volume >= 1 ? 'disabled' : ''}>+</button>
+              </span>
             </div>
             <p class="modal-note">Game chỉ có một tiến trình duy nhất, tự lưu sau mỗi trận.</p>
             <button class="menu-btn small" data-action="close">ĐÓNG</button>

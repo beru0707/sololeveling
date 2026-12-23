@@ -231,6 +231,12 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Tầng 9 bớt còn 7 quái, tối đa 3 con cùng lúc (trước 8 / 4).
 - Save cũ giữ nguyên cấp; EXP đang dở vượt ngưỡng mới bị kẹp còn thiếu 1 điểm. Số liệu dựa trên mô hình, chưa chơi thử.
 
+## Âm thanh (2026-12-23)
+
+- Tổng hợp bằng Web Audio, không có file âm thanh. Bảng tiếng ở `src/data/soundData.js` (`SOUNDS`, `SKILL_SOUNDS`), phát bằng `systems/AudioSystem.js` (`game.audio?.play(id)`, gọi kiểu tùy chọn để test dựng tay không cần). Thêm tiếng = thêm một mục trong bảng.
+- Âm lượng ở Cài đặt (menu), bước 10%, mặc định 60%, 0% là tắt. Mở khóa AudioContext ở phím / chuột đầu tiên; mọi nút HTML kêu click.
+- Chưa có nhạc nền. Độ to và chất tiếng chưa nghe thử bằng tai, chỉ đo biên độ.
+
 ## Việc tiếp theo
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
@@ -303,3 +309,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-23 (kỹ năng và lệnh quân bóng)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; nhánh đồ rơi chưa gộp nên làm bước 5 trên nhánh tách từ nó. Đã chụp Chromium trận tầng 4; chưa chơi thử bằng tay. Việc kế tiếp: bước 6 cửa hàng vàng.
 - **2026-12-23 (cửa hàng vàng)**: Người dùng nói "merge" (gộp bước 4, 5 qua PR #36) rồi "tiếp tục"; làm bước 6. Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay.
 - **2026-12-23 (cân bằng EXP)**: Người dùng yêu cầu cân bằng EXP theo độ khó tầng và giảm EXP khi chơi lại (xem mục "Cân bằng EXP"). 363 test pass; chưa chơi thử bằng tay.
+- **2026-12-23 (âm thanh)**: Người dùng đồng ý làm âm thanh (xem mục "Âm thanh"). 368 test pass; đã đo biên độ từng tiếng trong Chromium, chưa nghe thử.

@@ -45,6 +45,7 @@ export class ChallengeScene {
     } else if (action === 'claim_quest') {
       const result = quests?.claim(quest, this.game);
       if (result?.ok) {
+        this.game.audio?.play(result.levelUp?.levelsGained > 0 ? 'levelUp' : 'success');
         this.game.save();
         this.refresh();
       }
