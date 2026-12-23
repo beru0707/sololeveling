@@ -20,7 +20,7 @@ import { EffectSystem } from '../systems/EffectSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { CORPSE_LIFETIME, SHADOW_SOURCES } from '../data/shadowData.js';
 import { EXTRACTION } from '../data/ascensionData.js';
-import { createBossStats, bossScaleForFloor } from '../data/bossData.js';
+import { createBossStats, towerBossScale } from '../data/bossData.js';
 import { renderHUD, renderBanner, renderCenterMessage } from '../ui/HUD.js';
 import { renderArena } from '../ui/Arena.js';
 import { distance, clamp } from '../utils/MathUtils.js';
@@ -121,7 +121,7 @@ export class BattleScene {
 
     const bossId = this.encounter.takeBoss();
     if (bossId) {
-      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, bossScaleForFloor(bossId, this.floor), this.game.assets);
+      this.boss = new Boss(bossId, this.bounds.width / 2, BOSS_SPAWN_Y, towerBossScale(bossId, this.floor), this.game.assets);
       this.monsters.push(this.boss);
       this.game.audio?.play('bossWarn');
     }

@@ -3,7 +3,7 @@
 
 import { PLAYER_BASE } from '../data/playerData.js';
 import {
-  PROGRESSION, STAT_POINT_VALUES, STARTING_SKILLS, SKILL_UNLOCK_COST,
+  PROGRESSION, expToNext, STAT_POINT_VALUES, STARTING_SKILLS, SKILL_UNLOCK_COST,
 } from '../data/progressionData.js';
 import { EMPTY_BONUS } from '../data/equipmentData.js';
 import { SKILLS } from '../data/skillData.js';
@@ -30,10 +30,7 @@ export class ProgressionSystem {
 
   /** EXP cần để đi từ `level` lên `level + 1`. Không có cấp tối đa cứng. */
   static expToNext(level) {
-    const { expBase, expGrowth, expPivotLevel, lateExpGrowth } = PROGRESSION;
-    const early = Math.min(level, expPivotLevel) - 1;
-    const late = Math.max(0, level - expPivotLevel);
-    return Math.round(expBase * expGrowth ** early * lateExpGrowth ** late);
+    return expToNext(level);
   }
 
   get expToNext() {

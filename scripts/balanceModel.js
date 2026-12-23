@@ -16,7 +16,7 @@ import { SKILL_UNLOCK_COST, REPLAY_EXP_RATIO } from '../src/data/progressionData
 import { SKILL_LEVELING } from '../src/data/skillUpgradeData.js';
 import { resolveSkill, getBranches } from '../src/systems/SkillUpgradeSystem.js';
 import { createMonsterStats } from '../src/data/monsterData.js';
-import { BOSSES, bossScaleForFloor } from '../src/data/bossData.js';
+import { BOSSES, towerBossScale } from '../src/data/bossData.js';
 import { TOWER_FLOORS } from '../src/data/towerData.js';
 import { EQUIPMENT, EMPTY_BONUS, SLOTS, setBonus } from '../src/data/equipmentData.js';
 import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
@@ -30,6 +30,7 @@ export const DEFAULT_OPTIONS = {
   hitRate: 0.5,
   approach: 1.0,
   safeRatio: 0.7, // Chỉ dám vào tầng khi dự kiến mất không quá 70% máu
+  bossSafeRatio: 1, // Boss: dám đánh tới khi dự kiến mất gần hết máu
   replayExp: REPLAY_EXP_RATIO, // Tỉ lệ EXP khi cày lại tầng đã qua
   maxFarm: 400, // Số lần cày tối đa trước khi coi là kẹt
   alloc: { atk: 3, maxHp: 2, def: 2 }, // Tỉ lệ cộng điểm chỉ số
@@ -95,7 +96,7 @@ function expandQueue(floorData) {
 
 function bossDps(bossId, floor, playerDef, options) {
   const base = BOSSES[bossId];
-  const { hpScale, atkScale } = bossScaleForFloor(bossId, floor);
+  const { hpScale, atkScale } = towerBossScale(bossId, floor);
   const atk = Math.round(base.atk * atkScale);
   const phaseDps = base.phases.map((phase) => {
     let dmg = 0;
@@ -241,7 +242,7 @@ export function simulateRun(userOptions = {}) {
     let farmRuns = 0;
     let farmTime = 0;
 
-    while (evaluateFloor(floorData, stats, progression.unlockedSkills, options).ratio > options.safeRatio) {
+    while (evaluateFloor(floorData, stats, progression.unlockedSkills, options).ratio > (floorData.boss ? options.bossSafeRatio : options.safeRatio)) {
       // Cày tầng đã qua cho EXP / giây cao nhất mà vẫn an toàn
       let best = null;
       for (let g = Math.max(1, f - 12); g < f; g += 1) {

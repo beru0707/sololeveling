@@ -45,7 +45,8 @@ export const MONSTERS = {
 // Công thức khởi đầu theo thiết kế; cần chỉnh lại sau khi chơi thử.
 export const HP_GROWTH_PER_FLOOR = 1.12;
 export const ATK_GROWTH_PER_FLOOR = 1.08;
-export const REWARD_GROWTH_PER_FLOOR = 1.1;
+export const REWARD_GROWTH_PER_FLOOR = 1.1; // Vàng
+export const EXP_PER_FLOOR = 0.04; // EXP hạ quái tăng đều theo tầng (đường cong cấp cũng tăng đều)
 
 // Từ tầng 11: người chơi chỉ mạnh lên gần như đều tay (khoảng cấp 12 ở tầng 10, cấp 43 ở tầng 100),
 // nên quái tăng theo đường thẳng từ mốc tầng 10, nhanh hơn người chơi một chút. Nhân lũy thừa tiếp
@@ -66,7 +67,7 @@ export function createMonsterStats(typeId, floor = 1) {
     ...base,
     maxHp: Math.round(base.hp * HP_GROWTH_PER_FLOOR ** steps * (1 + HP_PER_FLOOR_AFTER_PIVOT * beyond)),
     atk: Math.round(base.atk * ATK_GROWTH_PER_FLOOR ** steps * (1 + ATK_PER_FLOOR_AFTER_PIVOT * beyond)),
-    expReward: Math.round(base.expReward * REWARD_GROWTH_PER_FLOOR ** rewardSteps),
+    expReward: Math.round(base.expReward * (1 + EXP_PER_FLOOR * rewardSteps)),
     goldReward: Math.round(base.goldReward * REWARD_GROWTH_PER_FLOOR ** rewardSteps),
   };
 }

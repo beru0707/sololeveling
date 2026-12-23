@@ -17,6 +17,8 @@
 // minDist/maxDist: khoảng cách tới người chơi để chiêu được chọn. cooldown: hồi chiêu riêng (giây).
 // Lưu ý: người chơi cận chiến luôn đứng sát boss, nên chiêu nào đặt minDist lớn sẽ gần như không bao giờ xuất hiện.
 
+import { DEFENSE_FACTOR } from '../systems/CombatSystem.js';
+
 export const BOSSES = {
   orc_warlord: {
     id: 'orc_warlord', name: 'Tướng Orc Gruum', color: '#6b4a2a',
@@ -234,6 +236,27 @@ export function bossScaleForFloor(bossId, floor) {
     hpScale: (hp * (1 + hpPerFloor * beyond) * (hpWeight[bossId] ?? 1)) / base.hp,
     atkScale: (atk * (1 + atkPerFloor * beyond)) / base.atk,
   };
+}
+
+// Boss ở tầng của tháp chính được tính theo người chơi chuẩn của tầng đó (cấp xấp xỉ số tầng, cộng điểm đều),
+// để boss luôn hạ được nhân vật nếu không né. reference: [giá trị gốc, tăng mỗi tầng].
+// hitShare: một đòn hệ số 1 lấy chừng này máu chuẩn. hpFactor: máu boss = ATK chuẩn (đã trừ giáp boss) x hệ số này.
+export const TOWER_BOSS = {
+  hitShare: 0.25,
+  hpFactor: 42,
+  earlyEase: [0.4, 0.025], // Boss đầu game đánh nhẹ hơn: hệ số = min(1, gốc + tăng x tầng)
+  damageWeight: { iron_colossus: 1.6, wraith_duelist: 1.2 }, // Bù cho boss ra đòn chậm / hay né
+  reference: { hp: [100, 32], def: [6, 1.65], atk: [0, 7.3] },
+};
+
+/** Hệ số nhân HP / ATK của boss tầng tháp. Chế độ Thử thách và viễn chinh vẫn dùng bossScaleForFloor. */
+export function towerBossScale(bossId, floor) {
+  const { hitShare, hpFactor, earlyEase, damageWeight, reference } = TOWER_BOSS;
+  const base = BOSSES[bossId];
+  const at = ([start, step]) => start + step * floor;
+  const atk = at(reference.def) * DEFENSE_FACTOR + at(reference.hp) * hitShare * Math.min(1, earlyEase[0] + earlyEase[1] * floor) * (damageWeight[bossId] ?? 1);
+  const hp = Math.max(1, at(reference.atk) - base.def * DEFENSE_FACTOR) * hpFactor * (BOSS_FLOOR_SCALING.hpWeight[bossId] ?? 1);
+  return { hpScale: hp / base.hp, atkScale: atk / base.atk };
 }
 
 /** Chỉ số boss ở dạng tương thích Monster (Boss.js truyền vào constructor của Monster). */

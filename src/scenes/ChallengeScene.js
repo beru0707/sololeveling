@@ -100,7 +100,7 @@ export class ChallengeScene {
     const rows = quests.getQuests().map(({ quest, progress, claimed, done }) => {
       const reward = [
         quest.reward.gold ? `${quest.reward.gold} vàng` : '',
-        quest.reward.exp ? `${quest.reward.exp} EXP` : '',
+        quest.reward.expRatio ? `${Math.round(quest.reward.expRatio * 100)}% thanh EXP` : '',
         quest.reward.stones ? `${quest.reward.stones} ${STONE.name}` : '',
         ...Object.entries(quest.reward.books ?? {}).map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`),
       ].filter(Boolean).join(', ');
