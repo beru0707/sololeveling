@@ -228,7 +228,7 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
 - **Bước 4 (đồ rơi + bộ trang bị) và bước 5 (kỹ năng + lệnh quân bóng) đã xong và gộp vào `main` (PR #36)**; chưa chơi thử (tỉ lệ rơi, giá bán, độ mạnh của bộ và kỹ năng).
-- **Bước 6 (cửa hàng vàng) đã xong** trên nhánh `feature/gold-shop`, chờ người dùng gộp. Kế hoạch 6 bước đã hết; việc tiếp theo nên là chơi thử và cân bằng.
+- **Bước 6 (cửa hàng vàng) đã xong và gộp vào `main` (PR #38)**. Kế hoạch 6 bước đã hết; việc tiếp theo nên là chơi thử và cân bằng.
 - Cần chơi thử bằng tay: orc choáng 15%, ký hiệu trạng thái, nút nâng cấp kỹ năng; mô hình `sim` chưa hiệu chỉnh (tường ở tầng 41 là kết quả tương đối, không phải thật).
 
 
