@@ -3,15 +3,18 @@
 
 export const PROGRESSION = {
   expBase: 40, // EXP cần để lên cấp 2
-  expGrowth: 1.35, // Các cấp đầu: mỗi cấp cần nhiều hơn cấp trước 35%
-  expPivotLevel: 8, // Từ cấp này đường cong thoải lại để theo kịp EXP các tầng (tăng 10% mỗi tầng)
-  lateExpGrowth: 1.07,
-  statPointsPerLevel: 3,
+  expStep: 30, // Mỗi cấp cần thêm chừng này (tăng đều), để cấp đi sát số tầng
+  statPointsPerLevel: 5,
   skillPointsPerLevel: 1,
   // Chỉ số tự tăng mỗi cấp (không cần phân bổ), tính từ cấp 2 trở đi
-  levelGrowth: { maxHp: 8, maxMp: 3, atk: 1, def: 0 },
+  levelGrowth: { maxHp: 12, maxMp: 4, atk: 2, def: 0 },
   maxCrit: 0.75, // Trần tỉ lệ chí mạng
 };
+
+/** EXP cần để đi từ `level` lên `level + 1`. towerData dựa vào đây để mỗi tầng cho khoảng một cấp. */
+export function expToNext(level) {
+  return PROGRESSION.expBase + PROGRESSION.expStep * (level - 1);
+}
 
 /** Chơi lại tầng tháp đã qua chỉ nhận chừng này EXP (cả EXP hạ quái lẫn EXP thưởng tầng). Vàng và đồ rơi giữ nguyên. */
 export const REPLAY_EXP_RATIO = 0.4;

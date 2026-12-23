@@ -31,17 +31,17 @@ test('addExp: đủ thì lên cấp, phần dư giữ lại, nhận điểm ch�
   const result = p.addExp(50);
   assert.deepEqual(result, { levelsGained: 1, from: 1, to: 2 });
   assert.equal(p.exp, 10);
-  assert.equal(p.statPoints, 3);
+  assert.equal(p.statPoints, 5);
   assert.equal(p.skillPoints, 1);
 });
 
 test('addExp: một lượng lớn lên nhiều cấp liên tiếp', () => {
   const p = new ProgressionSystem();
-  // 40 + 54 + 73 = 167 để lên cấp 4
-  const result = p.addExp(170);
+  // 40 + 70 + 100 = 210 để lên cấp 4
+  const result = p.addExp(215);
   assert.equal(result.levelsGained, 3);
   assert.equal(p.level, 4);
-  assert.equal(p.statPoints, 9);
+  assert.equal(p.statPoints, 15);
   assert.equal(p.skillPoints, 3);
   assert.ok(p.exp < p.expToNext);
 });
@@ -50,7 +50,7 @@ test('applyRewards: cộng vàng và EXP, báo số điểm nhận được', ()
   const p = new ProgressionSystem();
   const r = p.applyRewards({ exp: 100, gold: 25 });
   assert.equal(p.gold, 25);
-  assert.equal(r.statPointsGained, r.levelsGained * 3);
+  assert.equal(r.statPointsGained, r.levelsGained * 5);
   assert.equal(r.skillPointsGained, r.levelsGained);
 });
 
@@ -60,7 +60,7 @@ test('allocateStat: tốn 1 điểm, hết điểm thì từ chối, chỉ số 
   p.addExp(40);
   assert.equal(p.allocateStat('atk'), true);
   assert.equal(p.allocateStat('nope'), false);
-  assert.equal(p.statPoints, 2);
+  assert.equal(p.statPoints, 4);
   assert.equal(p.allocated.atk, 1);
 });
 
@@ -78,10 +78,10 @@ test('getCombatStats: cộng theo cấp, điểm phân bổ và trang bị', () 
   p.allocateStat('maxHp'); // +10
   p.allocateStat('crit'); // +0.5%
   const stats = p.getCombatStats({ atk: 8, def: 3, hp: 15, crit: 0.03 });
-  assert.equal(stats.atk, 10 + 1 + 2 + 8);
+  assert.equal(stats.atk, 10 + 2 + 2 + 8);
   assert.equal(stats.def, 3 + 0 + 3);
-  assert.equal(stats.maxHp, 100 + 8 + 10 + 15);
-  assert.equal(stats.maxMp, 50 + 3);
+  assert.equal(stats.maxHp, 100 + 12 + 10 + 15);
+  assert.equal(stats.maxMp, 50 + 4);
   assert.ok(Math.abs(stats.crit - (0.05 + 0.005 + 0.03)) < 1e-9);
 });
 

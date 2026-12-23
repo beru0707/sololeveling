@@ -90,7 +90,8 @@ export class QuestSystem {
     if (entry.progress < quest.target) return { ok: false, reason: 'unfinished' };
     entry.claimed = true;
     const { reward } = quest;
-    const levelUp = progression.applyRewards({ exp: reward.exp ?? 0, gold: reward.gold ?? 0 });
+    const exp = Math.round(progression.expToNext * (reward.expRatio ?? 0));
+    const levelUp = progression.applyRewards({ exp, gold: reward.gold ?? 0 });
     shadows.addStones(reward.stones ?? 0);
     shadows.addBooks(reward.books ?? {});
     return { ok: true, reward, levelUp };

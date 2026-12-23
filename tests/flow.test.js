@@ -104,11 +104,11 @@ test('BattleScene: tầng 1 chạy hết luồng -> sang ResultScene với kết
   assert.ok(summary.victory);
   assert.equal(summary.kills, env.game.tower.getFloor(1).monsterCount);
   assert.ok(env.game.tower.isUnlocked(2));
-  // Tầng 1 cho 70 EXP: đủ lên cấp 2 (cần 40), phần dư giữ lại
+  // Tầng 1 đủ lên cấp 2 (cần 40), phần dư giữ lại
   assert.equal(env.game.progression.gold, summary.gold);
   assert.equal(summary.levelUp.levelsGained, env.game.progression.level - 1);
   assert.ok(env.game.progression.level >= 2);
-  assert.equal(env.game.progression.statPoints, 3 * summary.levelUp.levelsGained);
+  assert.equal(env.game.progression.statPoints, 5 * summary.levelUp.levelsGained);
 });
 
 test('BattleScene: quái xuất hiện dần và không vượt maxAlive', () => {
@@ -306,9 +306,9 @@ test('BattleScene: người chơi dùng chỉ số từ cấp, điểm đã cộ
 
   const scene = new BattleScene(env.game);
   scene.enter({ floor: 1 });
-  // ATK: 10 gốc + 1 (cấp 2) + 2 (1 điểm) + 8 (vũ khí) = 21
-  assert.equal(scene.player.atk, 21);
-  assert.equal(scene.player.maxHp, 108);
+  // ATK: 10 gốc + 2 (cấp 2) + 2 (1 điểm) + 8 (vũ khí) = 22
+  assert.equal(scene.player.atk, 22);
+  assert.equal(scene.player.maxHp, 112);
 });
 
 test('BattleScene: kỹ năng chưa mở khóa không dùng được, mở rồi thì dùng được', () => {

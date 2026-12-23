@@ -66,8 +66,8 @@ Luồng: Menu -> Sảnh (HubScene) -> Tháp / Nhân vật / Quân bóng / Thử 
 ## Phase 4: những gì đã làm
 
 - `ProgressionSystem`: cấp, EXP, vàng, điểm chỉ số / kỹ năng, phân bổ điểm, mở khóa kỹ năng, `getCombatStats()`.
-  - EXP lên cấp: `40 * 1.35^(level-1)` tới cấp 8, sau đó nhân thêm 1.07 mỗi cấp (xem mục "Cân bằng EXP"). Không có cấp tối đa cứng.
-  - Mỗi cấp: +3 điểm chỉ số, +1 điểm kỹ năng, tự tăng HP +8, MP +3, ATK +1.
+  - EXP lên cấp: `40 + 30 x (level-1)` (xem mục "Cân bằng EXP"). Không có cấp tối đa cứng.
+  - Mỗi cấp: +5 điểm chỉ số, +1 điểm kỹ năng, tự tăng HP +12, MP +4, ATK +2.
   - Mỗi điểm chỉ số: ATK +2, DEF +1, HP +10, MP +5, Chí mạng +0.5%, SPD +3. Trần chí mạng 75%.
   - Kỹ năng khởi đầu: đánh thường, Chém, Lướt. Mở bằng điểm kỹ năng: Đột kích bóng (1 điểm), Bùng nổ bóng (2 điểm).
 - `equipmentData.js`: 4 ô (weapon/armor/helmet/accessory), 5 độ hiếm (Mythic đã khai báo, chưa có món nào), 5 món gắn với `equipmentReward` trong `towerData.js`.
@@ -224,12 +224,15 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Khung "Cửa hàng" ở màn Nhân vật, dưới Túi đồ. Dữ liệu ở `src/data/shopData.js` (`SHOP_ITEMS`), logic ở `ShopSystem.js`: sách EXP nhỏ / vừa / lớn (120 / 350 / 1000 vàng), Đá Bóng Tối (250, 10 lần/ngày), Rương trang bị (500, 5 lần/ngày, độ hiếm theo tầng cao nhất đã vượt).
 - Lượt mua trong ngày lưu trong save (`SAVE_VERSION = 8`, `shop`). Giá và giới hạn do Claude đặt, chưa chơi thử. Test: `tests/shop.test.js`.
 
-## Cân bằng EXP (2026-12-23)
+## Cân bằng EXP, cấp độ và boss (2026-12-23)
 
-- Đường cong cũ (x1.35 mọi cấp) lệch với EXP tầng (x1.1 mỗi tầng) nên mô hình kẹt ở tầng 49-51. Nay `progressionData.js`: `expPivotLevel` 8, `lateExpGrowth` 1.07. Mô hình ước tính tới tầng 100 ở khoảng cấp 155, chỉ cày đáng kể ở tầng 91.
-- Chơi lại tầng đã qua chỉ nhận 40% EXP (`REPLAY_EXP_RATIO`, cả hạ quái lẫn thưởng tầng); vàng, sách, đồ rơi giữ nguyên. Chế độ Thử thách, nhiệm vụ, viễn chinh không bị giảm.
-- Tầng 9 bớt còn 7 quái, tối đa 3 con cùng lúc (trước 8 / 4).
-- Save cũ giữ nguyên cấp; EXP đang dở vượt ngưỡng mới bị kẹp còn thiếu 1 điểm. Số liệu dựa trên mô hình, chưa chơi thử.
+- Mục tiêu người dùng chốt: **cấp xấp xỉ số tầng** (tầng 50 khoảng cấp 50) và **mọi tầng boss đủ sức hạ nhân vật**.
+- `expToNext(level)` = 40 + 30 x (level-1) trong `progressionData.js`. EXP thưởng tầng không còn ghi tay: `towerData.js` tính sao cho một lần thắng đầu cho khoảng 1 cấp (boss 1.2 cấp), tối thiểu 30% phần đó (`FLOOR_LEVEL_SHARE`, `MIN_CLEAR_SHARE`). EXP hạ quái tăng tuyến tính `EXP_PER_FLOOR` 0.04 mỗi tầng; vàng vẫn tăng như cũ.
+- Chơi lại tầng đã qua chỉ nhận 40% EXP (`REPLAY_EXP_RATIO`). Vàng, sách, đồ rơi giữ nguyên. Nhiệm vụ ngày thưởng EXP theo % thanh cấp (`expRatio`).
+- **Boss tháp**: `TOWER_BOSS` / `towerBossScale` trong `bossData.js` tính máu và công theo sức nhân vật dự kiến ở tầng đó (nới nhẹ ở tầng đầu). Mô hình: né một nửa đòn thì mất khoảng 55-99% máu, không né thì gục. Săn Boss, Tháp Vô Tận, viễn chinh vẫn dùng `bossScaleForFloor` cũ.
+- Tầng 9 còn 7 quái, tối đa 3 con cùng lúc. Save cũ giữ nguyên cấp (EXP dở vượt ngưỡng bị kẹp), được tăng trưởng mỗi cấp mới nên tạm thời mạnh hơn mức dự kiến.
+- **Chưa đổi**: EXP chế độ Thử thách vẫn là số cố định (đấu trường 450, lặp được) nên có thể đẩy cấp vượt tầng ở giai đoạn đầu.
+- Số liệu chỉ từ mô hình (bỏ qua quân bóng, mà boss chỉ nhắm người chơi nên thực tế dễ hơn), chưa chơi thử. Test: `tests/levelBoss.test.js`.
 
 ## Âm thanh (2026-12-23)
 
@@ -310,3 +313,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-23 (cửa hàng vàng)**: Người dùng nói "merge" (gộp bước 4, 5 qua PR #36) rồi "tiếp tục"; làm bước 6. Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay.
 - **2026-12-23 (cân bằng EXP)**: Người dùng yêu cầu cân bằng EXP theo độ khó tầng và giảm EXP khi chơi lại (xem mục "Cân bằng EXP"). 363 test pass; chưa chơi thử bằng tay.
 - **2026-12-23 (âm thanh)**: Người dùng đồng ý làm âm thanh (xem mục "Âm thanh"). 368 test pass; đã đo biên độ từng tiếng trong Chromium, chưa nghe thử.
+- **2026-12-23 (cấp theo tầng, boss nguy hiểm)**: Người dùng thấy tiến trình lên cấp chưa hợp lý và muốn mọi tầng boss đánh bại được nhân vật (xem mục "Cân bằng EXP, cấp độ và boss"). 371 test pass; chưa chơi thử bằng tay. Việc kế tiếp: chơi thử boss tầng 5 / 10 / 30, quyết định EXP chế độ Thử thách.
