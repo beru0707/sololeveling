@@ -1,9 +1,11 @@
 // AI quân bóng, đơn giản:
 //   - Có quái sống: lao tới đánh con gần nhất (pháp sư đứng xa bắn và lùi lại nếu bị áp sát).
 //   - Hết quái: về đứng cạnh người chơi theo vị trí riêng của mình trong đội hình.
+// Kỹ năng (theo vai trò) tự tung khi hết hồi chiêu; lệnh chỉ huy đổi cách chọn mục tiêu.
 // Đòn đánh gây sát thương tức thì qua CombatSystem (không có gồng đòn như quái).
 
 import { distance, normalize } from '../utils/MathUtils.js';
+import { SHADOW_COMMANDS } from '../data/shadowSkillData.js';
 
 const FORMATION_RADIUS = 70; // Khoảng cách tới người chơi khi đứng đội hình
 const FORMATION_TOLERANCE = 24;
@@ -19,13 +21,26 @@ export class ShadowAISystem {
    * @param {{onAttack?: (shadow: object, target: object) => void}} [options]
    *   onAttack được gọi mỗi lần quân bóng ra đòn, để scene thêm hiệu ứng.
    */
-  constructor(combat, { onAttack = () => {} } = {}) {
+  constructor(combat, { onAttack = () => {}, onSkill = () => {} } = {}) {
     this.combat = combat;
     this.onAttack = onAttack;
+    this.onSkill = onSkill;
+    this.command = SHADOW_COMMANDS[0];
+  }
+
+  /** Đổi lệnh theo id; id lạ thì về lệnh mặc định. */
+  setCommand(id) {
+    this.command = SHADOW_COMMANDS.find((command) => command.id === id) ?? SHADOW_COMMANDS[0];
+    return this.command;
+  }
+
+  cycleCommand() {
+    return this.setCommand(SHADOW_COMMANDS[(SHADOW_COMMANDS.indexOf(this.command) + 1) % SHADOW_COMMANDS.length].id);
   }
 
   update(shadows, monsters, player, deltaTime, bounds) {
     shadows.forEach((shadow, index) => {
+      shadow.damageTakenScale = this.command.damageTaken ?? 1;
       shadow.update(deltaTime, bounds);
       this.think(shadow, index, shadows.length, monsters, player, deltaTime, bounds);
     });
@@ -35,7 +50,7 @@ export class ShadowAISystem {
   think(shadow, index, count, monsters, player, deltaTime, bounds) {
     if (shadow.state === 'dead' || shadow.stunned) return;
 
-    const target = this.findTarget(shadow, monsters);
+    const target = this.chooseTarget(shadow, monsters, player);
     if (!target) {
       shadow.state = 'follow';
       this.moveToFormation(shadow, index, count, player, deltaTime, bounds);
@@ -48,6 +63,11 @@ export class ShadowAISystem {
     const reach = shadow.attackRange + shadow.radius + target.radius;
     shadow.facing = dir;
 
+    if (shadow.skill && shadow.skillCooldownLeft <= 0 && dist <= shadow.skill.range + shadow.radius + target.radius) {
+      this.useSkill(shadow, target, monsters, bounds);
+      return;
+    }
+
     if (shadow.ranged && dist < reach * RANGED_RETREAT_RATIO) {
       this.move(shadow, -dir.x, -dir.y, shadow.speed, deltaTime, bounds); // Lùi để giữ khoảng cách
     } else if (dist > reach) {
@@ -55,6 +75,46 @@ export class ShadowAISystem {
     }
 
     if (dist <= reach && shadow.attackCooldownLeft <= 0) this.attack(shadow, target);
+  }
+
+  /** Mục tiêu theo lệnh đang dùng. */
+  chooseTarget(shadow, monsters, player) {
+    const { leash, focus } = this.command;
+    if (focus) return this.findTarget(player, monsters);
+    if (!leash) return this.findTarget(shadow, monsters);
+    const near = monsters.filter((m) => distance(player.x, player.y, m.x, m.y) <= leash + m.radius);
+    return this.findTarget(shadow, near);
+  }
+
+  useSkill(shadow, target, monsters, bounds) {
+    const { skill } = shadow;
+    shadow.skillCooldownLeft = skill.cooldown;
+    shadow.attackCooldownLeft = shadow.attackCooldown;
+    shadow.attackFlash = 0.15;
+    const from = { x: shadow.x, y: shadow.y };
+    if (skill.blink) {
+      const dir = normalize(target.x - shadow.x, target.y - shadow.y);
+      const gap = shadow.radius + target.radius;
+      shadow.x = target.x + dir.x * gap;
+      shadow.y = target.y + dir.y * gap;
+      shadow.clampTo(bounds);
+      shadow.facing = normalize(target.x - shadow.x, target.y - shadow.y);
+    }
+    const centre = skill.center === 'self' ? shadow : target;
+    const center = { x: centre.x, y: centre.y };
+    const victims = skill.radius > 0
+      ? monsters.filter((m) => !m.isDead && distance(center.x, center.y, m.x, m.y) <= skill.radius + m.radius)
+      : [target];
+    for (const victim of victims) {
+      this.combat.dealDamage(shadow, victim, {
+        multiplier: skill.damageMultiplier,
+        knockback: skill.knockback,
+        fromX: shadow.x,
+        fromY: shadow.y,
+        inflicts: skill.inflicts,
+      });
+    }
+    this.onSkill(shadow, skill, { from, center });
   }
 
   /** Quái sống gần nhất (kể cả boss và quái triệu hồi). */

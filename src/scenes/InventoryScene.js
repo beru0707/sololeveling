@@ -2,10 +2,12 @@
 // Giao diện HTML/CSS; mọi thay đổi dữ liệu đều đi qua ProgressionSystem / EquipmentSystem.
 
 import { PROGRESSION, STAT_POINT_VALUES, SKILL_UNLOCK_COST } from '../data/progressionData.js';
-import { SLOTS, SLOT_NAMES, RARITIES, EQUIPMENT } from '../data/equipmentData.js';
+import { SLOTS, SLOT_NAMES, RARITIES, SETS, countSets } from '../data/equipmentData.js';
 import { SKILLS, SKILL_BAR } from '../data/skillData.js';
 import { SKILL_LEVELING } from '../data/skillUpgradeData.js';
 import { resolveSkill, isUpgradable, upgradeCost, getBranches, getBranch } from '../systems/SkillUpgradeSystem.js';
+import { LOOT } from '../data/lootData.js';
+import { sellItem, sellPrice } from '../systems/LootSystem.js';
 import { getEnhanceInfo, enhanceItem, getReforgeInfo, reforgeItem, applyReforge } from '../systems/ForgeSystem.js';
 
 export class InventoryScene {
@@ -61,6 +63,8 @@ export class InventoryScene {
     const { progression, equipment, shadows, scenes } = this.game;
     this.lastStat = null;
     this.message = '';
+    const confirmed = this.confirmSell;
+    this.confirmSell = null;
     if (action === 'stat') {
       if (progression.allocateStat(stat)) this.lastStat = stat;
     } else if (action === 'unlock') progression.unlockSkill(skill);
@@ -76,6 +80,11 @@ export class InventoryScene {
       equipment.equip(item);
     }
     else if (action === 'unequip') equipment.unequip(slot);
+    else if (action === 'sell') {
+      // Bán không hoàn tác được: bấm lần hai mới bán
+      if (confirmed !== item) this.confirmSell = item;
+      else this.message = this.sell(item);
+    }
     else if (action === 'enhance') this.message = this.enhance(item);
     else if (action === 'reforge') this.message = this.reforge(item);
     else if (action === 'reforge_keep') this.message = this.keepReforge();
@@ -94,6 +103,25 @@ export class InventoryScene {
     this.refresh();
   }
 
+  /** Bán một món không ai mặc; trả về dòng thông báo. */
+  sell(itemId) {
+    const name = this.game.inventory.getItem(itemId)?.name ?? '';
+    const result = sellItem(itemId, this.game);
+    if (!result.ok) return { player: 'Hãy tháo món này trước khi bán.', taken: 'Quân bóng đang mang món này.', missing: 'Món đồ không có trong túi.' }[result.reason];
+    if (this.pending?.itemId === itemId) this.pending = null;
+    return `Đã bán ${name}, nhận ${result.gold} vàng.`;
+  }
+
+  /** Các bộ đang mặc và mốc thưởng (mốc đã đạt được tô sáng). */
+  setsHtml(equipment) {
+    const counts = countSets(SLOTS.map((slot) => equipment.getEquipped(slot)));
+    return Object.entries(counts).map(([setId, count]) => {
+      const set = SETS[setId];
+      const tiers = set.tiers.map((tier) => `<small class="${count >= tier.pieces ? 'ok' : ''}">${tier.pieces} món: ${this.affixText(tier.bonus)}</small>`);
+      return `<p class="set-line"><b>${set.name} (${count}/4)</b>${tiers.join('')}</p>`;
+    }).join('');
+  }
+
   /** Tái rèn một món: trừ vàng, tung dòng phụ mới và chờ người chơi Giữ / Bỏ. Trả về dòng thông báo. */
   reforge(itemId, rng = Math.random) {
     if (this.pending) return 'Hãy Giữ hoặc Bỏ kết quả tái rèn hiện tại trước.';
@@ -101,14 +129,14 @@ export class InventoryScene {
     if (!result.ok) return { gold: 'Không đủ vàng để tái rèn.', missing: 'Món đồ không có trong túi.' }[result.reason];
     this.game.quests?.record('reforge');
     this.pending = { itemId, next: result.next };
-    return `Tái rèn ${EQUIPMENT[itemId].name} (mất ${result.cost} vàng). Giữ kết quả mới hay bỏ?`;
+    return `Tái rèn ${this.game.inventory.getItem(itemId).name} (mất ${result.cost} vàng). Giữ kết quả mới hay bỏ?`;
   }
 
   keepReforge() {
     if (!this.pending) return '';
     const { itemId, next } = this.pending;
     this.pending = null;
-    return applyReforge(itemId, next, this.game) ? `Đã giữ các dòng mới cho ${EQUIPMENT[itemId].name}.` : '';
+    return applyReforge(itemId, next, this.game) ? `Đã giữ các dòng mới cho ${this.game.inventory.getItem(itemId).name}.` : '';
   }
 
   /** Mô tả các dòng chỉ số phụ: "ATK +2, Chí mạng +1.5%". */
@@ -123,7 +151,7 @@ export class InventoryScene {
   enhance(itemId, rng = Math.random) {
     const result = enhanceItem(itemId, this.game, rng);
     if (result.ok) this.game.quests?.record('enhance');
-    const name = EQUIPMENT[itemId]?.name ?? '';
+    const name = this.game.inventory.getItem(itemId)?.name ?? '';
     if (!result.ok) {
       return { gold: 'Không đủ vàng để cường hóa.', max: 'Đã đạt cấp tối đa.', missing: 'Món đồ không có trong túi.' }[result.reason];
     }
@@ -181,6 +209,7 @@ export class InventoryScene {
           <div class="doll-side">${slot('weapon')}${slot('accessory')}</div>
         </div>
         <p class="bonus-line">Cộng thêm: ATK +${bonus.atk}, DEF +${bonus.def}, HP +${bonus.hp}, Chí mạng +${(bonus.crit * 100).toFixed(0)}%</p>
+        ${this.setsHtml(equipment)}
       </div>`;
   }
 
@@ -255,7 +284,9 @@ export class InventoryScene {
   }
 
   bagHtml(equipment) {
-    const items = this.game.inventory.list();
+    const order = Object.keys(RARITIES);
+    const items = this.game.inventory.list().sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)
+      || order.indexOf(b.rarity) - order.indexOf(a.rarity));
     const rows = items.map((item) => {
       const worn = equipment.isEquipped(item.id);
       const owner = this.game.shadows.getGearOwner(item.id);
@@ -264,13 +295,15 @@ export class InventoryScene {
         : owner
           ? `<small>${owner.name} đang mang</small>`
           : `<button class="menu-btn small" data-action="equip" data-item="${item.id}">Mặc</button>`;
+      const sell = worn || owner ? '' : `<button class="menu-btn small forge-btn" data-action="sell" data-item="${item.id}">${
+        this.confirmSell === item.id ? 'Bấm lần nữa để bán' : 'Bán'} <small>${sellPrice(item.id, this.game.inventory)} vàng</small></button>`;
       return `<li class="bag-item ${worn ? 'worn' : ''}" data-item="${item.id}"><em>${SLOT_NAMES[item.slot]}</em>${this.itemLabel(item)}
-        <span class="bag-actions">${button}${this.enhanceButton(item.id)}${this.reforgeButton(item.id)}</span>${this.reforgeBlock(item.id)}</li>`;
+        <span class="bag-actions">${button}${this.enhanceButton(item.id)}${this.reforgeButton(item.id)}${sell}</span>${this.reforgeBlock(item.id)}</li>`;
     });
     return `
       <div class="status-box">
-        <h3>Túi đồ</h3>
-        <ul class="card-list">${rows.join('') || '<li><small>Chưa có trang bị. Hoàn thành tầng để nhận.</small></li>'}</ul>
+        <h3>Túi đồ <small class="exp-line">${items.length} / ${LOOT.bagLimit}</small></h3>
+        <ul class="card-list">${rows.join('') || '<li><small>Chưa có trang bị. Thắng tầng để nhận.</small></li>'}</ul>
       </div>`;
   }
 
@@ -320,7 +353,7 @@ export class InventoryScene {
   itemLabel(item) {
     const rarity = RARITIES[item.rarity];
     return `<span class="item-name" style="color:${rarity.color}">${this.itemName(item)}
-      <small>(${rarity.name}) ${this.statsText(item)}</small><small class="desc">${item.description}</small></span>`;
+      <small>(${rarity.name}${item.set ? `, ${SETS[item.set].name}` : ''}) ${this.statsText(item)}</small><small class="desc">${item.description}</small></span>`;
   }
 
   /** Tên kèm cấp cường hóa (+N) nếu có. */

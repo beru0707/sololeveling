@@ -4,6 +4,7 @@
 // Scene chỉ nối các thành phần lại với nhau: đọc input, gọi system, vẽ.
 // Kết thúc trận, scene chuyển sang ResultScene với bản tóm tắt từ TowerSystem.resolveBattle().
 
+import { rollDrop, collectDrop } from '../systems/LootSystem.js';
 import { renderStatusIcons } from '../ui/statusIcons.js';
 import { Player } from '../entities/Player.js';
 import { Monster } from '../entities/Monster.js';
@@ -67,6 +68,7 @@ export class BattleScene {
 
     this.shadowAI = new ShadowAISystem(this.combat, {
       onAttack: (shadow, target) => this.handleShadowAttack(shadow, target),
+      onSkill: (shadow, skill, at) => this.handleShadowSkill(shadow, skill, at),
     });
 
     this.player = null;
@@ -107,6 +109,7 @@ export class BattleScene {
     this.corpses = [];
     this.hazards = [];
     this.guards = [];
+    this.shadowAI.setCommand(this.game.shadowCommand); // Giữ lệnh đã chọn ở trận trước
     this.spawnShadows();
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
@@ -169,6 +172,19 @@ export class BattleScene {
   handleReaction(reaction, target) {
     this.effects.addText(target.x, target.y - target.radius - 22, reaction.name.toUpperCase(), { color: reaction.color, size: 16, life: 1.2 });
     this.effects.addRing(target.x, target.y, target.radius + 26, reaction.color, 0.4);
+  }
+
+  handleShadowSkill(shadow, skill, { from, center }) {
+    if (skill.blink) this.effects.addTrail(from.x, from.y, shadow.x, shadow.y, skill.color, 0.25);
+    this.effects.addRing(center.x, center.y, skill.radius || 28, skill.color, 0.35);
+    this.effects.addText(shadow.x, shadow.y - shadow.topExtent - 4, skill.name, { color: skill.color, size: 12, life: 0.9 });
+  }
+
+  /** G: đổi lệnh cho quân bóng. */
+  cycleShadowCommand() {
+    const command = this.shadowAI.cycleCommand();
+    this.game.shadowCommand = command.id;
+    this.effects.addText(this.player.x, this.player.y - 70, `Lệnh: ${command.name}`, { color: '#d9b8ff', size: 15, life: 1.1 });
   }
 
   handleCombatEvent({ type, attacker, target, damage, crit, status }) {
@@ -392,6 +408,7 @@ export class BattleScene {
     const moveAxis = input.getMoveAxis();
     this.player.update(deltaTime, moveAxis, input.wasPressed('Space'), this.bounds);
     // Cho phép Arise cả lúc chờ sau chiến thắng, để kịp thu phục quái cuối cùng
+    if (input.wasPressed('KeyG') && this.shadows.length > 0) this.cycleShadowCommand();
     if (this.state === 'playing' || this.state === 'victory') this.handleSkillInput(moveAxis);
     this.skills.update(this.player, deltaTime);
     if (this.banner) this.banner.time -= deltaTime;
@@ -550,7 +567,12 @@ export class BattleScene {
     // ProgressionSystem lo lên cấp; trang bị mới vào túi đồ
     const { progression, inventory } = this.game;
     summary.levelUp = progression.applyRewards({ exp: summary.exp, gold: summary.gold });
-    summary.equipment.forEach((itemId) => inventory.add(itemId));
+    // Thưởng tầng dùng addCopy: lỡ đã nhặt được món đó từ đồ rơi thì vẫn nhận thêm một bản
+    summary.equipment.forEach((itemId) => inventory.addCopy(itemId));
+    const drop = summary.victory
+      ? rollDrop({ floor: this.floor, boss: Boolean(this.floorData?.boss) }, this.game.lootRng ?? Math.random)
+      : null;
+    summary.drops = drop ? [collectDrop(drop, { inventory, progression })] : [];
     this.game.shadows.addBooks(summary.books); // Sách EXP cho quân bóng (rỗng khi thua)
     this.game.shadows.addStones(summary.stones); // Đá Bóng Tối (0 khi thua)
     summary.extracted = [...(this.extracted ?? [])];
@@ -593,6 +615,7 @@ export class BattleScene {
           total: shadows.getSquad(this.formation).length,
           max: shadows.getCapacity(this.formation, progression.level),
           stored: shadows.size,
+          command: this.shadowAI.command.name,
         }
         : null,
       progress: { level: progression.level, exp: progression.exp, expToNext: progression.expToNext },

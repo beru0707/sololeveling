@@ -13,7 +13,8 @@ import {
   MAX_SHADOW_STORAGE, SQUAD_RULES, EVOLUTIONS, EVOLUTION_ITEMS, SHADOW_NAME_MAX, SHADOW_POWER, SHADOW_LEVEL_GROWTH, SHADOW_EXP, SHADOW_EXP_BOOKS,
   SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES,
 } from '../data/shadowData.js';
-import { EQUIPMENT, SLOTS } from '../data/equipmentData.js';
+import { SHADOW_SKILLS, SHADOW_SKILL_UNLOCK_LEVEL } from '../data/shadowSkillData.js';
+import { EQUIPMENT, SLOTS, baseIdOf, setBonus } from '../data/equipmentData.js';
 import { STONE, PROMOTIONS, EXTRACTION } from '../data/ascensionData.js';
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
@@ -469,7 +470,7 @@ export class ShadowSystem {
    */
   equipGear(id, itemId, { inventory, equipment }) {
     const record = this.get(id);
-    const item = EQUIPMENT[itemId];
+    const item = inventory.getItem(itemId);
     if (!record || !item) return { ok: false, reason: 'invalid' };
     if (!this.getRank(record).canEquip) return { ok: false, reason: 'rank' };
     if (!inventory.has(itemId)) return { ok: false, reason: 'missing' };
@@ -494,9 +495,10 @@ export class ShadowSystem {
 
   /** Tổng chỉ số cộng thêm từ trang bị của một quân bóng. */
   getGearBonus(record) {
-    const bonus = { atk: 0, def: 0, hp: 0, crit: 0 };
-    for (const itemId of Object.values(record.gear)) {
-      const item = this.inventory?.getStats(itemId) ?? EQUIPMENT[itemId]; // có túi đồ thì tính cả cường hóa
+    const worn = Object.values(record.gear);
+    const bonus = setBonus(worn.map((id) => EQUIPMENT[baseIdOf(id)]));
+    for (const itemId of worn) {
+      const item = this.inventory?.getStats(itemId) ?? EQUIPMENT[baseIdOf(itemId)]; // có túi đồ thì tính cả cường hóa
       if (!item) continue;
       bonus.atk += item.atk;
       bonus.def += item.def;
@@ -515,7 +517,7 @@ export class ShadowSystem {
     for (const record of this.army) {
       const canEquip = Boolean(this.getRank(record).canEquip);
       for (const [slot, itemId] of Object.entries(record.gear)) {
-        const item = EQUIPMENT[itemId];
+        const item = inventory.getItem(itemId);
         const valid = canEquip && item && item.slot === slot && SLOTS.includes(slot)
           && inventory.has(itemId) && !equipment.isEquipped(itemId) && !seen.has(itemId);
         if (valid) seen.add(itemId);
@@ -525,6 +527,13 @@ export class ShadowSystem {
   }
 
   // ---------- Chỉ số ----------
+
+  /** Kỹ năng của một quân (đã nhân hệ số cấp bậc), hoặc null khi chưa đủ cấp. */
+  getSkill(record) {
+    const skill = SHADOW_SKILLS[SHADOW_SOURCES[record.sourceId].role];
+    if (!skill || record.level < SHADOW_SKILL_UNLOCK_LEVEL) return null;
+    return { ...skill, damageMultiplier: skill.damageMultiplier * (this.getRank(record).skillPower ?? 1) };
+  }
 
   /** Chỉ số chiến đấu đầy đủ (đã nhân theo cấp, cộng trang bị) để dựng ShadowSoldier. */
   getCombatStats(record) {
@@ -547,6 +556,7 @@ export class ShadowSystem {
       color: role.color,
       sprite: SHADOW_SOURCES[record.sourceId].sprite ?? null,
       ranged: Boolean(role.ranged),
+      skill: this.getSkill(record),
       maxHp: Math.round(record.base.maxHp * growth) + gear.hp,
       atk: Math.round(record.base.atk * growth) + gear.atk,
       def: Math.round(record.base.def * growth) + gear.def,

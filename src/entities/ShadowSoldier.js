@@ -34,6 +34,9 @@ export class ShadowSoldier extends Entity {
     this.attackCooldown = stats.attackCooldown;
     this.knockback = stats.knockback;
     this.hitInvincibility = SHADOW_HIT_INVINCIBILITY;
+    this.skill = stats.skill ?? null;
+    this.skillCooldownLeft = (this.skill?.cooldown ?? 0) / 2; // Không dồn chiêu ngay khi vào trận
+    this.damageTakenScale = 1; // Lệnh Hộ vệ giảm sát thương nhận vào
 
     this.isAlly = true; // Để scene và AI phân biệt với quái
     this.state = 'follow'; // follow | attack | dead
@@ -58,6 +61,7 @@ export class ShadowSoldier extends Entity {
     this.age += deltaTime;
     this.attackCooldownLeft = Math.max(0, this.attackCooldownLeft - deltaTime);
     this.attackFlash = Math.max(0, this.attackFlash - deltaTime);
+    this.skillCooldownLeft = Math.max(0, this.skillCooldownLeft - deltaTime);
     if (this.state === 'dead') this.deathTimer = Math.max(0, this.deathTimer - deltaTime);
     this.tickCombatTimers(deltaTime, bounds);
   }

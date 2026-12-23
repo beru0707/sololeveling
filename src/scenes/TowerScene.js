@@ -1,6 +1,7 @@
 // Màn tháp: danh sách tầng (khóa/mở/đã qua), thông tin tầng đang chọn và nút vào chiến đấu.
 // Giao diện bằng HTML/CSS; dữ liệu đọc từ TowerSystem và towerData.
 
+import { LOOT } from '../data/lootData.js';
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
 import { CREATURE_SPRITES } from '../data/assetManifest.js';
@@ -202,6 +203,7 @@ export class TowerScene {
           <li class="chip"><b class="exp">${data.expReward} EXP</b></li>
           <li class="chip"><b class="gold">${data.goldReward} vàng</b></li>
           ${books ? `<li class="chip">${books}</li>` : ''}
+          <li class="chip">Đồ rơi: ${Math.round(LOOT.dropChance[boss ? 'boss' : 'normal'] * 100)}%</li>
         </ul>
       </section>
       ${equip}

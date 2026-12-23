@@ -1,10 +1,11 @@
 // Màn Kho quân bóng: kho chứa, đội hình ra trận, trang bị và sách EXP (Nguyên soái trở lên), viễn chinh.
 // Giao diện HTML/CSS; mọi thay đổi dữ liệu đi qua ShadowSystem / ExpeditionSystem rồi tự lưu.
 
+import { SHADOW_SKILL_UNLOCK_LEVEL } from '../data/shadowSkillData.js';
 import {
   SHADOW_ROLES, SHADOW_SOURCES, SHADOW_EXP_BOOKS, SHADOW_RANKS, SHADOW_NAME_MAX, SQUAD_RULES, EVOLUTION_ITEMS, RANK_GROUPS,
 } from '../data/shadowData.js';
-import { SLOTS, SLOT_NAMES, EQUIPMENT, RARITIES } from '../data/equipmentData.js';
+import { SLOTS, SLOT_NAMES, RARITIES } from '../data/equipmentData.js';
 import { STONE } from '../data/ascensionData.js';
 import { CREATURE_SPRITES } from '../data/assetManifest.js';
 
@@ -311,6 +312,9 @@ export class ShadowScene {
         <h3 style="color:${rank.color}">${record.name} - ${rank.name}</h3>
         <p>${stats.roleName}, Lv ${stats.level}${stats.level < this.game.progression.level + (rank.levelCapBonus ?? 0) ? `, EXP ${stats.exp}/${stats.expToNext}` : ' (tối đa)'}</p>
         <p>HP ${stats.maxHp}, ATK ${stats.atk}, DEF ${stats.def}, Chí mạng ${(stats.crit * 100).toFixed(0)}%</p>
+        <p>Kỹ năng: ${stats.skill
+    ? `<b>${stats.skill.name}</b> <small>(ATK x${stats.skill.damageMultiplier.toFixed(1)}, hồi ${stats.skill.cooldown} giây)</small>`
+    : `<small>mở ở Lv ${SHADOW_SKILL_UNLOCK_LEVEL}</small>`}</p>
         <p class="bonus-line">Đặc quyền: ${privileges.length ? privileges.join(', ') : 'chưa có (Nguyên soái trở lên mới có)'}</p>
         <p class="rename-row"><input data-role="name" maxlength="${SHADOW_NAME_MAX}" value="${record.name}" aria-label="Tên quân bóng">
         <button class="menu-btn small" data-action="rename">Đặt tên</button></p>
@@ -326,7 +330,7 @@ export class ShadowScene {
   gearHtml(record) {
     const { shadows, inventory, equipment } = this.game;
     const rows = SLOTS.map((slot) => {
-      const worn = record.gear[slot] ? EQUIPMENT[record.gear[slot]] : null;
+      const worn = record.gear[slot] ? inventory.getItem(record.gear[slot]) : null;
       const options = inventory.list(slot)
         .filter((item) => item.id !== record.gear[slot])
         .map((item) => {
@@ -334,7 +338,7 @@ export class ShadowScene {
           const blocked = equipment.isEquipped(item.id) ? 'Nhân vật đang mặc' : owner ? `${owner.name} đang mang` : '';
           return blocked
             ? `<small>${item.name} (${blocked})</small>`
-            : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}</button>`;
+            : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}${inventory.getLevel(item.id) ? ` +${inventory.getLevel(item.id)}` : ''}</button>`;
         });
       const current = worn
         ? `<span style="color:${RARITIES[worn.rarity].color}">${worn.name}</span> <small>${this.itemStats(worn)}</small>

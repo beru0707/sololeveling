@@ -1,12 +1,11 @@
 // Bệ Rèn: cường hóa trang bị bằng vàng. Cấp cường hóa nằm trong InventorySystem (lưu theo túi đồ).
 // Hàm thuần: nhận ngữ cảnh { inventory, progression } và `rng` để test được.
 
-import { EQUIPMENT } from '../data/equipmentData.js';
 import { FORGE, enhanceCost, enhanceRate, reforgeCost, rollAffixes } from '../data/forgeData.js';
 
 /** Thông tin cường hóa hiện tại của một món (null nếu không sở hữu). */
 export function getEnhanceInfo(itemId, { inventory }) {
-  const item = EQUIPMENT[itemId];
+  const item = inventory.getItem(itemId);
   if (!item || !inventory.has(itemId)) return null;
   const level = inventory.getLevel(itemId);
   const maxed = level >= FORGE.maxLevel;
@@ -36,7 +35,7 @@ export function enhanceItem(itemId, { inventory, progression }, rng = Math.rando
 
 /** Thông tin tái rèn: chi phí và các dòng phụ hiện tại (null nếu không sở hữu). */
 export function getReforgeInfo(itemId, { inventory }) {
-  const item = EQUIPMENT[itemId];
+  const item = inventory.getItem(itemId);
   if (!item || !inventory.has(itemId)) return null;
   return { item, cost: reforgeCost(item), affixes: inventory.getAffixes(itemId) };
 }
