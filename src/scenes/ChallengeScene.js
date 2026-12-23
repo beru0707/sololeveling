@@ -6,6 +6,38 @@ import { SHADOW_EXP_BOOKS } from '../data/shadowData.js';
 import { STONE } from '../data/ascensionData.js';
 import { formatTime } from './ShadowScene.js';
 
+const BACK_ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 8.8 12l6.6 6.6-1.4 1.4-8-8 8-8z"/></svg>';
+const WING_SVG = '<svg class="title-wing" viewBox="0 0 80 28" aria-hidden="true"><path fill="currentColor" d="M4 18c12-10 26-12 42-6-10 2-18 6-24 12 10-4 22-5 36-1-9 2-17 4-24 5 14-2 28-1 42-7-12-5-26-12-40-15C24 4 12 9 4 18z"/></svg>';
+
+const MODE_BANNERS = {
+  endless: `<svg viewBox="0 0 280 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="gEnd" cx="50%" cy="35%" r="60%"><stop offset="0%" stop-color="#b47cff" stop-opacity="0.55"/><stop offset="100%" stop-color="#120c26" stop-opacity="0"/></radialGradient></defs>
+    <rect width="280" height="90" fill="url(#gEnd)"/>
+    <circle cx="140" cy="24" r="18" fill="none" stroke="#c89eff" stroke-width="1.5" stroke-opacity="0.6"/>
+    <path d="M126 88 L131 32 L149 32 L154 88 Z" fill="#1e1440" stroke="#9e7bff" stroke-width="1.2"/>
+    <path d="M122 88 L125 60 L155 60 L158 88 Z" fill="#160f30" stroke="#7d5ce6" stroke-width="1"/>
+    <path d="M140 10 L144 26 L136 26 Z" fill="#d8b8ff"/>
+    <path d="M48 12 L72 38 L62 42 L84 68" fill="none" stroke="#c28cff" stroke-width="1.6" stroke-opacity="0.75"/>
+    <path d="M232 10 L206 36 L218 40 L195 66" fill="none" stroke="#c28cff" stroke-width="1.6" stroke-opacity="0.75"/>
+  </svg>`,
+  boss_rush: `<svg viewBox="0 0 280 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="gBoss" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#a855f7" stop-opacity="0.6"/><stop offset="100%" stop-color="#120c26" stop-opacity="0"/></radialGradient></defs>
+    <rect width="280" height="90" fill="url(#gBoss)"/>
+    <path d="M90 88 C95 55 112 40 140 40 C168 40 185 55 190 88 Z" fill="#170f2e" stroke="#a57aff" stroke-width="1.4"/>
+    <path d="M118 42 L106 16 L130 32 Z M162 42 L174 16 L150 32 Z" fill="#2b1654" stroke="#d1a6ff" stroke-width="1.2"/>
+    <path d="M126 52 L135 55 L128 58 Z M154 52 L145 55 L152 58 Z" fill="#f0c8ff"/>
+    <path d="M62 72 Q90 36 108 56 M218 72 Q190 36 172 56" fill="none" stroke="#b578ff" stroke-width="2" stroke-opacity="0.6"/>
+  </svg>`,
+  arena: `<svg viewBox="0 0 280 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="gArena" cx="50%" cy="55%" r="60%"><stop offset="0%" stop-color="#7c4dff" stop-opacity="0.55"/><stop offset="100%" stop-color="#120c26" stop-opacity="0"/></radialGradient></defs>
+    <rect width="280" height="90" fill="url(#gArena)"/>
+    <path d="M20 82 Q140 48 260 82" fill="none" stroke="#9e7bff" stroke-width="1.5" stroke-opacity="0.5"/>
+    <path d="M40 78 L40 38 Q55 24 70 38 L70 78 M95 72 L95 34 Q110 20 125 34 L125 72 M155 72 L155 34 Q170 20 185 34 L185 72 M210 78 L210 38 Q225 24 240 38 L240 78" fill="none" stroke="#6f52c7" stroke-width="1.3" stroke-opacity="0.55"/>
+    <circle cx="140" cy="62" r="7" fill="#c89eff" fill-opacity="0.85"/>
+    <path d="M132 82 L140 66 L148 82 Z" fill="#291a57" stroke="#c89eff" stroke-width="1"/>
+  </svg>`,
+};
+
 export class ChallengeScene {
   constructor(game) {
     this.game = game;
@@ -18,7 +50,7 @@ export class ChallengeScene {
     this.from = from;
     this.picking = false;
     const panel = document.createElement('div');
-    panel.className = 'status-panel';
+    panel.className = 'status-panel neon-theme';
     panel.addEventListener('click', (event) => {
       const target = event.target.closest('[data-action]');
       if (target && !target.disabled) this.handleAction(target.dataset);
@@ -63,6 +95,24 @@ export class ChallengeScene {
     else if (action === 'back') this.back();
   }
 
+  headerHtml(title, subtitle, backAction = 'back') {
+    const { progression, shadows } = this.game;
+    return `
+      <header class="scene-header">
+        <div class="scene-title-group">
+          <button class="back-circle-btn" data-action="${backAction}" aria-label="Quay lại">${BACK_ARROW_SVG}</button>
+          <div class="scene-title-wrap">
+            <h2 class="scene-title">${title}${WING_SVG}</h2>
+            <span class="scene-subtitle">${subtitle}</span>
+          </div>
+        </div>
+        <div class="currency-bar">
+          <span class="currency-pill gold"><i class="currency-dot gold"></i><b>${progression.gold}</b> Vàng</span>
+          <span class="currency-pill stone"><i class="currency-dot stone"></i><b>${shadows.stones}</b> ${STONE.name}</span>
+        </div>
+      </header>`;
+  }
+
   /** Bước chọn đội cho Tháp Vô Tận: dùng ô của đội lớn. */
   pickerHtml() {
     const { shadows, progression } = this.game;
@@ -78,15 +128,20 @@ export class ChallengeScene {
         const inSquad = shadows.isInSquad(record.id, 'large');
         const button = inSquad
           ? `<button class="menu-btn small" data-action="pick_remove" data-shadow="${record.id}">Rút</button>`
-          : `<button class="menu-btn small" data-action="pick_add" data-shadow="${record.id}" ${busy || !shadows.hasSlot(record.id, 'large', level) ? 'disabled' : ''}>Chọn</button>`;
+          : `<button class="menu-btn small squad-btn" data-action="pick_add" data-shadow="${record.id}" ${busy || !shadows.hasSlot(record.id, 'large', level) ? 'disabled' : ''}>Chọn</button>`;
         return `<li><span class="item-name" style="color:${rank.color}">${record.name}${inSquad ? ' <small style="color:#8fd8ff">[Ra trận]</small>' : ''}${busy ? ' <small style="color:#e8c35a">[Viễn chinh]</small>' : ''}
           <small>${rank.name} - ${role.name} - Lv ${record.level}</small></span>${button}</li>`;
       });
     return `
-      <h2 class="panel-title">THÁP VÔ TẬN: CHỌN ĐỘI QUÂN</h2>
-      <p>Đội ra trận: <b class="exp">${shadows.getSquad('large').length}/${shadows.getCapacity('large', level)}</b>. ${usage}</p>
+      ${this.headerHtml('THÁP VÔ TẬN: CHỌN ĐỘI QUÂN', 'ENDLESS TOWER SQUAD', 'pick_cancel')}
+      <div class="challenge-summary">
+        <span>Đội ra trận: <b class="exp">${shadows.getSquad('large').length}/${shadows.getCapacity('large', level)}</b></span>
+        <span>${usage}</span>
+      </div>
       <p class="exp-line">Chỉ áp dụng cho lượt này. Đội quân bóng mặc định ở màn Quân bóng không bị đổi.</p>
-      <div class="status-box"><ul class="stat-list">${rows.join('') || '<li><small>Chưa có quân bóng.</small></li>'}</ul></div>
+      <div class="shadow-box" style="width:100%;max-width:920px;flex:1;min-height:0;overflow-y:auto;">
+        <ul class="stat-list">${rows.join('') || '<li><small>Chưa có quân bóng.</small></li>'}</ul>
+      </div>
       <div class="tower-footer">
         <button class="menu-btn small" data-action="pick_cancel">Quay lại</button>
         <button class="menu-btn primary" data-action="go">Vào Tháp Vô Tận</button>
@@ -97,19 +152,32 @@ export class ChallengeScene {
   questsHtml() {
     const { quests } = this.game;
     if (!quests) return '';
-    const rows = quests.getQuests().map(({ quest, progress, claimed, done }) => {
-      const reward = [
-        quest.reward.gold ? `${quest.reward.gold} vàng` : '',
-        quest.reward.expRatio ? `${Math.round(quest.reward.expRatio * 100)}% thanh EXP` : '',
-        quest.reward.stones ? `${quest.reward.stones} ${STONE.name}` : '',
-        ...Object.entries(quest.reward.books ?? {}).map(([id, n]) => `${SHADOW_EXP_BOOKS[id].name} x${n}`),
-      ].filter(Boolean).join(', ');
+    const list = quests.getQuests();
+    const doneCount = list.filter((q) => q.done || q.claimed).length;
+    const rows = list.map(({ quest, progress, claimed, done }) => {
+      const pct = Math.min(100, Math.round((progress / Math.max(1, quest.target)) * 100));
+      const rewards = [
+        quest.reward.gold ? `<span class="quest-reward-chip gold">${quest.reward.gold} vàng</span>` : '',
+        quest.reward.expRatio ? `<span class="quest-reward-chip exp">${Math.round(quest.reward.expRatio * 100)}% thanh EXP</span>` : '',
+        quest.reward.stones ? `<span class="quest-reward-chip">${quest.reward.stones} ${STONE.name}</span>` : '',
+        ...Object.entries(quest.reward.books ?? {}).map(([id, n]) => `<span class="quest-reward-chip">${SHADOW_EXP_BOOKS[id].name} x${n}</span>`),
+      ].filter(Boolean).join('');
       const button = claimed
-        ? '<small class="ok">✓ Đã nhận</small>'
-        : `<button class="menu-btn small" data-action="claim_quest" data-quest="${quest.id}" ${done ? '' : 'disabled'}>Nhận</button>`;
-      return `<li><span class="item-name">${quest.name} <small>${progress}/${quest.target}</small><small class="desc">Thưởng: ${reward}</small></span>${button}</li>`;
+        ? '<span class="quest-done-tag">✓ Đã nhận</span>'
+        : `<button class="quest-claim-btn ${done ? 'ready' : ''}" data-action="claim_quest" data-quest="${quest.id}" ${done ? '' : 'disabled'}>${done ? 'NHẬN' : `${progress}/${quest.target}`}</button>`;
+      return `<li class="quest-row">
+        <div class="quest-progress-col">
+          <span class="quest-name-line"><span>${quest.name}</span><small>${progress}/${quest.target}</small></span>
+          <span class="quest-bar"><span style="width:${pct}%"></span></span>
+        </div>
+        <div class="quest-rewards">${rewards}</div>
+        ${button}
+      </li>`;
     });
-    return `<div class="status-box"><h3>Nhiệm vụ ngày</h3><ul class="stat-list">${rows.join('')}</ul></div>`;
+    return `<section class="quest-panel">
+      <div class="quest-panel-head"><h3>NHIỆM VỤ NGÀY</h3><span class="quest-count">Hoàn thành ${doneCount}/${list.length}</span></div>
+      <ul class="quest-list">${rows.join('')}</ul>
+    </section>`;
   }
 
   recordText(modeId) {
@@ -133,21 +201,29 @@ export class ChallengeScene {
     }
     const cards = Object.values(MODES).map((mode) => {
       const open = modes.isUnlocked(mode.id, tower);
-      return `<article class="status-box mode-card">
-        <h3>${mode.name}</h3>
-        <p>${mode.description}</p>
-        ${this.recordText(mode.id)}
-        <button class="menu-btn primary" data-action="start" data-mode="${mode.id}" ${open ? '' : 'disabled'}>${open ? 'Vào trận' : `Cần vượt tầng ${mode.unlockFloor}`}</button>
+      return `<article class="status-box mode-card neon-card">
+        <div class="mode-banner">${MODE_BANNERS[mode.id] ?? ''}</div>
+        <div class="mode-body">
+          <h3>${mode.name}</h3>
+          <p class="mode-desc">${mode.description}</p>
+          <div class="mode-record-box">${this.recordText(mode.id)}</div>
+          <button class="menu-btn primary" data-action="start" data-mode="${mode.id}" ${open ? '' : 'disabled'}>${open ? 'Vào trận' : `Cần vượt tầng ${mode.unlockFloor}`}</button>
+        </div>
       </article>`;
     });
     const army = shadows.getSquad().length;
-    const items = Object.values(EVOLUTION_ITEMS).map((item) => `${item.name}: <b class="exp">${shadows.items[item.id]}</b>`).join(', ');
+    const seals = Object.values(EVOLUTION_ITEMS)
+      .map((item) => `<span>${item.name}: <b class="exp">${shadows.items[item.id]}</b></span>`)
+      .join('');
     this.panel.innerHTML = `
-      <h2 class="panel-title">THỬ THÁCH</h2>
-      <p>Đội quân bóng: <b class="exp">${army}/${shadows.getCapacity('normal', progression.level)}</b> (Tháp Vô Tận cho chọn lại đội với sức chứa lớn hơn). ${items}, ${STONE.name}: <b class="exp">${shadows.stones}</b></p>
-      <p class="exp-line">Danh hiệu: ${modes.titles.join(', ') || 'chưa có (đạt đợt 5 ở Tháp Vô Tận)'}</p>
+      ${this.headerHtml('THỬ THÁCH', 'CHALLENGES')}
+      <div class="challenge-summary">
+        <span>Đội quân bóng: <b class="exp">${army}/${shadows.getCapacity('normal', progression.level)}</b></span>
+        ${seals}
+        <span>Danh hiệu: <b class="title-gold">${modes.titles.join(', ') || 'chưa có (đạt đợt 5 ở Tháp Vô Tận)'}</b></span>
+      </div>
       ${this.questsHtml()}
-      <div class="mode-grid">${cards.join('')}</div>
+      <div class="mode-grid neon-modes">${cards.join('')}</div>
       <div class="tower-footer">
         <button class="menu-btn small" data-action="shadows">Quân bóng (V)</button>
         <button class="menu-btn small" data-action="back">Quay lại tháp</button>
