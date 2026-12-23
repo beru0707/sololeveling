@@ -1,6 +1,7 @@
 // Điểm trung tâm: giữ canvas, input, scene manager và vòng lặp.
 // Scene nhận `game` để truy cập các thành phần dùng chung, không dùng biến global.
 
+import { ShopSystem } from '../systems/ShopSystem.js';
 import { GameLoop } from './GameLoop.js';
 import { InputManager } from './InputManager.js';
 import { SceneManager } from './SceneManager.js';
@@ -33,6 +34,7 @@ function createFreshState() {
     expedition: new ExpeditionSystem(shadows), // Viễn chinh của Nguyên soái
     modes: new ModeSystem(), // Kỷ lục các chế độ thử thách
     quests: new QuestSystem(), // Nhiệm vụ ngày
+    shop: new ShopSystem(), // Lượt mua trong ngày ở cửa hàng
   };
 }
 
@@ -65,12 +67,12 @@ export class Game {
 
   /** Các hệ thống cần lưu. */
   getState() {
-    const { tower, progression, inventory, equipment, shadows, expedition, modes, quests } = this;
-    return { tower, progression, inventory, equipment, shadows, expedition, modes, quests };
+    const { tower, progression, inventory, equipment, shadows, expedition, modes, quests, shop } = this;
+    return { tower, progression, inventory, equipment, shadows, expedition, modes, quests, shop };
   }
 
   /** Thay toàn bộ trạng thái (khi khởi động hoặc tải save). Scene tạo sau đó sẽ đọc trạng thái mới. */
-  applyState({ tower, progression, inventory, equipment, shadows, expedition, modes, quests = new QuestSystem() }) {
+  applyState({ tower, progression, inventory, equipment, shadows, expedition, modes, quests = new QuestSystem(), shop = new ShopSystem() }) {
     this.tower = tower;
     this.progression = progression;
     this.inventory = inventory;
@@ -80,6 +82,7 @@ export class Game {
     this.expedition = expedition;
     this.modes = modes;
     this.quests = quests;
+    this.shop = shop;
   }
 
   /** Lưu tiến trình hiện tại. Trả về false nếu không lưu được (không ném lỗi). */
