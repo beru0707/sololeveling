@@ -37,7 +37,7 @@ export class ResultScene {
       `<li><small>${label}</small><b class="${cls}">${value}</b><span>${detail}</span></li>`;
     const tiles = [tile('Quái đã hạ', s.kills, '', '')];
     if (s.victory) {
-      tiles.push(tile('EXP', `+${s.exp}`, 'exp', `quái ${s.killExp}, tầng ${s.floorExp}`));
+      tiles.push(tile('EXP', `+${s.exp}`, 'exp', `quái ${s.killExp}, tầng ${s.floorExp}${s.replay ? ', chơi lại nên giảm' : ''}`));
       tiles.push(tile('Vàng', `+${s.gold}`, 'gold', `quái ${s.killGold}, tầng ${s.floorGold}`));
     } else {
       tiles.push(tile('EXP giữ lại', `+${s.exp}`, 'exp', 'một nửa số đã kiếm'));

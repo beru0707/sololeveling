@@ -12,7 +12,7 @@
 import { rollDrop } from '../src/systems/LootSystem.js';
 import { PLAYER_BASE } from '../src/data/playerData.js';
 import { SKILLS, BASIC_ATTACK_ID } from '../src/data/skillData.js';
-import { SKILL_UNLOCK_COST } from '../src/data/progressionData.js';
+import { SKILL_UNLOCK_COST, REPLAY_EXP_RATIO } from '../src/data/progressionData.js';
 import { SKILL_LEVELING } from '../src/data/skillUpgradeData.js';
 import { resolveSkill, getBranches } from '../src/systems/SkillUpgradeSystem.js';
 import { createMonsterStats } from '../src/data/monsterData.js';
@@ -30,6 +30,7 @@ export const DEFAULT_OPTIONS = {
   hitRate: 0.5,
   approach: 1.0,
   safeRatio: 0.7, // Chỉ dám vào tầng khi dự kiến mất không quá 70% máu
+  replayExp: REPLAY_EXP_RATIO, // Tỉ lệ EXP khi cày lại tầng đã qua
   maxFarm: 400, // Số lần cày tối đa trước khi coi là kẹt
   alloc: { atk: 3, maxHp: 2, def: 2 }, // Tỉ lệ cộng điểm chỉ số
   mpPool: 20, // Giây dùng để phân bổ kho MP ban đầu vào nhịp đánh
@@ -223,7 +224,7 @@ export function simulateRun(userOptions = {}) {
     return progression.getCombatStats(equipmentBonus(owned));
   };
   const apply = (run, floorData, first) => {
-    progression.applyRewards({ exp: run.exp, gold: run.gold });
+    progression.applyRewards({ exp: first ? run.exp : Math.round(run.exp * options.replayExp), gold: run.gold });
     if (first && floorData.equipmentReward) owned.add(floorData.equipmentReward);
     if (options.loot) {
       const drop = rollDrop({ floor: TOWER_FLOORS.indexOf(floorData) + 1, boss: Boolean(floorData.boss) }, rng);

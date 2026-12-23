@@ -35,6 +35,7 @@ export class ModeBattleScene extends BattleScene {
     this.guards = [];
     this.boss = null;
     this.rewards = { exp: 0, gold: 0, kills: 0 };
+    this.expScale = 1; // Chế độ thử thách không tính là chơi lại tầng
     this.boost = false;
     this.extracted = [];
     this.finished = false;

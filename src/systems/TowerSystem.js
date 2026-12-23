@@ -3,6 +3,7 @@
 
 import { TOWER_FLOORS } from '../data/towerData.js';
 import { EQUIPMENT } from '../data/equipmentData.js';
+import { REPLAY_EXP_RATIO } from '../data/progressionData.js';
 import { floorStones } from '../data/ascensionData.js';
 import { pickWeighted } from '../utils/RandomUtils.js';
 import { toInteger } from '../utils/MathUtils.js';
@@ -83,6 +84,11 @@ export class TowerSystem {
     return true;
   }
 
+  /** Hệ số EXP của tầng: tầng đã qua chỉ còn REPLAY_EXP_RATIO. */
+  expMultiplier(floorNumber) {
+    return floorNumber <= this.highestCleared ? REPLAY_EXP_RATIO : 1;
+  }
+
   createEncounter(floorNumber, rng = Math.random) {
     return new Encounter(this.getFloor(floorNumber), rng);
   }
@@ -119,9 +125,10 @@ export class TowerSystem {
     }
 
     summary.firstClear = floor > this.highestCleared;
-    summary.floorExp = data.expReward;
+    summary.replay = !summary.firstClear;
+    summary.floorExp = Math.round(data.expReward * this.expMultiplier(floor)); // Tính trước khi ghi nhận đã qua
     summary.floorGold = data.goldReward;
-    summary.exp = killExp + data.expReward;
+    summary.exp = killExp + summary.floorExp;
     summary.gold = killGold + data.goldReward;
     summary.books = { ...(data.bookReward ?? {}) };
     summary.stones = floorStones(data, floor, summary.firstClear);
