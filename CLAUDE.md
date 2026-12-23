@@ -66,7 +66,7 @@ Luồng: Menu -> Sảnh (HubScene) -> Tháp / Nhân vật / Quân bóng / Thử 
 ## Phase 4: những gì đã làm
 
 - `ProgressionSystem`: cấp, EXP, vàng, điểm chỉ số / kỹ năng, phân bổ điểm, mở khóa kỹ năng, `getCombatStats()`.
-  - EXP lên cấp: `40 * 1.35^(level-1)`. Không có cấp tối đa cứng.
+  - EXP lên cấp: `40 * 1.35^(level-1)` tới cấp 8, sau đó nhân thêm 1.07 mỗi cấp (xem mục "Cân bằng EXP"). Không có cấp tối đa cứng.
   - Mỗi cấp: +3 điểm chỉ số, +1 điểm kỹ năng, tự tăng HP +8, MP +3, ATK +1.
   - Mỗi điểm chỉ số: ATK +2, DEF +1, HP +10, MP +5, Chí mạng +0.5%, SPD +3. Trần chí mạng 75%.
   - Kỹ năng khởi đầu: đánh thường, Chém, Lướt. Mở bằng điểm kỹ năng: Đột kích bóng (1 điểm), Bùng nổ bóng (2 điểm).
@@ -224,6 +224,13 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - Khung "Cửa hàng" ở màn Nhân vật, dưới Túi đồ. Dữ liệu ở `src/data/shopData.js` (`SHOP_ITEMS`), logic ở `ShopSystem.js`: sách EXP nhỏ / vừa / lớn (120 / 350 / 1000 vàng), Đá Bóng Tối (250, 10 lần/ngày), Rương trang bị (500, 5 lần/ngày, độ hiếm theo tầng cao nhất đã vượt).
 - Lượt mua trong ngày lưu trong save (`SAVE_VERSION = 8`, `shop`). Giá và giới hạn do Claude đặt, chưa chơi thử. Test: `tests/shop.test.js`.
 
+## Cân bằng EXP (2026-12-23)
+
+- Đường cong cũ (x1.35 mọi cấp) lệch với EXP tầng (x1.1 mỗi tầng) nên mô hình kẹt ở tầng 49-51. Nay `progressionData.js`: `expPivotLevel` 8, `lateExpGrowth` 1.07. Mô hình ước tính tới tầng 100 ở khoảng cấp 155, chỉ cày đáng kể ở tầng 91.
+- Chơi lại tầng đã qua chỉ nhận 40% EXP (`REPLAY_EXP_RATIO`, cả hạ quái lẫn thưởng tầng); vàng, sách, đồ rơi giữ nguyên. Chế độ Thử thách, nhiệm vụ, viễn chinh không bị giảm.
+- Tầng 9 bớt còn 7 quái, tối đa 3 con cùng lúc (trước 8 / 4).
+- Save cũ giữ nguyên cấp; EXP đang dở vượt ngưỡng mới bị kẹp còn thiếu 1 điểm. Số liệu dựa trên mô hình, chưa chơi thử.
+
 ## Việc tiếp theo
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
@@ -295,3 +302,4 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 - **2026-12-22 (đồ rơi và bộ trang bị)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; làm bước 4 của kế hoạch (xem mục trên). Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay. Việc kế tiếp: bước 5 kỹ năng / lệnh cho quân bóng, bước 6 cửa hàng vàng.
 - **2026-12-23 (kỹ năng và lệnh quân bóng)**: Người dùng yêu cầu đọc CLAUDE.md và tiếp tục nâng cấp; nhánh đồ rơi chưa gộp nên làm bước 5 trên nhánh tách từ nó. Đã chụp Chromium trận tầng 4; chưa chơi thử bằng tay. Việc kế tiếp: bước 6 cửa hàng vàng.
 - **2026-12-23 (cửa hàng vàng)**: Người dùng nói "merge" (gộp bước 4, 5 qua PR #36) rồi "tiếp tục"; làm bước 6. Đã chụp Chromium màn Nhân vật; chưa chơi thử bằng tay.
+- **2026-12-23 (cân bằng EXP)**: Người dùng yêu cầu cân bằng EXP theo độ khó tầng và giảm EXP khi chơi lại (xem mục "Cân bằng EXP"). 363 test pass; chưa chơi thử bằng tay.

@@ -3,13 +3,18 @@
 
 export const PROGRESSION = {
   expBase: 40, // EXP cần để lên cấp 2
-  expGrowth: 1.35, // Mỗi cấp cần nhiều hơn cấp trước 35%
+  expGrowth: 1.35, // Các cấp đầu: mỗi cấp cần nhiều hơn cấp trước 35%
+  expPivotLevel: 8, // Từ cấp này đường cong thoải lại để theo kịp EXP các tầng (tăng 10% mỗi tầng)
+  lateExpGrowth: 1.07,
   statPointsPerLevel: 3,
   skillPointsPerLevel: 1,
   // Chỉ số tự tăng mỗi cấp (không cần phân bổ), tính từ cấp 2 trở đi
   levelGrowth: { maxHp: 8, maxMp: 3, atk: 1, def: 0 },
   maxCrit: 0.75, // Trần tỉ lệ chí mạng
 };
+
+/** Chơi lại tầng tháp đã qua chỉ nhận chừng này EXP (cả EXP hạ quái lẫn EXP thưởng tầng). Vàng và đồ rơi giữ nguyên. */
+export const REPLAY_EXP_RATIO = 0.4;
 
 /** Chỉ số có thể cộng điểm và giá trị cộng cho mỗi điểm. Khóa trùng với khóa trong PLAYER_BASE. */
 export const STAT_POINT_VALUES = {

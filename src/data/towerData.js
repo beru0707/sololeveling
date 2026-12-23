@@ -64,7 +64,7 @@ const FIRST_FLOORS = [
   {
     floor: 9, name: 'Cầu Thang Hư Vô',
     monsters: [{ type: 'shadow_knight', weight: 2 }, { type: 'orc', weight: 1 }, { type: 'skeleton', weight: 1 }],
-    monsterCount: 8, maxAlive: 4,
+    monsterCount: 7, maxAlive: 3,
     boss: null, expReward: 210, goldReward: 150, equipmentReward: 'shade_ring', bookReward: { small: 2 },
   },
   {

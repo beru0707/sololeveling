@@ -95,6 +95,7 @@ export class BattleScene {
     const { tower } = this.game;
     this.floor = floor ?? tower.currentFloor;
     this.floorData = tower.getFloor(this.floor);
+    this.expScale = tower.expMultiplier(this.floor);
     this.encounter = tower.createEncounter(this.floor);
 
     const { progression, equipment } = this.game;
@@ -207,10 +208,11 @@ export class BattleScene {
 
     this.effects.addDeath(target);
     if (!target.summoned) {
-      this.rewards.exp += target.expReward;
+      const exp = Math.round(target.expReward * (this.expScale ?? 1));
+      this.rewards.exp += exp;
       this.rewards.gold += target.goldReward;
       this.rewards.kills += 1;
-      this.effects.addText(target.x, target.y, `+${target.expReward} EXP`, { color: '#a58bff', size: 13, life: 1.1 });
+      this.effects.addText(target.x, target.y, `+${exp} EXP`, { color: '#a58bff', size: 13, life: 1.1 });
       this.spawnCorpse(target);
     }
     if (target.isBoss) this.handleBossDefeated();
