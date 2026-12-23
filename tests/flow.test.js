@@ -1611,6 +1611,44 @@ test('Arise khi đội đầy ô Tướng: quân mới thế chỗ Tướng đã
   assert.equal(scene.shadows.filter((s) => !s.isDead).length, 1);
 });
 
+test('Lính gục: lính mạnh nhất trong kho cùng nhóm ô vào thay và nhận luôn ô trong đội', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  const { shadows } = env.game;
+  for (let i = 0; i < 6; i += 1) shadows.recruit(GOBLIN_CORPSE); // cấp 1: 3 ô lính, 3 quân ở kho
+  const general = shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
+  shadows.removeFromSquad(general.id); // Tướng ở kho: khác nhóm ô, không được thế chỗ lính
+  const strong = shadows.army[4];
+  strong.level = 10;
+  scene.exit();
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  const victim = scene.shadows[0];
+  killSoldier(scene, victim);
+  assert.equal(shadows.get(victim.id), null);
+  assert.equal(shadows.isInSquad(strong.id), true);
+  assert.equal(shadows.isInSquad(general.id), false);
+  assert.equal(scene.shadows.filter((s) => !s.isDead).length, 3);
+  assert.equal(scene.shadows.at(-1).id, strong.id);
+});
+
+test('Tướng gục: Tướng dự bị đánh thay trong trận, đội hình đã lưu giữ nguyên', () => {
+  const { env, scene } = ariseSetup({ rng: () => 0 });
+  const { shadows } = env.game;
+  const first = shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
+  const spare = shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
+  scene.exit();
+  scene.enter({ floor: 1 });
+  scene.state = 'playing';
+  killSoldier(scene, scene.shadows[0]);
+  assert.equal(scene.shadows.at(-1).id, spare.id);
+  assert.deepEqual(shadows.squad, [first.id]);
+  assert.deepEqual(scene.fallen, []);
+  // Quân thay cũng gục và hết dự bị: ô của Tướng đầu lại chờ Arise thế chỗ, không gọi lại quân đã gục
+  killSoldier(scene, scene.shadows.at(-1));
+  assert.equal(scene.shadows.filter((s) => !s.isDead).length, 0);
+  assert.deepEqual(scene.fallen, [first.id]);
+});
+
 test('Arise khi đội đầy và không có quân gục: về kho; kho đầy: báo và không tốn MP', () => {
   const { env, scene } = ariseSetup({ rng: () => 0 });
   env.game.shadows.recruit({ ...ORC_WARLORD, rank: 'general' });
