@@ -114,6 +114,8 @@
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .setting-row small { display: block; color: var(--text-dim); font-size: 0.74rem; }
 .setting-row.disabled { opacity: 0.55; }
+.volume-control { display: flex; align-items: center; gap: 8px; }
+.volume-control b { min-width: 3.2em; text-align: center; }
 .toggle {
   min-width: 64px;
   padding: 5px 10px;

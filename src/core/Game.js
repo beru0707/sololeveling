@@ -1,6 +1,7 @@
 // Điểm trung tâm: giữ canvas, input, scene manager và vòng lặp.
 // Scene nhận `game` để truy cập các thành phần dùng chung, không dùng biến global.
 
+import { AudioSystem } from '../systems/AudioSystem.js';
 import { ShopSystem } from '../systems/ShopSystem.js';
 import { GameLoop } from './GameLoop.js';
 import { InputManager } from './InputManager.js';
@@ -51,6 +52,8 @@ export class Game {
     this.height = GAME_HEIGHT;
 
     this.input = new InputManager(window);
+    this.audio = new AudioSystem();
+    this.bindAudio();
     this.assets = new AssetManager();
     this.scenes = new SceneManager(this);
     this.loop = new GameLoop(this);
@@ -63,6 +66,16 @@ export class Game {
     // Trạng thái dùng chung giữa các scene
     this.saves = new SaveSystem();
     this.applyState(createFreshState());
+  }
+
+  /** Mở khóa âm thanh ở thao tác đầu tiên; bấm nút bất kỳ trên lớp UI thì kêu tiếng click. */
+  bindAudio() {
+    for (const type of ['keydown', 'pointerdown']) globalThis.window?.addEventListener?.(type, () => this.audio.unlock());
+    this.uiLayer?.addEventListener?.('click', (event) => {
+      if (!event.target.closest?.('button:not(:disabled)')) return;
+      this.audio.unlock();
+      this.audio.play('click');
+    }, true);
   }
 
   /** Các hệ thống cần lưu. */

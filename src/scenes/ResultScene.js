@@ -24,6 +24,7 @@ export class ResultScene {
     });
     this.game.uiLayer.appendChild(panel);
     this.panel = panel;
+    if (summary.levelUp?.levelsGained > 0) this.game.audio?.play('levelUp');
   }
 
   exit() {

@@ -184,6 +184,7 @@ export class InventoryScene {
     if (!result.ok) {
       return { gold: 'Không đủ vàng để cường hóa.', max: 'Đã đạt cấp tối đa.', missing: 'Món đồ không có trong túi.' }[result.reason];
     }
+    this.game.audio?.play(result.success ? 'success' : 'fail');
     return result.success
       ? `Cường hóa thành công! ${name} lên +${result.level}.`
       : `Cường hóa thất bại, ${name} giữ nguyên +${result.level} (mất ${result.cost} vàng).`;
