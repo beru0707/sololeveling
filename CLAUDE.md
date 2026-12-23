@@ -222,8 +222,7 @@ Quyết định của người dùng (2026-12-08): làm chế độ phụ + hoà
 ## Việc tiếp theo
 
 **Kế hoạch nâng cấp hệ thống game (đã chốt với người dùng 2026-12-22)**: bước 1 mô hình cân bằng, 2 hệ trạng thái, 3 cấp độ và nhánh kỹ năng **đã xong và gộp (PR #35)**. Còn lại, làm theo thứ tự:
-- **Bước 4 (đồ rơi + bộ trang bị) đã xong** trên nhánh `feature/loot-sets`, chờ người dùng gộp và chơi thử (tỉ lệ rơi, giá bán, độ mạnh của bộ).
-- **Bước 5 (kỹ năng + lệnh quân bóng) đã xong** trên nhánh `feature/shadow-skills` (tách từ `feature/loot-sets`, gộp nhánh này là gộp cả bước 4 và 5).
+- **Bước 4 (đồ rơi + bộ trang bị) và bước 5 (kỹ năng + lệnh quân bóng) đã xong và gộp vào `main` (PR #36)**; chưa chơi thử (tỉ lệ rơi, giá bán, độ mạnh của bộ và kỹ năng).
 - **Bước 6: cửa hàng vàng** (vàng chưa có chỗ tiêu ngoài cường hóa / tái rèn; gợi ý mua sách EXP, đá).
 - Cần chơi thử bằng tay: orc choáng 15%, ký hiệu trạng thái, nút nâng cấp kỹ năng; mô hình `sim` chưa hiệu chỉnh (tường ở tầng 41 là kết quả tương đối, không phải thật).
 
