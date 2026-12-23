@@ -76,6 +76,8 @@ export class BattleScene {
     this.monsters = [];
     this.shadows = []; // Quân bóng đang chiến đấu (ShadowSoldier)
     this.fallen = [];
+    this.deployed = new Set(); // id quân đã ra trận (không gọi lại làm dự bị)
+    this.covering = new Map(); // id quân dự bị -> id quân bậc cao đang được đánh thay
     this.corpses = []; // Xác bóng có thể Arise
     this.boss = null;
     this.encounter = null;
@@ -141,6 +143,8 @@ export class BattleScene {
     const { shadows } = this.game;
     const squad = shadows.getSquad(this.formation);
     this.fallen = []; // id quân bậc cao đã gục trong trận: còn trong đội, chờ được thế chỗ khi Arise
+    this.deployed = new Set(squad.map((record) => record.id));
+    this.covering = new Map();
     this.shadows = squad.map((record, index) => {
       const row = Math.floor(index / 6);
       const inRow = Math.min(6, squad.length - row * 6);
@@ -203,11 +207,7 @@ export class BattleScene {
       // Quân bóng gục: bậc thấp bị loại khỏi kho; bậc cao (survivesDeath) ở lại kho, trở lại trận sau
       // hoặc bị quân Arise mới thế chỗ
       this.effects.addRing(target.x, target.y, 30, '#8b5cf6', 0.4);
-      if (this.game.shadows.handleDeath(target.id) === 'lost') {
-        this.effects.addText(target.x, target.y - target.radius - 14, `${target.name} đã tan biến`, { color: '#8f88b5', size: 13, life: 1.4 });
-      } else if (this.game.shadows.isInSquad(target.id, this.formation)) {
-        this.fallen.push(target.id);
-      }
+      this.handleShadowDeath(target);
       return;
     }
 
@@ -222,6 +222,44 @@ export class BattleScene {
       this.spawnCorpse(target);
     }
     if (target.isBoss) this.handleBossDefeated();
+  }
+
+  /** Xử lý quân bóng vừa gục, rồi gọi quân dự bị mạnh nhất trong kho ra thay (nếu có). */
+  handleShadowDeath(soldier) {
+    const { shadows } = this.game;
+    const record = shadows.get(soldier.id);
+    if (!record) return;
+    const rankId = shadows.getRankId(record); // Lấy trước: quân bậc thấp bị xóa khỏi kho ngay sau đây
+    const lost = shadows.handleDeath(soldier.id) === 'lost';
+    if (lost) this.effects.addText(soldier.x, soldier.y - soldier.radius - 14, `${soldier.name} đã tan biến`, { color: '#8f88b5', size: 13, life: 1.4 });
+
+    // Quân bậc cao vẫn giữ ô trong đội (trận sau trở lại): quân dự bị chỉ đánh thay trong trận này
+    const slotOwner = this.covering.get(soldier.id) ?? soldier.id;
+    const fighting = this.state === 'intro' || this.state === 'playing';
+    const reserve = fighting ? shadows.findReserve(rankId, this.deployed, this.formation) : null;
+    if (!reserve) {
+      if (!lost && shadows.isInSquad(slotOwner, this.formation)) this.fallen.push(slotOwner);
+      return;
+    }
+    // Quân bậc thấp đã mất hẳn: quân dự bị nhận luôn ô trống trong đội
+    if (lost) shadows.addToSquad(reserve.id, this.game.progression.level, this.formation);
+    else this.covering.set(reserve.id, slotOwner);
+    this.summonReserve(reserve);
+  }
+
+  /** Đưa một quân trong kho ra đứng cạnh người chơi giữa trận. */
+  summonReserve(record) {
+    const soldier = new ShadowSoldier(
+      this.game.shadows.getCombatStats(record),
+      clamp(this.player.x, 20, this.bounds.width - 20),
+      clamp(this.player.y + 36, 20, this.bounds.height - 20),
+      this.game.assets,
+    );
+    soldier.clampTo(this.bounds);
+    this.deployed.add(record.id);
+    this.shadows.push(soldier);
+    this.effects.addRing(soldier.x, soldier.y, 30, '#8b5cf6', 0.45);
+    this.effects.addText(soldier.x, soldier.y - soldier.topExtent - 4, `${record.name} vào thay`, { color: '#d9b8ff', size: 13, life: 1.4 });
   }
 
   /** Quái (không phải quái triệu hồi) gục xuống để lại xác bóng nếu loại này Arise được. */
@@ -304,7 +342,10 @@ export class BattleScene {
     // Đội đầy mà có quân đã gục cùng nhóm cấp bậc thì quân mới thế chỗ; không thì về kho
     const { joined: inSquad, replaced } = shadows.addToSquadReplacing(record.id, this.fallen, level, this.formation);
     if (replaced) this.fallen = this.fallen.filter((id) => id !== replaced);
-    if (inSquad) this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y, this.game.assets));
+    if (inSquad) {
+      this.deployed.add(record.id);
+      this.shadows.push(new ShadowSoldier(stats, corpse.x, corpse.y, this.game.assets));
+    }
     this.effects.addRing(corpse.x, corpse.y, 90, stats.rankColor, 0.7);
     // Cổng Arise pixel chỉ dành cho boss đặc biệt (nguồn `unique`); quái thường chỉ có vòng sáng và chữ
     if (SHADOW_SOURCES[corpse.sourceId].unique) this.effects.addSummon(corpse.x, corpse.y + 14);

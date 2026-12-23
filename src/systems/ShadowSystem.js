@@ -19,6 +19,7 @@ import { STONE, PROMOTIONS, EXTRACTION } from '../data/ascensionData.js';
 import { MONSTERS } from '../data/monsterData.js';
 import { BOSSES } from '../data/bossData.js';
 import { toInteger } from '../utils/MathUtils.js';
+import { unitPower } from './ExpeditionSystem.js';
 
 const MAX_SAVED_LEVEL = 9999;
 const MAX_SAVED_STAT = 1_000_000;
@@ -267,6 +268,24 @@ export class ShadowSystem {
       this.squads[formation].splice(index, 0, fallenId); // Khác nhóm cấp bậc: trả lại chỗ cũ
     }
     return { joined: false, replaced: null };
+  }
+
+  /**
+   * Quân dự bị trong kho mạnh nhất để thay một quân bậc `rankId` vừa gục: cùng nhóm ô của đội hình,
+   * không nằm trong đội này, không đi viễn chinh và không thuộc `excludeIds` (quân đã ra trận).
+   * @returns {object|null}
+   */
+  findReserve(rankId, excludeIds, formation = 'normal') {
+    const group = SQUAD_RULES[formation].groups.find((g) => g.ranks.includes(rankId));
+    let best = null;
+    let bestPower = -1;
+    for (const record of this.army) {
+      if (this.busy.has(record.id) || excludeIds.has(record.id) || this.isInSquad(record.id, formation)) continue;
+      if (!group?.ranks.includes(this.getRankId(record))) continue;
+      const power = unitPower(this.getCombatStats(record));
+      if (power > bestPower) [best, bestPower] = [record, power];
+    }
+    return best;
   }
 
   /** Giải tán một quân bóng (kèm trang bị trở về túi đồ). Không giải tán được quân đang viễn chinh. */
