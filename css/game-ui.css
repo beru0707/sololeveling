@@ -593,9 +593,9 @@ button.doll-slot:hover { background: #241a4d; }
 /* ---- Giao diện Dark Fantasy Neon Tím (Thử thách & Kho quân bóng) ---- */
 .status-panel.neon-theme {
   background:
-    radial-gradient(ellipse at 18% 12%, rgba(130, 88, 255, 0.22), transparent 48%),
-    radial-gradient(ellipse at 85% 88%, rgba(110, 62, 235, 0.24), transparent 50%),
-    rgba(7, 5, 16, 0.92);
+    linear-gradient(180deg, rgba(8, 6, 18, 0.55), rgba(8, 6, 18, 0.45)),
+    url('../assets/backgrounds/ui_dark_bg.jpg') center / cover no-repeat,
+    #070510;
   padding: 12px 24px 14px;
   gap: 8px;
 }
@@ -796,13 +796,13 @@ button.doll-slot:hover { background: #241a4d; }
 }
 .mode-banner {
   position: relative;
-  height: 92px;
+  height: 112px;
   flex: none;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, rgba(148, 92, 255, 0.48), rgba(16, 11, 36, 0.96) 78%);
+  background: #120c26;
   border-bottom: 1px solid rgba(165, 139, 255, 0.22);
 }
-.mode-banner svg { width: 100%; height: 100%; display: block; }
+.mode-banner img, .mode-banner svg { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; display: block; }
 .mode-banner::after {
   content: '';
   position: absolute;

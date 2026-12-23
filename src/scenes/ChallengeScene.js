@@ -11,36 +11,9 @@ const WING_SVG = '<svg class="title-wing" viewBox="0 0 80 28" aria-hidden="true"
 const SWORDS_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M6.2 2.4 12 8.2l5.8-5.8 2.8 2.8L14.8 11l3.6 3.6-1.4 1.4-3.6-3.6-1.4 1.4 1.4 1.4-1.4 1.4-1.4-1.4-4.2 4.2-2.8-2.8L7.8 12.4 6.4 11 5 12.4 3.6 11 7.2 7.4 3.4 3.6z"/></svg>';
 
 const MODE_BANNERS = {
-  endless: `<svg viewBox="0 0 280 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><radialGradient id="gEnd" cx="50%" cy="22%" r="68%"><stop offset="0%" stop-color="#d29eff" stop-opacity="0.72"/><stop offset="55%" stop-color="#6b38d4" stop-opacity="0.28"/><stop offset="100%" stop-color="#0d081d" stop-opacity="0"/></radialGradient></defs>
-    <rect width="280" height="100" fill="url(#gEnd)"/>
-    <ellipse cx="140" cy="18" rx="44" ry="11" fill="none" stroke="#dcb8ff" stroke-width="1.4" stroke-opacity="0.75"/>
-    <ellipse cx="140" cy="18" rx="24" ry="6" fill="#c084fc" fill-opacity="0.3"/>
-    <path d="M124 98 L130 28 L150 28 L156 98 Z" fill="#1b123a" stroke="#a67eff" stroke-width="1.3"/>
-    <path d="M119 98 L123 64 L157 64 L161 98 Z" fill="#140d2d" stroke="#855ee0" stroke-width="1.1"/>
-    <path d="M127 48 H153 M124 72 H156 M136 36 H144 V44 H136 Z M136 54 H144 V61 H136 Z" stroke="#cfaeff" stroke-width="1" fill="#a855f7" fill-opacity="0.4"/>
-    <path d="M22 6 L54 34 L42 38 L74 68 M258 8 L224 36 L236 40 L204 70" fill="none" stroke="#d5a6ff" stroke-width="1.7" stroke-opacity="0.8"/>
-    <path d="M40 98 L56 58 L70 98 M210 98 L224 62 L240 98" fill="#110b24" opacity="0.85"/>
-  </svg>`,
-  boss_rush: `<svg viewBox="0 0 280 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><radialGradient id="gBoss" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#c066ff" stop-opacity="0.72"/><stop offset="60%" stop-color="#5821b5" stop-opacity="0.25"/><stop offset="100%" stop-color="#0d081d" stop-opacity="0"/></radialGradient></defs>
-    <rect width="280" height="100" fill="url(#gBoss)"/>
-    <path d="M74 98 C82 58 106 38 140 38 C174 38 198 58 206 98 Z" fill="#150d2b" stroke="#b485ff" stroke-width="1.4"/>
-    <path d="M114 40 L94 10 L128 30 Z M166 40 L186 10 L152 30 Z" fill="#2a1352" stroke="#dfb8ff" stroke-width="1.3"/>
-    <path d="M90 56 L62 36 L82 68 Z M190 56 L218 36 L198 68 Z" fill="#1d0f3d" stroke="#a66eff" stroke-width="1.1"/>
-    <path d="M124 49 L136 53 L127 57 Z M156 49 L144 53 L153 57 Z" fill="#f6d8ff"/>
-    <path d="M128 70 L140 84 L152 70" fill="none" stroke="#c89eff" stroke-width="1.4"/>
-    <path d="M42 82 Q76 34 102 62 M238 82 Q204 34 178 62" fill="none" stroke="#c688ff" stroke-width="2" stroke-opacity="0.65"/>
-  </svg>`,
-  arena: `<svg viewBox="0 0 280 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><radialGradient id="gArena" cx="50%" cy="55%" r="65%"><stop offset="0%" stop-color="#8c52ff" stop-opacity="0.65"/><stop offset="100%" stop-color="#0d081d" stop-opacity="0"/></radialGradient></defs>
-    <rect width="280" height="100" fill="url(#gArena)"/>
-    <path d="M16 90 Q140 50 264 90" fill="none" stroke="#ad88ff" stroke-width="1.6" stroke-opacity="0.6"/>
-    <path d="M30 84 L30 34 Q46 18 62 34 L62 84 M82 76 L82 30 Q98 14 114 30 L114 76 M166 76 L166 30 Q182 14 198 30 L198 76 M218 84 L218 34 Q234 18 250 34 L250 84" fill="none" stroke="#7655d6" stroke-width="1.3" stroke-opacity="0.6"/>
-    <circle cx="140" cy="56" r="8" fill="#d8b4ff" fill-opacity="0.9"/>
-    <path d="M130 86 L140 62 L150 86 Z" fill="#291a57" stroke="#d8b4ff" stroke-width="1.2"/>
-    <path d="M98 86 L106 68 L114 86 M166 86 L174 68 L182 86" fill="#1b113a" stroke="#9e7bff" stroke-width="1"/>
-  </svg>`,
+  endless: '<img src="assets/backgrounds/mode_endless.jpg" alt="" aria-hidden="true">',
+  boss_rush: '<img src="assets/backgrounds/mode_boss_rush.jpg" alt="" aria-hidden="true">',
+  arena: '<img src="assets/backgrounds/mode_arena.jpg" alt="" aria-hidden="true">',
 };
 
 export class ChallengeScene {
