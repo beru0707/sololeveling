@@ -226,8 +226,8 @@ export class ShadowScene {
           </div>
         </div>
         <div class="currency-bar">
-          <span class="currency-pill gold"><i class="currency-dot gold"></i><b>${progression.gold}</b> Vàng</span>
-          <span class="currency-pill stone"><i class="currency-dot stone"></i><b>${shadows.stones}</b> ${STONE.name}</span>
+          <span class="currency-pill gold"><i class="currency-dot gold"></i><b>${progression.gold}</b> Vàng<i class="currency-plus">+</i></span>
+          <span class="currency-pill stone"><i class="currency-dot stone"></i><b>${shadows.stones}</b> ${STONE.name}<i class="currency-plus">+</i></span>
           <span class="currency-pill"><i class="currency-dot army"></i>Đội: <b>${shadows.squad.length}/${shadows.getCapacity('normal', progression.level)}</b></span>
         </div>
       </header>`;
@@ -348,12 +348,12 @@ export class ShadowScene {
           <h3>Kho quân bóng (${shadows.size}/${shadows.storageSize})</h3>
           <small>Sức chứa đội: <b>${shadows.squad.length}/${shadows.getCapacity('normal', progression.level)}</b></small>
         </div>
+        <ul class="shadow-grid four-col">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
         <div class="shadow-rules-meta">
           ${this.formationsHtml()}
           ${this.ranksHtml()}
           <p class="exp-line">Sách EXP: ${books}</p>
         </div>
-        <ul class="shadow-grid">${rows.join('') || '<li><small>Kho trống. Mở khóa Arise rồi thu phục quái vừa gục (phím R).</small></li>'}</ul>
       </div>`;
   }
 
@@ -433,9 +433,14 @@ export class ShadowScene {
           <div class="shadow-hero-info">
             <h3 style="color:${rank.color}">${record.name} - ${rank.name}</h3>
             <p>${stats.roleName} · Lv ${stats.level} <small>(${expText})</small></p>
-            <p class="bonus-line">Đặc quyền: ${privileges.length ? privileges.join(', ') : 'chưa có (Nguyên soái trở lên mới có)'}</p>
+            <div class="shadow-subtabs" aria-hidden="true">
+              <span class="shadow-subtab active">THÔNG TIN</span>
+              <span class="shadow-subtab">TRANG BỊ</span>
+              <span class="shadow-subtab">NÂNG CẤP</span>
+            </div>
           </div>
         </div>
+        <p class="bonus-line">Đặc quyền: ${privileges.length ? privileges.join(', ') : 'chưa có (Nguyên soái trở lên mới có)'}</p>
         <div class="shadow-stats-grid">
           <span>HP: <b>${stats.maxHp}</b></span>
           <span>ATK: <b>${stats.atk}</b></span>
@@ -470,12 +475,17 @@ export class ShadowScene {
             : `<button class="menu-btn small" data-action="equip" data-item="${item.id}" title="${this.itemStats(item)}">Mặc ${item.name}${inventory.getLevel(item.id) ? ` +${inventory.getLevel(item.id)}` : ''}</button>`;
         });
       const current = worn
-        ? `<span style="color:${RARITIES[worn.rarity].color}">${worn.name}</span> <small>${this.itemStats(worn)}</small>
-           <button class="menu-btn small" data-action="unequip" data-slot="${slot}">Tháo</button>`
+        ? `<div class="shadow-gear-slot-head"><span style="color:${RARITIES[worn.rarity].color}"><b>${worn.name}</b></span>
+           <button class="menu-btn small" data-action="unequip" data-slot="${slot}">Tháo</button></div>
+           <small>${this.itemStats(worn)}</small>`
         : '<small>(trống)</small>';
-      return `<li><span>${SLOT_NAMES[slot]}</span>${current}</li>${options.length ? `<li><small></small><span>${options.join(' ')}</span></li>` : ''}`;
+      return `<li class="shadow-gear-slot">
+        <div class="shadow-gear-slot-head"><span>${SLOT_NAMES[slot]}</span></div>
+        ${current}
+        ${options.length ? `<div class="shadow-gear-options">${options.join(' ')}</div>` : ''}
+      </li>`;
     });
-    return `<h3>Trang bị</h3><ul class="stat-list">${rows.join('')}</ul>`;
+    return `<h3 class="shadow-gear-title">Trang bị</h3><ul class="shadow-gear-grid">${rows.join('')}</ul>`;
   }
 
   /** Chỉ số thực tế của món (đã tính cường hóa). */
@@ -491,10 +501,13 @@ export class ShadowScene {
 
   booksHtml() {
     const { shadows } = this.game;
-    const rows = Object.values(SHADOW_EXP_BOOKS).map((book) => `<li><span>${book.name} <small>(+${book.exp} EXP)</small></span>
-      <b class="exp">${shadows.books[book.id]}</b>
-      <button class="menu-btn small" data-action="book" data-book="${book.id}" ${shadows.books[book.id] > 0 ? '' : 'disabled'}>Dùng</button></li>`);
-    return `<h3>Sách kinh nghiệm</h3><ul class="stat-list">${rows.join('')}</ul>`;
+    const rows = Object.values(SHADOW_EXP_BOOKS).map((book) => `<li class="shadow-book-card">
+      <span><b>${book.name}</b></span>
+      <small>+${book.exp} EXP</small>
+      <div class="book-row"><b class="exp">${shadows.books[book.id]}</b>
+      <button class="menu-btn small" data-action="book" data-book="${book.id}" ${shadows.books[book.id] > 0 ? '' : 'disabled'}>DÙNG</button></div>
+    </li>`);
+    return `<h3 class="shadow-gear-title">Sách kinh nghiệm</h3><ul class="shadow-books-grid">${rows.join('')}</ul>`;
   }
 
   expeditionHtml() {
