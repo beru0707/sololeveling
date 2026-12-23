@@ -13,6 +13,7 @@ import {
   MAX_SHADOW_STORAGE, SQUAD_RULES, EVOLUTIONS, EVOLUTION_ITEMS, SHADOW_NAME_MAX, SHADOW_POWER, SHADOW_LEVEL_GROWTH, SHADOW_EXP, SHADOW_EXP_BOOKS,
   SHADOW_RANKS, SHADOW_ROLES, SHADOW_SOURCES,
 } from '../data/shadowData.js';
+import { SHADOW_SKILLS, SHADOW_SKILL_UNLOCK_LEVEL } from '../data/shadowSkillData.js';
 import { EQUIPMENT, SLOTS, baseIdOf, setBonus } from '../data/equipmentData.js';
 import { STONE, PROMOTIONS, EXTRACTION } from '../data/ascensionData.js';
 import { MONSTERS } from '../data/monsterData.js';
@@ -527,6 +528,13 @@ export class ShadowSystem {
 
   // ---------- Chỉ số ----------
 
+  /** Kỹ năng của một quân (đã nhân hệ số cấp bậc), hoặc null khi chưa đủ cấp. */
+  getSkill(record) {
+    const skill = SHADOW_SKILLS[SHADOW_SOURCES[record.sourceId].role];
+    if (!skill || record.level < SHADOW_SKILL_UNLOCK_LEVEL) return null;
+    return { ...skill, damageMultiplier: skill.damageMultiplier * (this.getRank(record).skillPower ?? 1) };
+  }
+
   /** Chỉ số chiến đấu đầy đủ (đã nhân theo cấp, cộng trang bị) để dựng ShadowSoldier. */
   getCombatStats(record) {
     const role = this.getRole(record);
@@ -548,6 +556,7 @@ export class ShadowSystem {
       color: role.color,
       sprite: SHADOW_SOURCES[record.sourceId].sprite ?? null,
       ranged: Boolean(role.ranged),
+      skill: this.getSkill(record),
       maxHp: Math.round(record.base.maxHp * growth) + gear.hp,
       atk: Math.round(record.base.atk * growth) + gear.atk,
       def: Math.round(record.base.def * growth) + gear.def,

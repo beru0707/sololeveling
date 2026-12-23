@@ -81,7 +81,7 @@ export class CombatSystem {
 
     const crit = this.rollCrit(attacker.crit ?? 0);
     const damage = Math.max(1, Math.round(
-      CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit) * this.status.damageTakenMultiplier(target),
+      CombatSystem.calculateDamage(attacker.atk, target.def, multiplier, crit) * this.status.damageTakenMultiplier(target) * (target.damageTakenScale ?? 1),
     ));
 
     target.hp = Math.max(0, target.hp - damage);

@@ -184,7 +184,7 @@ function renderShadowStatus(ctx, status, x, y) {
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#000000';
   ctx.shadowBlur = 4;
-  ctx.fillText(`Quân bóng: ${status.alive}/${status.total} (đội ${status.max}, kho ${status.stored ?? status.total})`, x, y + 8);
+  ctx.fillText(`Quân bóng: ${status.alive}/${status.total} (đội ${status.max}, kho ${status.stored ?? status.total})${status.command ? `   [G] ${status.command}` : ''}`, x, y + 8);
   // Mỗi ô một quân trong đội: sáng nếu còn sống, tối nếu đã gục
   for (let i = 0; i < status.total; i += 1) {
     drawShadowIcon(ctx, x + 10 + i * 25, y + 29, i < status.alive);
