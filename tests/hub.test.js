@@ -16,7 +16,7 @@ import { ShadowSystem } from '../src/systems/ShadowSystem.js';
 import { ExpeditionSystem } from '../src/systems/ExpeditionSystem.js';
 import { ModeSystem } from '../src/systems/ModeSystem.js';
 import {
-  worldWidthFor, zoneCenter, isInZone, findActiveZone, cameraTarget, stepCamera, followSlot, followSpeed,
+  worldWidthFor, zoneCenter, isInZone, findActiveZone, findClickedZone, cameraTarget, stepCamera, followSlot, followSpeed,
   facingSign, pickFollowers, trainingCenter, isInTraining, DpsMeter,
 } from '../src/systems/HubSystem.js';
 import { HUB, HUB_ZONES, TRAINING } from '../src/data/hubData.js';
@@ -472,4 +472,41 @@ test('HubScene: quân nhanh hơn chủ vẫn chạy liên tục, bảng đi bộ
   run(hub, env, 1);
   assert.equal(soldier.walkTime, 0);
   hub.render(fakeCtx());
+});
+
+test('HubScene: chạm/bấm trực tiếp vào công trình trên canvas hoặc nút điều hướng HTML đều mở đúng mục', () => {
+  installFakeDocument();
+  const world = worldWidthFor(960);
+  for (const zone of HUB_ZONES) {
+    const c = zoneCenter(zone, world);
+    assert.equal(findClickedZone(HUB_ZONES, world, c.x, 260), zone, `bấm thân ${zone.id}`);
+    assert.equal(findClickedZone(HUB_ZONES, world, c.x, c.y), zone, `bấm vòng ${zone.id}`);
+  }
+  assert.equal(findClickedZone(HUB_ZONES, world, 10, 430), null, 'bấm vùng trống không mở gì');
+
+  // Bấm trên canvas
+  const env = makeGame();
+  const listeners = {};
+  env.game.canvas = {
+    style: {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 540 }),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: (type) => { delete listeners[type]; },
+  };
+  const hub = enterHub(env);
+  const board = HUB_ZONES.find((zone) => zone.id === 'board');
+  const bc = zoneCenter(board, hub.worldWidth);
+  listeners.pointerdown({ clientX: bc.x - hub.cameraX, clientY: 260 });
+  assert.deepEqual(env.changes.at(-1), { name: 'challenge', params: { from: 'hub' } });
+
+  // Bấm nút HTML thanh điều hướng
+  assert.ok(hub.navBar);
+  hub.navBar.listeners.click({ target: { dataset: { hubZone: 'barracks' } } });
+  assert.deepEqual(env.changes.at(-1), { name: 'shadows', params: { from: 'hub' } });
+  hub.navBar.listeners.click({ target: { dataset: { hubAction: 'menu' } } });
+  assert.deepEqual(env.changes.at(-1), { name: 'menu', params: undefined });
+
+  hub.exit();
+  assert.equal(listeners.pointerdown, undefined, 'gỡ listener khi rời Sảnh');
+  assert.equal(hub.navBar, null);
 });

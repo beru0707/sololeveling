@@ -13,14 +13,14 @@ import { CombatSystem } from '../systems/CombatSystem.js';
 import { SkillSystem } from '../systems/SkillSystem.js';
 import { EffectSystem } from '../systems/EffectSystem.js';
 import {
-  worldWidthFor, zoneCenter, findActiveZone, cameraTarget, stepCamera, followSlot, followSpeed,
+  worldWidthFor, zoneCenter, findActiveZone, findClickedZone, cameraTarget, stepCamera, followSlot, followSpeed,
   facingSign, pickFollowers, trainingCenter, isInTraining, DpsMeter,
 } from '../systems/HubSystem.js';
 import { BASIC_ATTACK_ID, SKILL_BAR, SKILLS } from '../data/skillData.js';
 import { HUB, HUB_ZONES, SCENE_TO_ZONE, TRAINING } from '../data/hubData.js';
 import { renderHubHUD } from '../ui/HUD.js';
 import {
-  renderHubBackdrop, renderHubGround, renderHubZone, renderZonePrompt, renderTrainingArea, renderShortcutChips,
+  renderHubBackdrop, renderHubGround, renderHubZone, renderZonePrompt, renderTrainingArea,
 } from '../ui/HubArt.js';
 import { clamp } from '../utils/MathUtils.js';
 
@@ -49,6 +49,9 @@ export class HubScene {
     this.inTraining = false;
     this.facingSign = 1;
     this.time = 0;
+    this.navBar = null;
+    this.onPointerDown = (event) => this.handlePointerDown(event);
+    this.onPointerMove = (event) => this.handlePointerMove(event);
   }
 
   /** @param {{from?: string}} [params] `from`: scene vừa rời (để đứng đúng cạnh công trình đó). */
@@ -76,13 +79,87 @@ export class HubScene {
     this.syncFollowers(true);
     this.cameraX = cameraTarget(this.player.x, game.width, this.worldWidth);
     this.time = 0;
+
+    this.mountNavBar();
+    game.canvas?.addEventListener?.('pointerdown', this.onPointerDown);
+    game.canvas?.addEventListener?.('pointermove', this.onPointerMove);
   }
 
   exit() {
+    this.game.canvas?.removeEventListener?.('pointerdown', this.onPointerDown);
+    this.game.canvas?.removeEventListener?.('pointermove', this.onPointerMove);
+    if (this.game.canvas?.style) this.game.canvas.style.cursor = '';
+    this.navBar?.remove();
+    this.navBar = null;
     this.player = null;
     this.followers = [];
     this.dummies = [];
     this.effects.clear();
+  }
+
+  /** Thanh nút bấm HTML góc trên phải: hỗ trợ chạm/nhấn trực tiếp trên điện thoại và chuột. */
+  mountNavBar() {
+    if (typeof document === 'undefined' || !this.game.uiLayer) return;
+    const bar = document.createElement('nav');
+    bar.className = 'hub-quick-bar';
+    bar.setAttribute?.('aria-label', 'Điều hướng Sảnh');
+    const zoneButtons = HUB_ZONES.map((zone) => {
+      const key = zone.hotkey ? `<kbd>${zone.hotkeyLabel}</kbd>` : '';
+      return `<button type="button" class="hub-chip-btn" style="--zone:${zone.color}" data-hub-zone="${zone.id}">${key}<span>${zone.short}</span></button>`;
+    }).join('');
+    bar.innerHTML = `${zoneButtons}<button type="button" class="hub-chip-btn menu-chip" data-hub-action="menu"><kbd>Esc</kbd><span>Menu</span></button>`;
+    bar.addEventListener('click', (event) => {
+      const target = event.target?.closest?.('[data-hub-zone], [data-hub-action]') ?? event.target;
+      const zoneId = target?.dataset?.hubZone;
+      if (zoneId) {
+        const zone = HUB_ZONES.find((item) => item.id === zoneId);
+        if (zone) this.open(zone);
+        return;
+      }
+      if (target?.dataset?.hubAction === 'menu') this.game.scenes.change('menu');
+    });
+    this.game.uiLayer.appendChild(bar);
+    this.navBar = bar;
+  }
+
+  /** Đổi tọa độ con trỏ trên màn hình sang tọa độ logic của bản đồ Sảnh. */
+  pointerToWorld(event) {
+    const canvas = this.game.canvas;
+    const rect = canvas?.getBoundingClientRect?.();
+    if (!rect || !rect.width || !rect.height) return null;
+    const x = ((event.clientX - rect.left) / rect.width) * this.game.width;
+    const y = ((event.clientY - rect.top) / rect.height) * this.game.height;
+    return { x: x + this.cameraX, y };
+  }
+
+  /** Tìm công trình tại tọa độ bản đồ (kể cả hộp gợi ý nổi trên đầu nhân vật). */
+  hitTestZone(worldX, worldY) {
+    if (this.activeZone && this.player) {
+      const promptBottom = this.player.y - PROMPT_HEIGHT;
+      const promptTop = promptBottom - 54;
+      if (Math.abs(worldX - this.player.x) <= 140 && worldY >= promptTop && worldY <= promptBottom + 6) {
+        return this.activeZone;
+      }
+    }
+    return findClickedZone(HUB_ZONES, this.worldWidth, worldX, worldY);
+  }
+
+  handlePointerDown(event) {
+    const point = this.pointerToWorld(event);
+    if (!point) return;
+    const zone = this.hitTestZone(point.x, point.y);
+    if (zone) {
+      this.game.audio?.unlock?.();
+      this.game.audio?.play?.('click');
+      this.open(zone);
+    }
+  }
+
+  handlePointerMove(event) {
+    if (!this.game.canvas?.style) return;
+    const point = this.pointerToWorld(event);
+    const zone = point ? this.hitTestZone(point.x, point.y) : null;
+    this.game.canvas.style.cursor = zone ? 'pointer' : '';
   }
 
   handleCombatEvent({ attacker, target, damage, crit }) {
@@ -226,7 +303,7 @@ export class HubScene {
     this.effects.render(ctx);
 
     if (this.activeZone) {
-      const keys = this.activeZone.hotkey ? `F / Enter · ${this.activeZone.hotkeyLabel}` : 'F / Enter';
+      const keys = this.activeZone.hotkey ? `Chạm / ${this.activeZone.hotkeyLabel}` : 'Chạm / Enter';
       renderZonePrompt(ctx, this.activeZone, this.player.x, this.player.y - PROMPT_HEIGHT, keys);
     }
     ctx.restore();
@@ -234,12 +311,12 @@ export class HubScene {
     this.renderOverlay(ctx, width, height);
   }
 
-  /** Lớp phủ theo tọa độ màn hình: tên Sảnh, HUD, phím tắt. */
+  /** Lớp phủ theo tọa độ màn hình: tên Sảnh, HUD (thanh nút điều hướng là HTML ở uiLayer). */
   renderOverlay(ctx, width, height) {
     const { game } = this;
     const { progression, shadows } = game;
 
-    // Tên Sảnh nằm dưới hàng phím tắt, giữa vùng trống bên phải HUD (HUD chiếm tới x ~ 460)
+    // Tên Sảnh nằm dưới hàng nút bấm, giữa vùng trống bên phải HUD (HUD chiếm tới x ~ 460)
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 17px "Palatino Linotype", Palatino, serif';
@@ -268,12 +345,5 @@ export class HubScene {
       gold: progression.gold,
       portrait: game.assets?.getImage('player') ?? null,
     });
-
-    const chips = [
-      ...HUB_ZONES.filter((zone) => zone.hotkey).map((zone) => ({ key: zone.hotkeyLabel, label: zone.short })),
-      { key: 'F', label: 'Tương tác' },
-      { key: 'Esc', label: 'Menu' },
-    ];
-    renderShortcutChips(ctx, chips, width);
   }
 }

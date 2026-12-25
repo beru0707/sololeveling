@@ -1888,3 +1888,69 @@ button.doll-slot:hover { background: #241a4d; }
   cursor: pointer;
 }
 .back-lobby-btn:hover { border-color: #d6b8ff; color: #fff; }
+
+/* ---- Sảnh Quân Vương: thanh điều hướng chạm/bấm (hỗ trợ điện thoại & chuột) ---- */
+.hub-quick-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: min(56vw, 620px);
+  z-index: 10;
+}
+.hub-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--zone, #a58bff) 65%, rgba(255, 255, 255, 0.25));
+  background: linear-gradient(180deg, rgba(24, 18, 48, 0.92), rgba(10, 8, 22, 0.95));
+  color: #efeaff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--zone, #7a5cff) 28%, transparent);
+  transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.hub-chip-btn:hover {
+  border-color: var(--zone, #d8c2ff);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--zone, #9d6bff) 62%, transparent);
+  filter: brightness(1.12);
+}
+.hub-chip-btn:active {
+  transform: scale(0.95);
+}
+.hub-chip-btn kbd {
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(206, 186, 255, 0.6);
+  background: rgba(12, 9, 26, 0.9);
+  color: #efeaff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.hub-chip-btn.menu-chip {
+  --zone: #8f88b5;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .hub-quick-bar {
+    top: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  .hub-chip-btn {
+    padding: 8px 11px;
+    font-size: 0.76rem;
+  }
+  .hub-chip-btn kbd {
+    display: none;
+  }
+}
+

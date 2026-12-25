@@ -40,6 +40,20 @@ export function findActiveZone(zones, worldWidth, x, y) {
   return best;
 }
 
+/** Tìm công trình bị chạm/bấm (bao gồm cả thân công trình, biển tên phía trên và vòng ma thuật dưới đất). */
+export function findClickedZone(zones, worldWidth, worldX, worldY) {
+  for (const zone of zones) {
+    const center = zoneCenter(zone, worldWidth);
+    const halfW = Math.max(zone.rx, 130);
+    const top = 148;
+    const bottom = center.y + zone.ry + 12;
+    if (worldX >= center.x - halfW && worldX <= center.x + halfW && worldY >= top && worldY <= bottom) {
+      return zone;
+    }
+  }
+  return null;
+}
+
 /** Tâm khu thử chiêu trên bản đồ. */
 export function trainingCenter(worldWidth) {
   return { x: Math.round(TRAINING.x * worldWidth), y: TRAINING.y };
