@@ -33,8 +33,9 @@ const BACKGROUND_FOCUS_Y = 0.55;
 const ICONS = {
   gear: '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>',
   info: '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
-  sword: '<svg class="btn-icon sword" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 2.3 21 3l-.4 6.2-7.7 7.7-1.8-1.8L18.8 7.4 15.6 4.2zM3.3 17.7l3-3 1.4 1.4-1 1 2.6 2.6-1.4 1.4-2.6-2.6-1 1zM5.4 14.6 9.4 18.6l-2.9 2.9-4-4z"/></svg>',
+  sword: '<span class="play-sword-badge" aria-hidden="true"><svg class="btn-icon sword" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l2.2 4.2v9.1l3.3 1.4-1.1 1.9-2.2-.8v2.7h1.5V22h-7.4v-1.5h1.5v-2.7l-2.2.8-1.1-1.9 3.3-1.4V6.2L12 2z"/></svg></span>',
   helmet: '<svg class="mini-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4 5.6 4 10v7l3 3h3v-5H8v-3h8v3h-2v5h3l3-3v-7c0-4.4-3.6-8-8-8z"/></svg>',
+  runeRing: '<svg class="monarch-rune-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="none" stroke="rgba(182,140,255,0.65)" stroke-width="1.5" stroke-dasharray="6 4"/><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(216,184,255,0.85)" stroke-width="1.2"/><circle cx="60" cy="60" r="44" fill="none" stroke="rgba(138,100,255,0.5)" stroke-width="1" stroke-dasharray="2 3"/><g fill="#e4d0ff" opacity="0.85"><circle cx="60" cy="4" r="2.2"/><circle cx="116" cy="60" r="2.2"/><circle cx="60" cy="116" r="2.2"/><circle cx="4" cy="60" r="2.2"/><path d="M60 12l2.5 4.5-2.5 4.5-2.5-4.5zM108 60l-4.5 2.5-4.5-2.5 4.5-2.5zM60 108l-2.5-4.5 2.5-4.5 2.5 4.5zM12 60l4.5-2.5 4.5 2.5-4.5 2.5z"/></g></svg>',
 };
 
 const VOLUME_STEP = 0.1;
@@ -126,11 +127,14 @@ export class MenuScene {
     this.game.scenes.change('hub');
   }
 
-  /** Ảnh đại diện: cắt vùng đầu của ảnh đơn nhân vật gốc bằng CSS (không vẽ lại ảnh). */
+  /** Ảnh đại diện: cắt vùng đầu của ảnh đơn nhân vật gốc trong khung tròn vòng rune tím. */
   avatarHtml() {
     const zoom = (1 / PLAYER_PORTRAIT.size) * 100;
     const posX = (PLAYER_PORTRAIT.x / (1 / PLAYER_PORTRAIT.size - 1) / PLAYER_PORTRAIT.size) * 100;
-    return `<div class="monarch-avatar" style="background-size:${zoom.toFixed(0)}% auto;background-position:${posX.toFixed(0)}% 0%"></div>`;
+    return `<div class="monarch-avatar-wrap">
+      ${ICONS.runeRing}
+      <div class="monarch-avatar" style="background-size:${zoom.toFixed(0)}% auto;background-position:${posX.toFixed(0)}% 0%"></div>
+    </div>`;
   }
 
   profileHtml() {
@@ -138,6 +142,10 @@ export class MenuScene {
     const percent = Math.min(100, Math.round((floor / TOTAL_FLOORS) * 100));
     return `
       <section class="monarch-card">
+        <i class="orn-corner tl" aria-hidden="true"></i>
+        <i class="orn-corner tr" aria-hidden="true"></i>
+        <i class="orn-corner bl" aria-hidden="true"></i>
+        <i class="orn-corner br" aria-hidden="true"></i>
         ${this.avatarHtml()}
         <div class="monarch-info">
           <h2>HỒ SƠ QUÂN VƯƠNG</h2>
@@ -202,7 +210,11 @@ export class MenuScene {
       <div class="menu-stage">
         <h1 class="sr-only">SHADOW TOWER: Rise of the Monarch</h1>
         ${this.profileHtml()}
-        <button class="menu-btn primary" data-action="play" ${this.status === 'version' ? 'disabled' : ''}>VÀO GAME<small>${subtitle}</small>${ICONS.sword}</button>
+        <div class="play-btn-wrap">
+          <i class="play-gem left" aria-hidden="true"></i>
+          <i class="play-gem right" aria-hidden="true"></i>
+          <button class="menu-btn primary" data-action="play" ${this.status === 'version' ? 'disabled' : ''}>VÀO GAME<small>${subtitle}</small>${ICONS.sword}</button>
+        </div>
         <div class="menu-secondary">
           <button class="menu-btn ghost" data-action="settings">${ICONS.gear}CÀI ĐẶT</button>
           <button class="menu-btn ghost" data-action="credits">${ICONS.info}GIỚI THIỆU</button>
