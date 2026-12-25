@@ -9,6 +9,7 @@ export class SceneManager {
     this.factories = new Map();
     this.current = null;
     this.currentName = null;
+    this.onChange = null;
   }
 
   register(name, factory) {
@@ -23,6 +24,7 @@ export class SceneManager {
     this.current = factory(this.game);
     this.currentName = name;
     this.current.enter?.(params);
+    this.onChange?.(name);
   }
 
   update(deltaTime) {

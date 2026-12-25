@@ -9,6 +9,7 @@ export class InputManager {
   constructor(target = null) {
     this.held = new Set();
     this.pressed = new Set(); // Vừa nhấn trong khung hình hiện tại
+    this.virtualAxis = { x: 0, y: 0 }; // Trục di chuyển từ nút cảm ứng trên điện thoại
     this.target = target;
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -44,9 +45,20 @@ export class InputManager {
     this.held.delete(event.code);
   }
 
-  // Mất focus thì thả hết phím để nhân vật không tự chạy mãi
+  // Mất focus thì thả hết phím và reset trục cảm ứng để nhân vật không tự chạy mãi
   onBlur() {
     this.held.clear();
+    this.clearVirtualAxis();
+  }
+
+  setVirtualAxis(x, y) {
+    this.virtualAxis.x = Math.max(-1, Math.min(1, Number(x) || 0));
+    this.virtualAxis.y = Math.max(-1, Math.min(1, Number(y) || 0));
+  }
+
+  clearVirtualAxis() {
+    this.virtualAxis.x = 0;
+    this.virtualAxis.y = 0;
   }
 
   isDown(code) {
@@ -57,15 +69,15 @@ export class InputManager {
     return this.pressed.has(code);
   }
 
-  /** Trục di chuyển -1..1 từ WASD hoặc phím mũi tên. */
+  /** Trục di chuyển -1..1 từ WASD, phím mũi tên hoặc nút điều hướng cảm ứng. */
   getMoveAxis() {
-    let x = 0;
-    let y = 0;
+    let x = this.virtualAxis.x;
+    let y = this.virtualAxis.y;
     if (this.isDown('KeyA') || this.isDown('ArrowLeft')) x -= 1;
     if (this.isDown('KeyD') || this.isDown('ArrowRight')) x += 1;
     if (this.isDown('KeyW') || this.isDown('ArrowUp')) y -= 1;
     if (this.isDown('KeyS') || this.isDown('ArrowDown')) y += 1;
-    return { x, y };
+    return { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
   }
 
   /** Gọi cuối mỗi khung hình để xóa trạng thái "vừa nhấn". */

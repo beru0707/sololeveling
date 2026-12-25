@@ -76,3 +76,17 @@ test('Game.resize: khung rộng hơn 16:9 thì tăng chiều rộng logic, giữ
   Game.prototype.resize.call(game);
   assert.equal(game.width, 960); // Không hẹp hơn 16:9
 });
+
+test('InputManager & TouchControls: trục cảm ứng D-pad kết hợp và xóa khi blur', async () => {
+  const { dpadAxisFromOffset } = await import('../src/ui/TouchControls.js');
+  const target = new EventTarget();
+  const input = new InputManager(target);
+  input.setVirtualAxis(0.8, -0.5);
+  assert.deepEqual(input.getMoveAxis(), { x: 0.8, y: -0.5 });
+  target.dispatchEvent(new Event('blur'));
+  assert.deepEqual(input.getMoveAxis(), { x: 0, y: 0 });
+
+  assert.deepEqual(dpadAxisFromOffset(2, 2, 50), { x: 0, y: 0 });
+  const diag = dpadAxisFromOffset(50, 50, 50);
+  assert.ok(Math.abs(Math.hypot(diag.x, diag.y) - 1) < 1e-9);
+});

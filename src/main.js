@@ -9,11 +9,16 @@ import { InventoryScene } from './scenes/InventoryScene.js';
 import { ShadowScene } from './scenes/ShadowScene.js';
 import { ChallengeScene } from './scenes/ChallengeScene.js';
 import { ModeBattleScene } from './scenes/ModeBattleScene.js';
+import { TouchControls } from './ui/TouchControls.js';
 
+const root = document.getElementById('game-root');
 const canvas = document.getElementById('game-canvas');
 const uiLayer = document.getElementById('ui-layer');
 
 const game = new Game(canvas, uiLayer);
+const touchControls = new TouchControls(game, root);
+game.scenes.onChange = (name) => touchControls.setScene(name);
+
 game.scenes.register('menu', (g) => new MenuScene(g));
 game.scenes.register('hub', (g) => new HubScene(g));
 game.scenes.register('tower', (g) => new TowerScene(g));

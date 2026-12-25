@@ -1954,3 +1954,113 @@ button.doll-slot:hover { background: #241a4d; }
   }
 }
 
+/* ---- Nút Toàn màn hình & cụm nút di chuyển D-pad cho điện thoại ---- */
+.fullscreen-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 44px;
+  z-index: 30;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(176, 138, 255, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(74, 45, 158, 0.88), rgba(16, 11, 38, 0.92));
+  color: #f4efff;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 0.78;
+  box-shadow: 0 0 14px rgba(132, 82, 255, 0.45);
+  transition: opacity 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+.fullscreen-btn svg { width: 19px; height: 19px; }
+.fullscreen-btn:hover, .fullscreen-btn.is-active {
+  opacity: 1;
+  box-shadow: 0 0 18px rgba(178, 114, 255, 0.85);
+}
+.fullscreen-btn:active { transform: scale(0.92); }
+
+.touch-dpad {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 25;
+  width: 118px;
+  height: 118px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.82;
+}
+.touch-dpad.is-visible {
+  display: flex;
+}
+.touch-dpad.is-active {
+  opacity: 1;
+}
+.dpad-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(176, 138, 255, 0.55);
+  background: radial-gradient(circle, rgba(40, 26, 86, 0.45) 0%, rgba(12, 9, 28, 0.72) 100%);
+  box-shadow: 0 0 18px rgba(122, 82, 255, 0.28), inset 0 0 18px rgba(164, 126, 255, 0.16);
+}
+.dpad-knob {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(214, 184, 255, 0.85);
+  background: radial-gradient(circle at 35% 30%, rgba(154, 108, 255, 0.88), rgba(52, 28, 118, 0.92));
+  box-shadow: 0 0 14px rgba(158, 98, 255, 0.65);
+  pointer-events: none;
+  transition: transform 0.04s linear;
+}
+.dpad-dir {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(226, 214, 255, 0.72);
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 0 6px rgba(132, 92, 255, 0.6);
+}
+.dpad-dir.active {
+  color: #fff;
+  text-shadow: 0 0 10px rgba(216, 166, 255, 1);
+}
+.dpad-dir.up { top: 4px; left: 50%; transform: translateX(-50%); }
+.dpad-dir.down { bottom: 4px; left: 50%; transform: translateX(-50%); }
+.dpad-dir.left { left: 4px; top: 50%; transform: translateY(-50%); }
+.dpad-dir.right { right: 4px; top: 50%; transform: translateY(-50%); }
+
+@media (hover: hover) and (pointer: fine) and (min-width: 961px) {
+  .touch-dpad.is-visible {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .touch-dpad {
+    width: 104px;
+    height: 104px;
+    left: 12px;
+    bottom: 12px;
+  }
+  .dpad-knob {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+
